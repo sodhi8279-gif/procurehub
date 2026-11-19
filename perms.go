@@ -143,7 +143,7 @@ func hqCheck(u *User, op, col string, ex, patch, merged map[string]any) error {
 		if !inScope(u, str(src, "projectId")) || (ex != nil && !inScope(u, str(ex, "projectId"))) {
 			return errors.New("This project is not one of the sites assigned to you.")
 		}
-	case "vreturns", "cashbuys":
+	case "vreturns", "cashbuys", "stockvals":
 		if p := str(src, "projectId"); p != "" && !inScope(u, p) {
 			return errors.New("This project is not one of the sites assigned to you.")
 		}
@@ -186,6 +186,16 @@ func hqCheck(u *User, op, col string, ex, patch, merged map[string]any) error {
 			return need(u, "site_approve")
 		}
 		return errors.New("Gate passes are made at site by the storekeeper.")
+	case "stockvals": // value per unit of stock already in a store (stockval.go)
+		if !can(u, "rates_view") {
+			return errNoPerm("rates_view")
+		}
+		if op != "delete" {
+			if err := stockValCheck(src); err != nil {
+				return err
+			}
+		}
+		return need(u, "store", "sitestock_edit")
 	case "carts": // purchase carts: demand items gathered to be bought together
 		return need(u, "rfq_create", "demands_approve", "emergency_purchase", "po_approve")
 	case "projects":
@@ -366,6 +376,16 @@ func sanitizeFor(u *User, col string, data map[string]any) map[string]any {
 		if ls != nil {
 			out["lines"] = ls
 		}
+		delete(out, "value")
+		out["ratesHidden"] = true
+		return out
+	}
+	if col == "stockvals" { // the project manager enters it; others do not see the value
+		if sitePM(u) {
+			return data
+		}
+		out := shallowCopy(data)
+		delete(out, "rate")
 		delete(out, "value")
 		out["ratesHidden"] = true
 		return out

@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.14.0"
+const appVersion = "9.15.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -122,7 +122,7 @@ var (
 	filesDir string
 )
 
-var collections = map[string]bool{"projects": true, "vendors": true, "indents": true, "rfqs": true, "pos": true, "grns": true, "dispatches": true, "catalog": true, "config": true, "sitelog": true, "stocklvl": true, "jobwork": true, "mailquotes": true, "consumption": true, "vreturns": true, "cashbuys": true, "siteissues": true, "corrections": true, "carts": true}
+var collections = map[string]bool{"projects": true, "vendors": true, "indents": true, "rfqs": true, "pos": true, "grns": true, "dispatches": true, "catalog": true, "config": true, "sitelog": true, "stocklvl": true, "jobwork": true, "mailquotes": true, "consumption": true, "vreturns": true, "cashbuys": true, "siteissues": true, "corrections": true, "carts": true, "stockvals": true}
 
 var (
 	idRe       = regexp.MustCompile(`^[A-Za-z0-9_.:@+~-]{1,200}$`)
@@ -778,7 +778,7 @@ func visible(u *User, col, id string, d *Doc) bool {
 			return inScope(u, id)
 		case "indents", "sitelog", "stocklvl", "consumption", "corrections":
 			return inScope(u, str(d.Data, "projectId"))
-		case "vreturns", "cashbuys":
+		case "vreturns", "cashbuys", "stockvals":
 			return str(d.Data, "projectId") == "" || inScope(u, str(d.Data, "projectId"))
 		case "dispatches":
 			return inScope(u, str(d.Data, "projectId")) || inScope(u, str(d.Data, "fromProjectId"))
@@ -793,7 +793,7 @@ func visible(u *User, col, id string, d *Doc) bool {
 	switch col {
 	case "projects", "catalog", "config":
 		return true
-	case "indents", "sitelog", "stocklvl", "consumption", "vreturns", "corrections":
+	case "indents", "sitelog", "stocklvl", "consumption", "vreturns", "corrections", "stockvals":
 		return str(d.Data, "projectId") == u.ProjectID
 	case "cashbuys":
 		return str(d.Data, "projectId") == u.ProjectID && str(d.Data, "location") == "site"
@@ -1033,6 +1033,18 @@ func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[s
 		if str(merged, "projectId") != u.ProjectID || (ex != nil && str(ex, "projectId") != u.ProjectID) {
 			return nil, errors.New("You can only report consumption for your own project.")
 		}
+		return merged, nil
+	case "stockvals": // value per unit of stock already at site, entered by the project manager
+		if !sitePM(u) {
+			return nil, errors.New("Only the project manager enters the value of stock at site.")
+		}
+		if op != "set" || ex != nil || str(merged, "projectId") != u.ProjectID {
+			return nil, errors.New("You can only enter the value of your own site's stock.")
+		}
+		if err := stockValCheck(merged); err != nil {
+			return nil, err
+		}
+		merged["by"], merged["byName"] = u.ID, u.Name
 		return merged, nil
 	case "stocklvl":
 		if str(merged, "projectId") != u.ProjectID || (ex != nil && str(ex, "projectId") != u.ProjectID) {
