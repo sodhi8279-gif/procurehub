@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.16.1':'Find items → Edit shows the item\'s types and other choices, with a button to edit them, sizes and the Excel template',
   '9.16.0':'One item with types and sizes from Excel: download a template for a single item, fill one row per type with its sizes and choices, upload to create or update the item',
   '9.15.0':'Stock value: value per unit for stock already in the HQ store or a site (amount = value × quantity available); existing stock warns when a line has no value',
   '9.14.0':'Direct-to-site POs with every delivery received (some short) leave Open and show in Closed as Delivered short',
