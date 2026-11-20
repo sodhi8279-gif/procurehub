@@ -15,7 +15,7 @@ const VAR_PRESETS={
   'Cable':[['Core','1 core, 2 core, 3 core, 3.5 core, 4 core'],['Size','1.5 sq mm, 2.5 sq mm, 4 sq mm, 6 sq mm, 10 sq mm'],['Conductor','Copper, Aluminium'],['Armour','Armoured, Unarmoured']],
   'Cement':[['Grade','OPC 43, OPC 53, PPC, PSC'],['Make','ACC, UltraTech, Ambuja, Shree']]};
 
-const attrsToDraft=a=>(varTidyAttrs(a)||[]).map(x=>({name:x.name||'',optsText:(x.opts||[]).join(', '),req:x.req!==false,showName:!!x.showName}));
+const attrsToDraft=(a,exact)=>((exact?a:varTidyAttrs(a))||[]).map(x=>({name:x.name||'',optsText:(x.opts||[]).join(', '),req:x.req!==false,showName:!!x.showName}));
 const attrsFromDraft=a=>(a||[]).map(x=>({name:String(x.name||'').trim(),opts:String(x.optsText||'').split(',').map(s=>s.trim()).filter(Boolean),req:!!x.req,showName:!!x.showName})).filter(x=>x.name);
 
 // ---- the item editor: its varieties ----
