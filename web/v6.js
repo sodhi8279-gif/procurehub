@@ -292,7 +292,7 @@ A.saveItemFix=async()=>{const m=ui.modal,d=m.d,f=m.from;const catChg=d.category!
     if(!f.catOnly){const j=await api('/api/items/rename',{from:{desc:f.desc,spec:f.spec,unit:f.unit},to});n=j.docs}
     else{for(const o of itemIndex().filter(o=>norm(o.desc)===norm(f.desc))){const j=await api('/api/items/rename',{from:{desc:o.desc,spec:o.spec,unit:o.unit},to:{desc:to.desc,spec:o.spec,unit:o.unit===f.unit?to.unit:o.unit,cat:to.cat}});n+=j.docs}}
     if(f.catOnly){to.spec=String(d.dspec||'').trim();to.sizes=sizeList(d.sizes)}
-    if(m.joinId) await joinAddSize(m.joinId,to.spec,to.unit,f.desc);
+    if(m.joinId) await joinAddSize(m.joinId,m.jv&&m.jv.on?m.jv.size:to.spec,to.unit,f.desc);
     else if(f.catOnly||d.alsoCat) await fixCatalog(m.catId,to);
     return n});
   if(ok!==false){closeModal();toast(`Saved${ok?' in '+ok+' record'+(ok===1?'':'s'):''}.`)}};
@@ -796,10 +796,31 @@ function joinBox(m){const d=m.d;const items=D.items.filter(i=>!i.hidden&&i.desc)
   const sp=clubSplit(m.from.desc);
   return `<div class="join-box"><label for="f-join">${icon('layers','xs')} <b>Club with an existing item</b> <span class="muted small">— makes this entry one size of that item</span></label>
    <select class="inp" id="f-join" data-act-change="joinPick"><option value="">— keep as its own item —</option>${items.map(i=>`<option value="${esc(i.id)}" ${m.joinId===i.id?'selected':''}>${esc(i.desc)} · ${esc(i.unit||'')}${(i.sizes||[]).length?' · '+i.sizes.length+' sizes':''}</option>`).join('')}</select>
-   ${j?`<div class="f"><label>Size of “${esc(j.desc)}”</label><div class="size-chips">${(j.sizes||[]).map(z=>`<button type="button" class="schip ${d.spec===z?'on':''}" data-act="mset" data-k="spec" data-val="${esc(z)}">${esc(z)}</button>`).join('')}${d.spec&&!(j.sizes||[]).includes(d.spec)?`<span class="chip green plain">new size “${esc(d.spec)}” will be added</span>`:''}</div><small class="muted">Pick the size, or type it in “Specification / size” below${sp.size?` (from the name: <b>${esc(sp.size)}</b>)`:''}.</small></div>`:''}</div>`}
-CH.joinPick=el=>{const m=ui.modal,d=m.d;m.joinId=el.value||'';const j=D.itemMap[m.joinId];
+   ${j&&(j.attrs||[]).length?joinVarPick(m,j):j?`<div class="f"><label>Size of “${esc(j.desc)}”</label><div class="size-chips">${(j.sizes||[]).map(z=>`<button type="button" class="schip ${d.spec===z?'on':''}" data-act="mset" data-k="spec" data-val="${esc(z)}">${esc(z)}</button>`).join('')}${d.spec&&!(j.sizes||[]).includes(d.spec)?`<span class="chip green plain">new size “${esc(d.spec)}” will be added</span>`:''}</div><small class="muted">Pick the size, or type it in “Specification / size” below${sp.size?` (from the name: <b>${esc(sp.size)}</b>)`:''}.</small></div>`:''}</div>`}
+CH.joinPick=el=>{const m=ui.modal,d=m.d;m.joinId=el.value||'';const j=D.itemMap[m.joinId];m.jv=null;
   if(j){d.desc=j.desc;d.unit=j.unit||d.unit;d.category=j.category||d.category;if(!d.spec){const sp=clubSplit(m.from.desc).size;if(sp) d.spec=(j.sizes||[]).find(z=>norm(z)===norm(sp))||sp}else{const hit=(j.sizes||[]).find(z=>norm(z)===norm(d.spec));if(hit) d.spec=hit}}
   else{d.desc=m.from.desc;d.unit=m.from.unit;d.category=m.from.cat}render()};
+// the item has types / material / IS …: one drop-down each, and the size; they write the specification (9.16.2)
+function joinVarStart(m,j){const sp=String(m.d.spec||'');const n=norm(sp);const av={};
+  for(const a of j.attrs||[]){const hit=[...a.opts].sort((x,y)=>y.length-x.length).find(o=>n.includes(norm(o)));if(hit) av[a.name]=hit}
+  const zs=varSizesFor(j,{av});const size=[...zs].sort((x,y)=>y.length-x.length).find(z=>n.includes(norm(z))||norm(z).replace(/\s/g,'')===n.replace(/\s/g,''))||clubSplit(m.from.desc).size||'';
+  let rest=sp;for(const v of Object.values(av).concat(size?[size]:[])) rest=rest.replace(new RegExp(v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'),'');rest=rest.replace(/^[\s,;\/-]+|[\s,;\/-]+$/g,'').replace(/\s*,\s*,+/g,',');
+  return {on:true,av,size:(zs.find(z=>norm(z)===norm(size))||size),rest}}
+function joinVarPick(m,j){const jv=m.jv&&m.jv.id===j.id?m.jv:(m.jv=Object.assign(joinVarStart(m,j),{id:j.id}));if(jv.lastRest===undefined) jv.lastRest=jv.rest;if(jv.rest!==jv.lastRest){jv.lastRest=jv.rest;joinVarApply(m)}const d={av:jv.av};const sizes=varSizesFor(j,d);
+  const col=(i,a)=>{if(!varShowAttr(j,d,a)) return '';const os=varOptsFor(j,d,a);const v=jv.av[a.name]||'';const list=v&&!os.includes(v)?os.concat([v]):os;
+    return `<div class="vp-col"><label for="jv-${i}">${esc(a.name)}${a.req?'':' <span class="muted small">(optional)</span>'}</label><select class="inp" id="jv-${i}" data-act-change="jvPick" data-a="${i}"><option value="">— choose —</option>${list.map(o=>`<option value="${esc(o)}" ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`};
+  const zl=jv.size&&!sizes.includes(jv.size)?sizes.concat([jv.size]):sizes;
+  const szc=`<div class="vp-col"><label for="jv-size">Size</label><select class="inp" id="jv-size" data-act-change="jvSize"><option value="">— choose —</option>${zl.map(z=>`<option value="${esc(z)}" ${jv.size===z?'selected':''}>${esc(z)}${sizes.includes(z)?'':' (new size)'}</option>`).join('')}</select></div>`;
+  const cols=varCols(j).map(c=>c.size?szc:col(j.attrs.indexOf(c.a),c.a)).join('')+((j.sizes||[]).length||sizes.length?'':szc);
+  return `<div class="f"><label>Choose ${esc(j.attrs.map(a=>a.name).concat(['Size']).join(', '))} of “${esc(j.desc)}”</label><div class="vp">${cols}</div>
+   ${field('Anything else (optional)','modal.jv.rest',jv.rest||'','data-rerender="1" placeholder="e.g. make, colour"')}
+   <small class="muted">This writes the specification below: <b>${esc(m.d.spec||'—')}</b></small></div>`}
+function joinVarApply(m){const j=D.itemMap[m.joinId];const jv=m.jv;if(!j||!jv) return;
+  for(const a of j.attrs) if(jv.av[a.name]&&!varShowAttr(j,{av:jv.av},a)) delete jv.av[a.name];
+  m.d.spec=varSpec(j,jv.av,jv.size,jv.rest)}
+CH.jvPick=el=>{const m=ui.modal;const j=D.itemMap[m.joinId];const a=j&&j.attrs[+el.dataset.a];if(!a||!m.jv) return;if(el.value) m.jv.av[a.name]=el.value;else delete m.jv.av[a.name];
+  const zs=varSizesFor(j,{av:m.jv.av});if(m.jv.size&&!zs.some(z=>norm(z)===norm(m.jv.size))&&(j.sizes||[]).some(z=>norm(z)===norm(m.jv.size))) m.jv.size='';joinVarApply(m);render()};
+CH.jvSize=el=>{const m=ui.modal;if(!m.jv) return;m.jv.size=el.value;joinVarApply(m);render()};
 async function joinAddSize(id,size,unit,oldDesc){const j=D.itemMap[id];if(!j) return;const sizes=[...(j.sizes||[])];size=String(size||'').trim();
   if(size&&!sizes.some(z=>norm(z)===norm(size))) sizes.push(size);sizes.sort(sizeSort);
   const base=Object.assign({},S.catalog[id]||{desc:j.desc,spec:j.spec||'',unit:j.unit,category:j.category,photo:j.photo||''},{sizes,at:Date.now()});delete base.id;delete base.std;

@@ -207,7 +207,8 @@ function varTidyAttrs(attrs){if(!Array.isArray(attrs)||!attrs.length) return att
   if(!mats.length&&!more.length&&!(fm.length&&attrs.some(a=>a!==tA&&/material|body/i.test(a.name||'')&&fm.some(v=>!(a.opts||[]).some(o=>norm(o)===norm(v)))))) return attrs;
   let mA=attrs.find(a=>a!==tA&&/material|body/i.test(a.name||''));
   // a pipe's "Type" is its material (GI / DI / PVC): leave it, unless the list also has fittings
-  if(!mA&&!opts.some(o=>VAR_FIT_RE.test(o))) return attrs;
+  // a Type list without fittings (pipe or saddle types such as PVC / MS) is never moved into Material
+  if(!opts.some(o=>VAR_FIT_RE.test(o))) return attrs;
   const out=attrs.map(a=>Object.assign({},a,{opts:[...(a.opts||[])]}));const t=out[attrs.indexOf(tA)];
   t.opts=t.opts.filter(o=>!varIsMat(o)).concat(more);const allM=[...mats,...fm.filter(v=>!mats.some(o=>norm(o)===norm(v)))];
   if(mA){const m=out[attrs.indexOf(mA)];for(const v of allM) if(!m.opts.some(o=>norm(o)===norm(v))) m.opts.push(v)}
