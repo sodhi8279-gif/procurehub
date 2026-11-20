@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.16.3':'One-item Excel template: a sheet with more than one size column (Size (mm), Size (inch)) is accepted; the first is the size, the others are choices',
   '9.16.2':'Find items → Edit → Club with an existing item: drop-downs for the item\'s type, material, IS code and size write the specification',
   '9.16.1':'Find items → Edit shows the item\'s types and other choices, with a button to edit them, sizes and the Excel template',
   '9.16.0':'One item with types and sizes from Excel: download a template for a single item, fill one row per type with its sizes and choices, upload to create or update the item',

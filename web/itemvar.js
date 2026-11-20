@@ -61,7 +61,8 @@ function ivParse(rows){rows=rows||[];const top={};let hi=-1;
   const H=(rows[hi]||[]).map(c=>String(c??'').trim());const cols=[];H.forEach((h,i)=>{if(h) cols.push({i,name:h.replace(/\*+\s*$/,'').trim().slice(0,40),req:/\*\s*$/.test(h),size:ivIsSize(h)})});
   if(!cols.length) throw {message:'The heading row of the table is empty.'};
   const dupe=cols.find((c,j)=>cols.findIndex(x=>norm(x.name)===norm(c.name))!==j);if(dupe) throw {message:`The column “${dupe.name}” is there twice.`};
-  const sz=cols.filter(c=>c.size);if(sz.length>1) throw {message:'Keep only one Size column.'};
+  // more than one size-like column (Size (mm), Size (inch), Size range …): the one named just "Size" — or the first — is the size; the others are choices
+  let sz=cols.filter(c=>c.size);if(sz.length>1){const keep=sz.find(c=>/^sizes?$/i.test(c.name))||sz[0];for(const c of sz) if(c!==keep) c.size=false;sz=[keep]}
   const ch=cols.filter(c=>!c.size);const main=ch[0]||null;const szc=sz[0]||null;
   const recs=[];for(let r=hi+1;r<rows.length;r++){const row=rows[r]||[];const v={};let any=false;for(const c of cols){v[c.name]=ivList(row[c.i]);if(v[c.name].length) any=true}if(any) recs.push({row:r+1,v})}
   if(!recs.length) throw {message:'Fill at least one row in the table under the headings.'};
