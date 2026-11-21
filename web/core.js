@@ -238,7 +238,8 @@ function derive(){
   const siteRow=(p,k,l)=>{const m=d.site[p]||(d.site[p]={});return m[k]||(m[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||l.category||classify(l.desc,l.spec).cat,recv:0,out:0,used:0,cons:0,pcons:0,vret:0,open:0,dmg:0,ret:0,adj:0,iss:0,piss:0,bal:0,min:0,last:0})};
   // the same per store of the site (stock from before stores existed is in the main store)
   const stRow=(p,sid,k,l)=>{const ps=d.sst[p]||(d.sst[p]={});const m=ps[sid||'main']||(ps[sid||'main']={});return m[k]||(m[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||l.category||classify(l.desc,l.spec).cat,recv:0,out:0,used:0,cons:0,pcons:0,vret:0,open:0,dmg:0,ret:0,adj:0,iss:0,piss:0,bal:0,min:0,last:0})};
-  const bump=(p,sid,k,l,f,q,at)=>{for(const r of [siteRow(p,k,l),stRow(p,sid,k,l)]){r[f]+=q;if(at) r.last=Math.max(r.last,at)}};
+  // every movement is also kept with its date, for the stock statement of a period (stockperiod.js)
+  d.smv=[];const bump=(p,sid,k,l,f,q,at,dt)=>{for(const r of [siteRow(p,k,l),stRow(p,sid,k,l)]){r[f]+=q;if(at) r.last=Math.max(r.last,at)}if(q&&f!=='pcons'&&f!=='piss') d.smv.push({p,sid:sid||'main',k,f,q,at:at||0,dt:dt||''})};
   d.rate={};for(const p of S.pos){if(p.status==='cancelled') continue;for(const l of p.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);const r=d.rate[k];if(!r||(p.at||0)>r.at) d.rate[k]={rate:num(l.rate)*(1+num(l.gst)/100),at:p.at||0}}}
   // value of existing stock entered with a rate (used when there is no PO rate)
   d.orate={};const oat={};const orate=(k,r,at)=>{if(num(r)>0&&(!(k in oat)||at>=oat[k])){d.orate[k]=num(r);oat[k]=at}};
@@ -250,10 +251,10 @@ function derive(){
   for(const x of S.dispatches){if(x.status==='cancelled') continue;
     for(const l of x.lines||[]){const k=l.indentId+'|'+l.lineId;const ik=l.itemKey||itemKey(l.desc,l.spec,l.unit);
       if(l.indentId)(d.lineDisp[k]=d.lineDisp[k]||[]).push(x);
-      if(x.status==='delivered'||x.status==='short'){if(l.indentId) d.delivered[k]=(d.delivered[k]||0)+num(l.recvQty);bump(x.projectId,x.storeId,ik,l,'recv',num(l.recvQty),x.receivedAt||0)}
+      if(x.status==='delivered'||x.status==='short'){if(l.indentId) d.delivered[k]=(d.delivered[k]||0)+num(l.recvQty);bump(x.projectId,x.storeId,ik,l,'recv',num(l.recvQty),x.receivedAt||0,x.receivedOn)}
       if(x.status==='in_transit'&&l.indentId) d.transit[k]=(d.transit[k]||0)+num(l.qty);
       if(x.type==='store'){d.storeOut[ik]=(d.storeOut[ik]||0)+num(l.qty);if(l.indentId) d.storeDisp[k]=(d.storeDisp[k]||0)+num(l.qty)}
-      if(x.type==='transfer'&&x.fromProjectId){if(x.status==='to_send'){const m=d.reserved[x.fromProjectId]||(d.reserved[x.fromProjectId]={});m[ik]=(m[ik]||0)+num(l.qty)}else bump(x.fromProjectId,x.fromStoreId,ik,l,'out',num(l.qty))}
+      if(x.type==='transfer'&&x.fromProjectId){if(x.status==='to_send'){const m=d.reserved[x.fromProjectId]||(d.reserved[x.fromProjectId]={});m[ik]=(m[ik]||0)+num(l.qty)}else bump(x.fromProjectId,x.fromStoreId,ik,l,'out',num(l.qty),x.shippedAt||x.at||0)}
       if(x.type==='direct'&&x.poId&&(x.status==='delivered'||x.status==='short')){const pk=x.poId+'|'+l.poKey;d.directRecv[pk]=(d.directRecv[pk]||0)+num(l.recvQty)}
     }
     if(x.poId)(d.poDispatches[x.poId]=d.poDispatches[x.poId]||[]).push(x);
@@ -261,17 +262,17 @@ function derive(){
   const retIn={};
   // stock entered by the storekeeper counts once the project manager approves it
   for(const e of S.sitelog){if(e.status==='pending'||e.status==='rejected'||e.status==='cancelled') continue;const ik=e.itemKey||itemKey(e.desc,e.spec,e.unit);const q=num(e.qty);
-    const f={use:'used',damage:'dmg',return:'ret',adjust:'adj'}[e.type]||'open';bump(e.projectId,e.storeId,ik,e,f,q,e.at||0);
+    const f={use:'used',damage:'dmg',return:'ret',adjust:'adj'}[e.type]||'open';bump(e.projectId,e.storeId,ik,e,f,q,e.at||0,e.date);
     if(e.type==='return'){retIn[ik]=retIn[ik]||{l:e,q:0};retIn[ik].q+=q}}
   // gate passes: material issued to contractors / heads; pending ones are held back
   for(const g of S.siteissues){if(g.status!=='approved'&&g.status!=='pending') continue;const ret=g.kind==='return';for(const l of g.lines||[]){const ik=l.itemKey||itemKey(l.desc,l.spec,l.unit);
     if(g.status==='pending'){if(!ret) bump(g.projectId,g.storeId,ik,l,'piss',num(l.qty))}else if(ret) bump(g.projectId,g.storeId,ik,l,'iss',-num(l.qty),(g.appr&&g.appr.at)||0);else if(g.dest==='head'||g.dest==='repair') bump(g.projectId,g.storeId,ik,l,'iss',num(l.qty),(g.appr&&g.appr.at)||0)}}
   // consumption reported by sites: counts once the site head / project manager authenticates it
-  for(const c of S.consumption){if(c.status==='rejected'||c.status==='cancelled') continue;for(const l of c.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);if(c.status==='authenticated') bump(c.projectId,c.storeId,k,l,'cons',num(l.qty),(c.auth&&c.auth.at)||0);else bump(c.projectId,c.storeId,k,l,'pcons',num(l.qty))}}
+  for(const c of S.consumption){if(c.status==='rejected'||c.status==='cancelled') continue;for(const l of c.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);if(c.status==='authenticated') bump(c.projectId,c.storeId,k,l,'cons',num(l.qty),(c.auth&&c.auth.at)||0,c.date);else bump(c.projectId,c.storeId,k,l,'pcons',num(l.qty))}}
   // material returned to vendors (rejected, wrong specification, damaged…)
   d.vretRepl={};for(const v of S.vreturns){if(v.status==='cancelled') continue;for(const l of v.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);if(v.from==='site'&&v.projectId) bump(v.projectId,v.storeId,k,l,'vret',num(l.qty),v.at||0);if(v.replace&&v.poId&&l.poKey) d.vretRepl[v.poId+'|'+l.poKey]=(d.vretRepl[v.poId+'|'+l.poKey]||0)+num(l.qty)}}
   // cash (counter) purchases count once finally approved, with what was consumed from them
-  for(const c of S.cashbuys){if(c.status!=='final'||c.location!=='site') continue;const ls=c.lines||[];const fu=cashUsedFinal(c);ls.forEach((l,i)=>{const k=itemKey(l.desc,l.spec,l.unit);bump(c.projectId,c.storeId,k,l,'recv',num(l.qty),(c.fin&&c.fin.at)||0);bump(c.projectId,c.storeId,k,l,'cons',fu[i]||0)})}
+  for(const c of S.cashbuys){if(c.status!=='final'||c.location!=='site') continue;const ls=c.lines||[];const fu=cashUsedFinal(c);ls.forEach((l,i)=>{const k=itemKey(l.desc,l.spec,l.unit);bump(c.projectId,c.storeId,k,l,'recv',num(l.qty),(c.fin&&c.fin.at)||0,c.date);bump(c.projectId,c.storeId,k,l,'cons',fu[i]||0,(c.fin&&c.fin.at)||0,c.date)})}
   d.lvl={};for(const v of S.stocklvl){(d.lvl[v.projectId]=d.lvl[v.projectId]||{})[v.itemKey]=v;const r=d.site[v.projectId]&&d.site[v.projectId][v.itemKey];if(r) r.min=num(v.min)}
   const sbal=r=>Math.round((r.open+r.recv-r.out-r.used-r.cons-r.vret-r.dmg-r.ret+r.adj-r.iss)*1000)/1000;
   for(const p in d.site) for(const k in d.site[p]){const r=d.site[p][k];r.bal=sbal(r);r.free=r.bal-r.pcons-r.piss-((d.reserved[p]||{})[k]||0);r.low=r.min>0&&r.bal<r.min;r.value=r.bal>0?r.bal*d.rateOf(k):0}
