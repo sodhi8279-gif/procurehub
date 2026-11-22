@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.24.0"
+const appVersion = "9.25.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -78,13 +78,15 @@ type User struct {
 	SiteRole string   `json:"siteRole,omitempty"`
 	Stores   []string `json:"stores,omitempty"`
 	Charges  string   `json:"charges,omitempty"` // logins held by the same person share this (charges.go)
+	Sites    []string `json:"sites,omitempty"`   // more sites one site login manages, besides ProjectID (multisite.go)
 	// fields written by other versions are kept as they are
 	Extra map[string]json.RawMessage `json:"-"`
 }
 
 type Session struct {
-	UserID string `json:"userId"`
-	Seen   int64  `json:"seen"`
+	UserID  string `json:"userId"`
+	Seen    int64  `json:"seen"`
+	Project string `json:"project,omitempty"` // the site a multi-site login is working on now
 }
 
 type SMTPConf struct {
@@ -301,6 +303,9 @@ func currentUser(r *http.Request) *User {
 	}
 	s.Seen = now.UnixMilli()
 	cp := *u
+	if cp.Role == "site" && s.Project != "" && s.Project != cp.ProjectID && siteAllowed(u, s.Project) {
+		cp.ProjectID = s.Project // works on another of his sites; every site rule follows it
+	}
 	return &cp
 }
 
@@ -329,7 +334,7 @@ func hqOnly(h handler) http.HandlerFunc {
 
 func publicUser(u *User) map[string]any {
 	return map[string]any{"id": u.ID, "username": u.Username, "name": u.Name, "role": u.Role, "projectId": u.ProjectID, "active": u.Active, "created": u.Created, "phone": u.Phone, "mustChange": u.MustChange, "lastLogin": u.LastLogin, "access": u.Access, "admin": isAdmin(u),
-		"sign": u.Sign, "designation": u.Designation, "siteHead": u.SiteHead, "cashSpend": u.CashSpend, "cashLimit": u.CashLimit, "siteRole": u.SiteRole, "stores": u.Stores}
+		"sign": u.Sign, "designation": u.Designation, "siteHead": u.SiteHead, "cashSpend": u.CashSpend, "cashLimit": u.CashLimit, "siteRole": u.SiteRole, "stores": u.Stores, "sites": u.Sites}
 }
 
 func startSession(w http.ResponseWriter, r *http.Request, u *User) {
@@ -364,6 +369,7 @@ func hMe(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{"user": publicUser(u), "company": company, "logo": logo, "version": appVersion}
 	mu.Lock()
 	out["charges"] = chargesOf(u) // his other logins, to switch to
+	out["sites"] = sitesOf(u)     // the sites a multi-site login can work on
 	mu.Unlock()
 	if u.Role == "site" {
 		mu.Lock()
@@ -553,6 +559,7 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 			SiteHead                                             *bool
 			SiteRole                                             *string
 			Stores                                               *[]string
+			Sites                                                *[]string
 			CashSpend                                            *bool
 			CashLimit                                            *float64
 			Access                                               *Access
@@ -668,6 +675,15 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 					return
 				}
 			}
+			if req.Sites != nil { // more sites he manages with the same login
+				var ps []string
+				for _, p := range *req.Sites {
+					if idRe.MatchString(p) && p != req.ProjectID && projectDoc(p) != nil && len(ps) < 50 {
+						ps = append(ps, p)
+					}
+				}
+				target.Sites = ps
+			}
 			if req.Stores != nil {
 				var ss []string
 				for _, s := range *req.Stores {
@@ -689,7 +705,7 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 				target.CashSpend = *req.CashSpend
 			}
 		} else {
-			target.SiteHead, target.CashSpend, target.SiteRole, target.Stores = false, false, "", nil
+			target.SiteHead, target.CashSpend, target.SiteRole, target.Stores, target.Sites = false, false, "", nil, nil
 		}
 		if req.CashLimit != nil && *req.CashLimit >= 0 {
 			target.CashLimit = *req.CashLimit
@@ -2070,6 +2086,7 @@ func main() {
 	mux.HandleFunc("/api/logins/decide", authed(hLoginDecide))
 	mux.HandleFunc("/api/logins/charges", adminOnly(hCharges))
 	mux.HandleFunc("/api/switch", authed(hSwitch))
+	mux.HandleFunc("/api/site/switch", authed(hSiteSwitch))
 	mux.HandleFunc("/api/backup", permOnly(hBackup, "settings"))
 	mux.HandleFunc("/api/backup/status", permOnly(hBackupStatus, "settings"))
 	mux.HandleFunc("/api/backup/now", permOnly(hBackupNow, "settings"))

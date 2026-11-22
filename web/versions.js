@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.25.0':'One user ID for a project manager of several sites: HQ ticks the sites he also manages; he picks the site under My sites',
   '9.24.0':'Whole interface in Cambria at the same sizes and styles; left menu in bold',
   '9.23.0':'Messages: choose the subject colour, the message colour and the size of the sticky note (also as your usual settings)',
   '9.22.1':'Sticky notes 50% larger',

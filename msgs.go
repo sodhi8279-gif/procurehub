@@ -182,7 +182,7 @@ func hPeople(w http.ResponseWriter, r *http.Request, u *User) {
 		ps := []map[string]any{} // the projects he has charge of: his site, or the sites given to an HQ login
 		ids := []string{}
 		if x.Role == "site" {
-			ids = []string{x.ProjectID}
+			ids = append([]string{x.ProjectID}, x.Sites...) // his own site and the others he manages
 		} else if x.Access != nil && !isAdmin(x) {
 			ids = x.Access.Projects
 		}

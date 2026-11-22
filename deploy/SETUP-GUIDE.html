@@ -105,6 +105,11 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>New in 9.25.0 — One user ID for a project manager of several sites</b><ol style="margin:6px 0 0">
+<li>Logins (or Settings → Users) → edit his site login → under <b>Also manages these sites</b> tick his other sites → Save. The Logins page shows "Also manages: SW-LDH".</li>
+<li>He signs in once with his one user ID. The menu shows <b>My sites</b>; he clicks the site he wants to work on. Demands, stock, gate passes and approvals are then for that site, with the same rights as at his own site.</li>
+<li>He works on one site at a time: to enter or approve for another site he switches to it first. Sites not ticked for him are refused.</li>
+<li>(Separate logins per site, linked under Charges, still work for those who prefer them.)</li></ol></div>
 <div class="card tip"><b>New in 9.24.0 — Cambria everywhere</b><p style="margin:6px 0 0">The whole interface uses the Cambria font at the same sizes and styles as before, and the left menu is in bold. Press Ctrl+F5 once after updating so every PC loads it.</p></div>
 <div class="card tip"><b>New in 9.22.0 — One store used by more than one project</b><ol style="margin:6px 0 0">
 <li>At HQ: Site stock (or Stores &amp; contractors) of the project that has the store → edit the store → tick <b>Also used by</b> the other project(s) → Save. The store shows "Shared with SW-LDH".</li>
