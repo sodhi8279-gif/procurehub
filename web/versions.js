@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.18.1':'Messages: type a name, project or designation to choose people; a person in charge of several projects is chosen for the exact project, shown on his note; notes in Cambria bold italic',
   '9.18.0':'Messages: send notes to a person, several people, a site, all HQ or everyone, with attachments; they appear on screen as sticky notes until Done',
   '9.17.0':'Site stock register: choose From and To dates for a stock statement of the period (opening, received, issued, other out, closing), with Excel',
   '9.16.3':'One-item Excel template: a sheet with more than one size column (Size (mm), Size (inch)) is accepted; the first is the size, the others are choices',

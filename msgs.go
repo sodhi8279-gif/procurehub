@@ -105,6 +105,35 @@ func msgWriteLocked(u *User, op, col, id string, ex, nd map[string]any) (map[str
 		if all {
 			out["to"] = []any{}
 		}
+		// the project each receiver gets it for (one person may have charge of several)
+		if tp, ok := nd["toProj"].(map[string]any); ok && !all {
+			keep := map[string]any{}
+			for _, t := range to {
+				if l, ok := tp[t.(string)].([]any); ok {
+					ids := []any{}
+					for _, v := range l {
+						if s, ok := v.(string); ok && idRe.MatchString(s) && len(ids) < 20 {
+							ids = append(ids, s)
+						}
+					}
+					if len(ids) > 0 {
+						keep[t.(string)] = ids
+					}
+				}
+			}
+			out["toProj"] = keep
+			if pn, ok := nd["projNames"].(map[string]any); ok { // code · name of those projects, shown on the note
+				names := map[string]any{}
+				for _, l := range keep {
+					for _, id := range l.([]any) {
+						if s, ok := pn[id.(string)].(string); ok && len(s) <= 120 {
+							names[id.(string)] = s
+						}
+					}
+				}
+				out["projNames"] = names
+			}
+		}
 		return out, nil
 	}
 	// msgacks
@@ -139,11 +168,37 @@ func msgWriteLocked(u *User, op, col, id string, ex, nd map[string]any) (map[str
 func hPeople(w http.ResponseWriter, r *http.Request, u *User) {
 	mu.Lock()
 	out := []map[string]any{}
+	proj := func(id string) map[string]any { // code and name of a project, for people who can't see all projects
+		if c := st.Cols["projects"]; c != nil && c[id] != nil && !c[id].Deleted {
+			return map[string]any{"id": id, "code": str(c[id].Data, "code"), "name": str(c[id].Data, "name")}
+		}
+		return nil
+	}
 	for _, x := range st.Users {
 		if !x.Active {
 			continue
 		}
-		out = append(out, map[string]any{"id": x.ID, "name": x.Name, "role": x.Role, "projectId": x.ProjectID, "designation": x.Designation, "siteRole": x.SiteRole})
+		ps := []map[string]any{} // the projects he has charge of: his site, or the sites given to an HQ login
+		ids := []string{}
+		if x.Role == "site" {
+			ids = []string{x.ProjectID}
+		} else if x.Access != nil && !isAdmin(x) {
+			ids = x.Access.Projects
+		}
+		for _, id := range ids {
+			if p := proj(id); p != nil {
+				ps = append(ps, p)
+			}
+		}
+		des := x.Designation // else the role he was given (Purchase manager, Site manager …)
+		if des == "" && x.Role == "hq" {
+			if isAdmin(x) {
+				des = "Administrator"
+			} else if x.Access != nil {
+				des = x.Access.Role
+			}
+		}
+		out = append(out, map[string]any{"id": x.ID, "name": x.Name, "role": x.Role, "projectId": x.ProjectID, "designation": des, "siteRole": x.SiteRole, "projects": ps})
 	}
 	mu.Unlock()
 	sort.Slice(out, func(i, j int) bool {

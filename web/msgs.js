@@ -20,6 +20,11 @@ const msgPerson=id=>(ui.people||[]).find(p=>p.id===id);
 const msgWhere=p=>p?(p.role==='hq'?'HQ':projCodeOnly(p.projectId)||projCode(p.projectId)||'Site'):'';
 const msgWho=p=>p?p.name+(p.designation?' · '+p.designation:p.role==='site'?' · '+(p.siteRole==='pm'?'Project manager':p.siteRole==='store'?'Storekeeper':'Site'):''):'';
 
+const msgProjLabel=p=>p?(p.code||'')+(p.name?' · '+p.name:''):'';
+// one row for each person and each project he has charge of (an HQ login without sites: one row)
+function msgRows(){const out=[];for(const p of (ui.people||[]).filter(x=>x.id!==ui.uid)){const ps=p.projects||[];if(ps.length) for(const j of ps) out.push({p,j,k:p.id+'|'+j.id});else out.push({p,j:null,k:p.id+'|'})}return out}
+const msgRole=p=>p.designation||(p.role==='site'?(p.siteRole==='pm'?'Project manager':p.siteRole==='store'?'Storekeeper':'Site'):'HQ');
+const msgProjFor=(m,uid)=>((m.toProj||{})[uid]||[]).map(id=>(m.projNames||{})[id]||projLabel(id)).filter(Boolean);
 const msgPref=()=>S.msgacks.find(a=>a.id==='pref~'+ui.uid)||{};
 const msgMyName=()=>{const p=msgPref();return (p.name&&p.name.trim())||((ui.me&&ui.me.name)||'')+(ui.me&&ui.me.designation?' · '+ui.me.designation:'')};
 const msgAck=(m,uid)=>S.msgacks.find(a=>a.id===m.id+'~'+(uid||ui.uid));
@@ -28,7 +33,7 @@ const msgInbox=()=>S.msgs.filter(msgForMe).sort((a,b)=>(b.at||0)-(a.at||0));
 const msgOpen=()=>msgInbox().filter(m=>!(msgAck(m)||{}).done);
 const msgSent=()=>S.msgs.filter(m=>m.from===ui.uid).sort((a,b)=>(b.at||0)-(a.at||0));
 const msgToText=m=>{if(m.all) return 'Everyone';const t=m.to||[];if(t.includes(ui.uid)) return t.length===1?'You':'You and '+(t.length-1)+' other'+(t.length===2?'':'s');
-  const n=t.map(id=>(msgPerson(id)||{}).name).filter(Boolean);return n.length?(n.slice(0,3).join(', ')+(n.length>3?' +'+(n.length-3):'')):t.length+' people'};
+  const n=t.map(id=>{const nm=(msgPerson(id)||{}).name;const pj=((m.toProj||{})[id]||[]).map(x=>String((m.projNames||{})[x]||'').split(' · ')[0]).filter(Boolean);return nm?nm+(pj.length?' ('+pj.join(', ')+')':''):''}).filter(Boolean);return n.length?(n.slice(0,3).join(', ')+(n.length>3?' +'+(n.length-3):'')):t.length+' people'};
 const msgFileIcon=f=>/\.pdf$/i.test(f.id)?'doc':/\.(xlsx)$/i.test(f.id)?'grid':/\.(docx)$/i.test(f.id)?'doc':'img';
 
 /* ---------- the sticky notes over the screen ---------- */
@@ -37,7 +42,7 @@ function msgNoteHtml(m,i){const [,bg,edge]=msgCol(m.color);const rot=[-2.2,1.6,-
   return `<article class="snote${fresh?' snote-in':''}${m.urgent?' snote-urgent':''}" style="--bg:${bg};--edge:${edge};--rot:${rot}deg;--i:${i}" aria-label="Note from ${esc(m.fromName)}">
     <span class="snote-tape" aria-hidden="true"></span>${m.urgent?'<span class="snote-pin" title="Urgent" aria-hidden="true"></span>':''}
     <header><span class="snote-from"><small>From</small><b>${esc(m.fromName||'')}</b></span><span class="snote-time" title="${esc(fdt(m.at))}">${esc(timeAgo(m.at))}</span></header>
-    <div class="snote-to">${m.urgent?'<b class="snote-u">URGENT</b> · ':''}To ${esc(msgToText(m))}</div>
+    <div class="snote-to">${m.urgent?'<b class="snote-u">URGENT</b> · ':''}To ${esc(msgToText(m))}${msgProjFor(m,ui.uid).length?`<span class="snote-proj">${icon('pin','xs')} For ${esc(msgProjFor(m,ui.uid).join(', '))}</span>`:''}</div>
     ${m.subject?`<h4>${esc(m.subject)}</h4>`:''}
     <div class="snote-body">${esc(m.text||'')}</div>
     ${(m.files||[]).length?`<div class="snote-files">${m.files.map(f=>`<a href="/files/${esc(f.id)}" target="_blank" rel="noopener" ${/\.(xlsx|docx)$/i.test(f.id)?`download="${esc(f.name||f.id)}"`:''}>${icon(msgFileIcon(f),'xs')}<span>${esc(f.name||'Attachment')}</span></a>`).join('')}</div>`:''}
@@ -61,28 +66,33 @@ A.msgDone=async d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m) return;await run(
 A.msgUndone=async d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m) return;await run(()=>setDoc('msgacks',m.id+'~'+ui.uid,{msgId:m.id,at:Date.now(),done:false}))};
 A.msgHideNotes=()=>{ui.notesHidden=true;render()};
 A.msgShowNotes=()=>{ui.notesHidden=false;render()};
-A.msgReply=d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m) return;A.msgNew({to:m.from,re:m.id})};
+A.msgReply=d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m) return;const fp=((m.toProj||{})[ui.uid]||[])[0];const sp=fp&&((msgPerson(m.from)||{}).projects||[]).some(j=>j.id===fp)?fp:'';A.msgNew({to:m.from,re:m.id,proj:sp})};
 A.msgRecall=d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m) return;confirmBox({title:'Take back this message?',body:'It disappears from everyone’s screen. People who already saw it may remember it.',yes:'Take back',danger:true,onYes:async()=>{await run(()=>updDoc('msgs',m.id,{recalled:true}));closeModal()}})};
 
 /* ---------- writing a note ---------- */
 A.msgNew=d=>{d=d||{};msgLoadPeople(true);const re=d.re?S.msgs.find(x=>x.id===d.re):null;
-  openModal({type:'msgNew',d:{to:d.to?[d.to]:[],all:!!d.all,q:'',subject:re&&re.subject?('Re: '+re.subject.replace(/^Re:\s*/i,'')):'',text:'',color:msgPref().color||'sun',urgent:false,files:[],replyTo:re?re.id:''},re})};
-function msgGroups(){const ps=(ui.people||[]).filter(p=>p.id!==ui.uid);const g=[['hq','All HQ',ps.filter(p=>p.role==='hq')]];
-  const sites=[...new Set(ps.filter(p=>p.role==='site').map(p=>p.projectId))];for(const s of sites) g.push(['p:'+s,'Everyone at '+(projCodeOnly(s)||projCode(s)||'site'),ps.filter(p=>p.role==='site'&&p.projectId===s)]);
+  openModal({type:'msgNew',d:{to:d.to?[d.to]:[],toProj:d.to&&d.proj?{[d.to]:[d.proj]}:{},all:!!d.all,q:'',subject:re&&re.subject?('Re: '+re.subject.replace(/^Re:\s*/i,'')):'',text:'',color:msgPref().color||'sun',urgent:false,files:[],replyTo:re?re.id:''},re})};
+function msgGroups(){const ps=(ui.people||[]).filter(p=>p.id!==ui.uid);const g=[['hq','All HQ',ps.filter(p=>p.role==='hq'),'']];
+  const sites=new Map();for(const p of ps) for(const j of p.projects||[]) if(!sites.has(j.id)) sites.set(j.id,j);
+  for(const [id,j] of sites) g.push(['p:'+id,'Everyone at '+(j.code||'site'),ps.filter(p=>(p.projects||[]).some(x=>x.id===id)),id]);
   return g.filter(x=>x[2].length)}
 function msgModal(m,busy){const d=m.d;const ps=(ui.people||[]).filter(p=>p.id!==ui.uid);const q=norm(d.q||'');
-  const shown=ps.filter(p=>!q||norm(p.name+' '+(p.designation||'')+' '+msgWhere(p)).includes(q));const n=d.all?ps.length:d.to.length;const [,bg,edge]=msgCol(d.color);
-  const grp=msgGroups().map(([k,l,list])=>{const on=list.every(p=>d.to.includes(p.id));return `<button type="button" class="chip-t ${on?'on':''}" data-act="msgGrp" data-g="${esc(k)}" ${d.all?'disabled':''}>${on?icon('check','xs'):''}${esc(l)} <small>${list.length}</small></button>`}).join('');
+  const rows=msgRows();const ws=q.split(/\s+/).filter(Boolean);const shown=rows.filter(r=>ws.every(w=>norm(r.p.name+' '+msgRole(r.p)+' '+(r.j?msgProjLabel(r.j):'HQ head office')).includes(w)));
+  const chosen=rows.filter(r=>msgHas(d,r.k)&&(r.j||!(d.toProj[r.p.id]||[]).length));const n=d.all?ps.length:d.to.length;
+  const hl=t=>{let h=esc(t);for(const w of ws) h=h.replace(new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'),'<mark>$1</mark>');return h};const [,bg,edge]=msgCol(d.color);
+  const grp=msgGroups().map(([k,l,list,gp])=>{const on=list.every(p=>msgHas(d,p.id+'|'+gp));return `<button type="button" class="chip-t ${on?'on':''}" data-act="msgGrp" data-g="${esc(k)}" ${d.all?'disabled':''}>${on?icon('check','xs'):''}${esc(l)} <small>${list.length}</small></button>`}).join('');
   return wrap(m.re?'Reply to '+esc(m.re.fromName):'New note',`
    <div class="msg-grid"><div class="msg-left">
     <div class="f"><label>To</label>
      <div class="row tight wrap"><button type="button" class="chip-t ${d.all?'on':''}" data-act="msgAll">${d.all?icon('check','xs'):''}${icon('user','xs')} Everyone <small>${ps.length}</small></button>${grp}</div>
-     ${d.all?`<p class="small muted">Goes to every login, at HQ and at all sites.</p>`:`<div class="search-inp">${icon('search')}<input class="inp sm" id="f-modal-d-q" placeholder="Search name, designation or site" data-bind="modal.d.q" data-rerender="1" value="${esc(d.q||'')}"></div>
-     <div class="msg-people" data-keep-scroll="msgp">${ui.people?shown.map(p=>`<label class="msg-p ${d.to.includes(p.id)?'on':''}"><input type="checkbox" data-act-change="msgPick" data-id="${esc(p.id)}" ${d.to.includes(p.id)?'checked':''}><span class="av">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</span><span class="grow"><b>${esc(p.name)}</b><small>${esc(msgWho(p).replace(p.name,'').replace(/^ · /,''))}</small></span><span class="chip plain">${esc(msgWhere(p))}</span></label>`).join('')||'<p class="small muted">Nobody matches.</p>':'<p class="small muted">Loading people…</p>'}</div>`}
+     ${d.all?`<p class="small muted">Goes to every login, at HQ and at all sites.</p>`:`
+     ${chosen.length?`<div class="row tight wrap msg-chosen">${chosen.map(r=>`<span class="msg-chip"><b>${esc(r.p.name)}</b>${r.j?` · ${esc(r.j.code||'')}`:''}<small>${esc(msgRole(r.p))}</small><button type="button" data-act="msgRm" data-k="${esc(r.k)}" aria-label="Remove ${esc(r.p.name)}">${icon('x','xs')}</button></span>`).join('')}</div>`:''}
+     <div class="search-inp">${icon('search')}<input class="inp" id="f-modal-d-q" placeholder="Type a name, project or designation" autocomplete="off" data-bind="modal.d.q" data-rerender="1" value="${esc(d.q||'')}"></div>
+     <div class="msg-people" data-keep-scroll="msgp">${ui.people?shown.map(r=>{const on=msgHas(d,r.k);return `<label class="msg-p ${on?'on':''}"><input type="checkbox" data-act-change="msgPick" data-k="${esc(r.k)}" ${on?'checked':''}><span class="av">${esc((r.p.name||'?').trim().charAt(0).toUpperCase())}</span><span class="grow"><b>${hl(r.p.name)}</b><small>${hl(msgRole(r.p))}</small></span><span class="msg-proj">${r.j?`<b>${hl(r.j.code||'')}</b><small>${hl(r.j.name||'')}</small>`:'<b>HQ</b><small>Head office</small>'}</span></label>`}).join('')||'<p class="small muted" style="padding:10px">Nobody matches “'+esc(d.q)+'”.</p>':'<p class="small muted" style="padding:10px">Loading people…</p>'}</div>`}
      <small class="muted">${n?`<b>${n}</b> ${n===1?'person':'people'} will get this note`:'Choose one or more people, a group, or Everyone'}</small></div>
    </div><div class="msg-right">
     ${field('Subject (optional)','modal.d.subject',d.subject,'maxlength="80" placeholder="e.g. Cement rates from Monday"')}
-    <div class="f"><label for="f-modal-d-text">Message</label><textarea class="inp" id="f-modal-d-text" data-bind="modal.d.text" rows="6" maxlength="4000" placeholder="Write your instruction or request…" style="background:${bg};border-color:${edge};font-size:16px">${esc(d.text||'')}</textarea></div>
+    <div class="f"><label for="f-modal-d-text">Message</label><textarea class="inp msg-note-ta" id="f-modal-d-text" data-bind="modal.d.text" rows="6" maxlength="4000" placeholder="Write your instruction or request…" style="background:${bg};border-color:${edge};font-size:16px">${esc(d.text||'')}</textarea></div>
     <div class="f"><label>Colour of the note</label><div class="row tight">${MSG_COLORS.map(([k,b,e])=>`<button type="button" class="msg-sw ${d.color===k?'on':''}" style="background:${b};border-color:${e}" data-act="msgColor" data-c="${k}" aria-label="${k}"></button>`).join('')}
       <label class="chk" style="margin-left:auto"><input type="checkbox" data-bind="modal.d.urgent" ${d.urgent?'checked':''} data-rerender="1"> <b class="t-red">Urgent</b></label></div></div>
     <div class="f"><label>Attachments <span class="muted small">— photos, PDF, Excel or Word, up to 12 MB each</span></label>
@@ -92,9 +102,16 @@ function msgModal(m,busy){const d=m.d;const ps=(ui.people||[]).filter(p=>p.id!==
    </div></div>`,
    `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="msgSend" ${busy} ${ui.msgUp?'disabled':''}>${icon('send')} Send note${n>1?' to '+n:''}</button>`,'wide')}
 {const prev=v6Modal;v6Modal=(m,busy)=>m.type==='msgNew'?msgModal(m,busy):prev(m,busy)}
-CH.msgPick=el=>{const d=ui.modal.d;const id=el.dataset.id;d.to=el.checked?[...new Set(d.to.concat(id))]:d.to.filter(x=>x!==id);render()};
+CH.msgPick=el=>{const d=ui.modal.d;msgSet(d,el.dataset.k,el.checked);render()};
 A.msgAll=()=>{const d=ui.modal.d;d.all=!d.all;render()};
-A.msgGrp=x=>{const d=ui.modal.d;const g=msgGroups().find(y=>y[0]===x.g);if(!g) return;const ids=g[2].map(p=>p.id);const on=ids.every(i=>d.to.includes(i));d.to=on?d.to.filter(i=>!ids.includes(i)):[...new Set(d.to.concat(ids))];render()};
+A.msgGrp=x=>{const d=ui.modal.d;const g=msgGroups().find(y=>y[0]===x.g);if(!g) return;const pid=g[3];const keys=g[2].map(p=>p.id+'|'+pid);const on=keys.every(k=>msgHas(d,k));for(const k of keys) msgSet(d,k,!on);render()};
+// a receiver for a project: key "uid|projectId" ("uid|" = no project)
+function msgHas(d,k){const [u,p]=k.split('|');return d.to.includes(u)&&(!p||(d.toProj[u]||[]).includes(p))}
+function msgSet(d,k,on){const [u,p]=k.split('|');let l=d.toProj[u]||[];
+  if(on){if(!d.to.includes(u)) d.to.push(u);if(p&&!l.includes(p)) l=l.concat(p)}
+  else{l=l.filter(x=>x!==p);if(!p||!l.length) d.to=d.to.filter(x=>x!==u)}
+  if(l.length) d.toProj[u]=l;else delete d.toProj[u]}
+A.msgRm=x=>{msgSet(ui.modal.d,x.k,false);render()};
 A.msgColor=x=>{ui.modal.d.color=x.c;render()};
 A.msgRmFile=x=>{ui.modal.d.files.splice(+x.i,1);render()};
 CH.msgFiles=async el=>{const fs=[...(el.files||[])];el.value='';if(!fs.length) return;const d=ui.modal.d;if(d.files.length+fs.length>8) return toast('Attach 8 files at most.','err');
@@ -109,7 +126,7 @@ CH.msgFiles=async el=>{const fs=[...(el.files||[])];el.value='';if(!fs.length) r
 A.msgSend=async()=>{const m=ui.modal;const d=m.d;const text=String(d.text||'').trim();
   if(!d.all&&!d.to.length) return toast('Choose who gets the note.','err');if(!text&&!d.files.length) return toast('Write the message.','err');
   const n=d.all?'everyone':d.to.length+(d.to.length===1?' person':' people');
-  const ok=await run(()=>setDoc('msgs',newId(),{text,subject:String(d.subject||'').trim().slice(0,80),to:d.all?[]:d.to,all:!!d.all,files:d.files,color:d.color,urgent:!!d.urgent,fromName:msgMyName(),replyTo:d.replyTo||'',at:Date.now()}));
+  const ok=await run(()=>setDoc('msgs',newId(),{text,subject:String(d.subject||'').trim().slice(0,80),to:d.all?[]:d.to,toProj:d.all?{}:d.toProj,projNames:Object.fromEntries(msgRows().filter(r=>r.j).map(r=>[r.j.id,msgProjLabel(r.j)])),all:!!d.all,files:d.files,color:d.color,urgent:!!d.urgent,fromName:msgMyName(),replyTo:d.replyTo||'',at:Date.now()}));
   if(ok!==false){closeModal();toast('Note sent to '+n)}};
 
 /* ---------- the Messages page ---------- */
@@ -123,6 +140,7 @@ function msgCard(m,sent){const [,bg,edge]=msgCol(m.color);const ack=msgAck(m);co
   const acks=sent?S.msgacks.filter(a=>a.msgId===m.id&&a.done):[];const total=m.all?Math.max((ui.people||[]).length-1,0):(m.to||[]).length;
   return `<div class="msg-card ${done?'is-done':''} ${m.recalled?'is-recalled':''}" style="--bg:${bg};--edge:${edge}">
     <div class="row tight"><b>${sent?'To '+esc(msgToText(m)):'From '+esc(m.fromName)}</b>${m.urgent?'<span class="chip red">Urgent</span>':''}${m.recalled?'<span class="chip plain">Taken back</span>':''}<span class="spacer"></span><small class="muted" title="${esc(fdt(m.at))}">${esc(fdt(m.at))}</small></div>
+    ${!sent&&msgProjFor(m,ui.uid).length?`<div class="small"><b>${icon('pin','xs')} For ${esc(msgProjFor(m,ui.uid).join(', '))}</b></div>`:''}
     ${m.subject?`<h4>${esc(m.subject)}</h4>`:''}<div class="msg-text">${esc(m.text||'')}</div>
     ${(m.files||[]).length?`<div class="snote-files">${m.files.map(f=>`<a href="/files/${esc(f.id)}" target="_blank" rel="noopener" ${/\.(xlsx|docx)$/i.test(f.id)?`download="${esc(f.name||f.id)}"`:''}>${icon(msgFileIcon(f),'xs')}<span>${esc(f.name||'Attachment')}</span></a>`).join('')}</div>`:''}
     <div class="row tight msg-foot">${sent?`<small class="muted">${icon('check','xs')} Done by ${acks.length}${total?' of '+total:''}${acks.length?': '+esc(acks.slice(0,6).map(a=>a.uname).join(', '))+(acks.length>6?'…':''):''}</small><span class="spacer"></span>${m.recalled?'':`<button class="btn sm ghost" data-act="msgRecall" data-id="${esc(m.id)}">Take back</button>`}`
@@ -158,8 +176,10 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .snote-time{font-size:11px;opacity:.65;white-space:nowrap}
 .snote-to{font-size:11px;opacity:.7;margin:2px 0 6px;border-bottom:1px dashed color-mix(in srgb,var(--edge) 70%,transparent);padding-bottom:6px}
 .snote-u{color:#c11;letter-spacing:.06em}
-.snote h4{margin:2px 0 4px;font-size:14px}
-.snote-body{font-family:"Segoe Print","Bradley Hand","Comic Neue","Patrick Hand","Ink Free",cursive,inherit;font-size:15px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word;max-height:190px;overflow:auto}
+.snote h4{margin:2px 0 4px;font-size:15px}
+.snote-proj{display:flex;align-items:center;gap:3px;margin-top:3px;font-weight:700;color:#3d3426}
+.snote-body,.snote h4,.snote-from b,.msg-text,.msg-card h4,.msg-note-ta{font-family:Cambria,"Cambria Math",Caladea,Georgia,"Times New Roman",serif!important;font-weight:700!important;font-style:italic!important}
+.snote-body{font-size:16px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word;max-height:190px;overflow:auto}
 .snote-files{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .snote-files a{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.6);border:1px solid color-mix(in srgb,var(--edge,#ccc) 60%,transparent);color:#2b2620;font-size:12px;text-decoration:none}
 .snote-files a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
@@ -178,6 +198,12 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .msg-p:last-child{border-bottom:0}
 .msg-p.on{background:color-mix(in srgb,var(--accent,#1f6fd1) 9%,transparent)}
 .msg-p b{display:block;font-size:13px}.msg-p small{display:block;font-size:11px;opacity:.7}
+.msg-p mark{background:#ffe27a;color:inherit;border-radius:2px;padding:0 1px}
+.msg-proj{display:flex;flex-direction:column;align-items:flex-end;text-align:right;min-width:110px;max-width:45%}
+.msg-proj b{font-size:12px}.msg-proj small{font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.msg-chosen{margin-bottom:8px}
+.msg-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 6px 4px 10px;border-radius:999px;background:var(--accent,#1f6fd1);color:#fff;font-size:12px}
+.msg-chip small{opacity:.8}.msg-chip button{border:0;background:rgba(255,255,255,.25);color:#fff;border-radius:50%;width:18px;height:18px;display:grid;place-items:center;cursor:pointer;padding:0}
 .msg-p .av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:12px;background:#fff1a8;color:#5a4a00;flex:none}
 .chip-t{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line,#d8dce1);background:transparent;border-radius:999px;padding:5px 11px;font:inherit;font-size:12px;cursor:pointer}
 .chip-t.on{background:var(--accent,#1f6fd1);border-color:var(--accent,#1f6fd1);color:#fff}
