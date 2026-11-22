@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.20.0"
+const appVersion = "9.21.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -74,7 +74,7 @@ type User struct {
 	// site login allowed to make cash (counter) purchases; limit per bill in rupees (0 = no limit, HQ users too)
 	CashSpend bool    `json:"cashSpend,omitempty"`
 	CashLimit float64 `json:"cashLimit,omitempty"`
-	// site role (6.6): "pm" project manager, "store" storekeeper, "" site user as before; stores given to a storekeeper
+	// site role (6.6): "pm" project manager, "dpm" deputy project manager (9.21, same rights), "store" storekeeper, "" site user as before; stores given to a storekeeper
 	SiteRole string   `json:"siteRole,omitempty"`
 	Stores   []string `json:"stores,omitempty"`
 	Charges  string   `json:"charges,omitempty"` // logins held by the same person share this (charges.go)
@@ -661,7 +661,7 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 			}
 			if req.SiteRole != nil {
 				switch *req.SiteRole {
-				case "", "pm", "store":
+				case "", "pm", "dpm", "store":
 					target.SiteRole = *req.SiteRole
 				default:
 					fail(w, 400, "Choose the site role.")
@@ -678,7 +678,7 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 				target.Stores = ss
 			}
 			switch target.SiteRole {
-			case "pm": // the project manager is the site head
+			case "pm", "dpm": // the project manager (and his deputy) is the site head
 				target.SiteHead, target.Stores = true, nil
 			case "store":
 				target.SiteHead = false

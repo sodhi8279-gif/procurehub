@@ -110,7 +110,7 @@ func loginReqCheck(u *User, op string, ex, nd map[string]any) (map[string]any, e
 			return nil, errors.New("Write the name of the person (60 letters at most).")
 		}
 		sr := str(nd, "siteRole")
-		if sr != "" && sr != "pm" && sr != "store" {
+		if sr != "" && sr != "pm" && sr != "dpm" && sr != "store" {
 			return nil, errors.New("Choose what the login is for.")
 		}
 		des, ph := strings.TrimSpace(str(nd, "designation")), strings.TrimSpace(str(nd, "phone"))
@@ -184,7 +184,7 @@ func hLoginDecide(w http.ResponseWriter, r *http.Request, u *User) {
 		}
 		sr := str(nd, "siteRole")
 		t := &User{ID: "u_" + randHex(8), Created: time.Now().UnixMilli(), Active: true, Username: un, Name: str(nd, "name"), Role: "site",
-			ProjectID: str(nd, "projectId"), Phone: str(nd, "phone"), Designation: str(nd, "designation"), SiteRole: sr, SiteHead: sr == "pm", MustChange: true}
+			ProjectID: str(nd, "projectId"), Phone: str(nd, "phone"), Designation: str(nd, "designation"), SiteRole: sr, SiteHead: sr == "pm" || sr == "dpm", MustChange: true}
 		t.Salt = randHex(16)
 		t.Hash = hashPw(req.Password, t.Salt)
 		st.Users[t.ID] = t

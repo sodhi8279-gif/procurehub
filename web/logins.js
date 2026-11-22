@@ -13,7 +13,7 @@ S.loginreqs=[];
 {const prev=rebuild;rebuild=function(){S.loginreqs=Object.entries(store.cols.loginreqs||{}).map(([id,d])=>Object.assign({},d,{id}));return prev.apply(this,arguments)}}
 const lgApprover=()=>ui.role==='hq'&&(isAdm()||can('logins_approve'));
 const lgPending=()=>S.loginreqs.filter(r=>r.status==='pending').sort((a,b)=>(a.at||0)-(b.at||0));
-const LG_ROLE={pm:['1','Project manager'],store:['2','Storekeeper'],'':['3','Site engineer']};
+const LG_ROLE={pm:['1','Project manager'],store:['2','Storekeeper'],'':['3','Site engineer'],dpm:['4','Deputy project manager']};
 const lgRole=u=>u.role==='hq'?(u.admin?'Administrator':(u.accessRole||'HQ')):(LG_ROLE[u.siteRole||'']||LG_ROLE[''])[1];
 const lgUp=s=>String(s||'').toUpperCase();
 
@@ -71,7 +71,7 @@ function vLogins(){if(!ui.logins){if(!ui.lgBusy){ui.lgBusy=true;lgLoad().then(()
   return `<section class="card"><div class="card-h"><h2>${icon('key')} Logins</h2><span class="sub">${list.length} logins · ${list.filter(u=>u.role==='site').length} at sites</span>
      <div class="acts"><div class="search-inp">${icon('search')}<input class="inp sm" id="f-lgq" placeholder="Name, username, site…" data-bind="f.lgq" data-rerender="1" value="${esc(ui.f.lgq||'')}"></div>
      <button class="btn" data-act="lgXl">${icon('dl')} Excel</button>${adm?`<button class="btn" data-act="lgNewUser" data-r="site">${icon('plus')} New site login</button><button class="btn" data-act="lgNewUser" data-r="hq">${icon('plus')} New HQ login</button>`:''}${adm?`<button class="btn primary" data-act="lgStd" ${toFix.length?'':'disabled'}>${icon('edit')} Standard usernames${toFix.length?' ('+toFix.length+')':''}</button>`:''}</div></div>
-    <div class="card-b"><div class="notice info small">${icon('help')}<span>Site usernames follow <b class="mono">${esc(lgPrefix())}-NNN-R</b>: NNN is the project number, R is <b>1</b> project manager, <b>2</b> storekeeper, <b>3</b> site engineer (a second login of the same kind gets -2). Usernames can be typed in small or capital letters.
+    <div class="card-b"><div class="notice info small">${icon('help')}<span>Site usernames follow <b class="mono">${esc(lgPrefix())}-NNN-R</b>: NNN is the project number, R is <b>1</b> project manager, <b>2</b> storekeeper, <b>3</b> site engineer, <b>4</b> deputy project manager (a second login of the same kind gets -2). Usernames can be typed in small or capital letters.
      <b>Passwords</b> are kept by each user and stored locked (one-way), so nobody — not even the administrator — can see them; to give someone a new password use Settings → Users → edit → new password.</span></div>
      ${adm?`<div class="row tight" style="margin-top:10px"><label class="small" for="f-lgpre"><b>Username prefix</b></label><input class="inp sm mono" id="f-lgpre" style="width:110px" maxlength="10" value="${esc((S.config&&S.config.loginPrefix)||'')}" placeholder="RGS" data-act-change="lgPrefix"><small class="muted">e.g. ${esc(lgPrefix())}-006-1 for the project manager of project 006</small></div>`:''}</div></section>
    ${pend.length?`<section class="card lg-pend"><div class="card-h"><h2>${icon('user')} Names sent by project managers</h2><span class="sub">${pend.length} waiting for approval</span></div><div class="tw"><table class="t"><thead><tr><th>Site</th><th>Username</th><th>Now</th><th>Proposed</th><th>Sent by</th><th></th></tr></thead><tbody>
@@ -122,7 +122,7 @@ A.lgReq=d=>{const u=(ui.logins||[]).find(x=>x.id===d.u);if(!u) return;openModal(
     <p class="small muted">The person signs in with these and is asked to choose his own password. Note them down and give them to him (or to the project manager).</p>`,
     `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="lgNewOk" ${busy}>${icon('check')} Approve and make the login</button>`)}
   if(m.type==='lgAsk'){const d=m.d;return wrap('Ask HQ for a new login',`<p class="small muted">For ${esc(projLabel(siteProject()))}. HQ makes the login and gives you the username and a temporary password.</p>
-    <div class="f"><label>The login is for</label>${seg('lgsr',[['pm','Project manager'],['store','Storekeeper'],['','Site engineer']],d.siteRole,'lgAskRole')}</div>
+    <div class="f"><label>The login is for</label>${seg('lgsr',[['pm','Project manager'],['dpm','Deputy PM'],['store','Storekeeper'],['','Site engineer']],d.siteRole,'lgAskRole')}</div>
     <div class="fields two">${field('Name of the person','modal.d.name',d.name,'maxlength="60"')}${field('Designation','modal.d.designation',d.designation,'maxlength="60"')}${field('Phone (optional)','modal.d.phone',d.phone,'maxlength="20" inputmode="tel"')}${field('Note for HQ (optional)','modal.d.note',d.note,'maxlength="200"')}</div>`,
     `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="lgAskSend" ${busy}>${icon('send')} Send for approval</button>`)}
   if(m.type!=='lgReq') return prev(m,busy);const u=m.u,d=m.d;

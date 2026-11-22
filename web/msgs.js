@@ -18,12 +18,12 @@ async function msgLoadPeople(force){if(ui.peopleBusy||(!force&&(ui.people||ui.pe
   try{const r=await fetch('/api/people',{credentials:'same-origin'});const j=await r.json();if(r.ok) ui.people=j.people||[]}catch(e){}ui.peopleBusy=false;render()}
 const msgPerson=id=>(ui.people||[]).find(p=>p.id===id);
 const msgWhere=p=>p?(p.role==='hq'?'HQ':projCodeOnly(p.projectId)||projCode(p.projectId)||'Site'):'';
-const msgWho=p=>p?p.name+(p.designation?' · '+p.designation:p.role==='site'?' · '+(p.siteRole==='pm'?'Project manager':p.siteRole==='store'?'Storekeeper':'Site'):''):'';
+const msgWho=p=>p?p.name+(p.designation?' · '+p.designation:p.role==='site'?' · '+(typeof LG_ROLE!=='undefined'&&LG_ROLE[p.siteRole||'']?LG_ROLE[p.siteRole||''][1]:'Site'):''):'';
 
 const msgProjLabel=p=>p?(p.code||'')+(p.name?' · '+p.name:''):'';
 // one row for each person and each project he has charge of (an HQ login without sites: one row)
 function msgRows(){const out=[];for(const p of (ui.people||[]).filter(x=>x.id!==ui.uid)){const ps=p.projects||[];if(ps.length) for(const j of ps) out.push({p,j,k:p.id+'|'+j.id});else out.push({p,j:null,k:p.id+'|'})}return out}
-const msgRole=p=>p.designation||(p.role==='site'?(p.siteRole==='pm'?'Project manager':p.siteRole==='store'?'Storekeeper':'Site'):'HQ');
+const msgRole=p=>p.designation||(p.role==='site'?(typeof LG_ROLE!=='undefined'&&LG_ROLE[p.siteRole||'']?LG_ROLE[p.siteRole||''][1]:'Site'):'HQ');
 const msgProjFor=(m,uid)=>((m.toProj||{})[uid]||[]).map(id=>(m.projNames||{})[id]||projLabel(id)).filter(Boolean);
 const msgPref=()=>S.msgacks.find(a=>a.id==='pref~'+ui.uid)||{};
 const msgMyName=()=>{const p=msgPref();return (p.name&&p.name.trim())||((ui.me&&ui.me.name)||'')+(ui.me&&ui.me.designation?' · '+ui.me.designation:'')};

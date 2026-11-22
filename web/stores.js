@@ -26,10 +26,10 @@ const GP_DEST={head:'Contractor / head',site:'Another site',hq:'Company warehous
 const COND={good:'Good',used:'Used, serviceable',damaged:'Damaged',repair:'Needs repair'};
 const HEAD_T={contractor:'Contractor',works:'Works contractor',company:'Company works (departmental)',misc:'Misc. consumption head'};
 const FR_BY={us:'Paid by us (company)',vendor:'Paid by vendor / free delivery',inbill:'Included in the bill',sender:'Paid by sending site',receiver:'Paid by receiving site'};
-const SROLE={pm:'Project manager',store:'Storekeeper','':'Site user (all tasks)'};
+const SROLE={pm:'Project manager',dpm:'Deputy project manager',store:'Storekeeper','':'Site user (all tasks)'};
 const siteRoleOf=u=>u&&u.role==='site'?(u.siteRole||(u.siteHead?'pm':'')):'';
 const myRole=()=>ui.preview?'':siteRoleOf(ui.me);
-const isPM=()=>ui.role==='site'&&myRole()==='pm';
+const isPM=()=>ui.role==='site'&&(myRole()==='pm'||myRole()==='dpm');
 const isSK=()=>ui.role==='site'&&myRole()==='store';
 function projStores(pid){const ls=((proj(pid)||{}).stores)||[];const main=ls.find(s=>s.id==='main');
   return [Object.assign({id:'main',name:'Main store',active:true},main||{},{active:true}),...ls.filter(s=>s.id!=='main')]}
@@ -250,10 +250,10 @@ function vSKHome(pid){const p=proj(pid)||{};const inc=S.dispatches.filter(d=>d.p
 {const prev=v6Modal;v6Modal=(m,busy)=>m.type==='gp'?gpModal(m,busy):m.type==='gpView'?gpViewModal(m,busy):m.type==='storeEdit'?storeEditModal(m,busy):m.type==='headEdit'?headEditModal(m,busy):m.type==='headView'?headViewModal(m,busy):prev(m,busy)}
 
 /* ---------- site logins: role and stores ---------- */
-A.userSiteRole=d=>{const u=ui.modal.d;u.siteRole=d.val;u.siteHead=d.val==='pm';render()};
+A.userSiteRole=d=>{const u=ui.modal.d;u.siteRole=d.val;u.siteHead=d.val==='pm'||d.val==='dpm';render()};
 A.userStore=d=>{const u=ui.modal.d;const s=u.stores||(u.stores=[]);const i=s.indexOf(d.k);if(i>=0) s.splice(i,1);else s.push(d.k);render()};
 function siteRoleFields(u){const r=u.siteRole??(u.siteHead?'pm':'');
-  return `<div class="f full"><label>Role at site</label><div class="role-grid">${[['pm','Raises demands, keeps the stores and contractors, approves gate passes and stock entered by the storekeeper, authenticates consumption'],['store','Receives material and makes gate passes for his stores. Cannot raise demands; nothing goes out or comes into stock until the project manager approves'],['','Everything at site as before: demands, receipts and stock, without approvals']].map(([k,dsc])=>`<button type="button" class="role-c ${r===k?'on':''}" data-act="userSiteRole" data-val="${k}"><b>${esc(SROLE[k])}</b><small>${esc(dsc)}</small></button>`).join('')}</div></div>
+  return `<div class="f full"><label>Role at site</label><div class="role-grid">${[['pm','Raises demands, keeps the stores and contractors, approves gate passes and stock entered by the storekeeper, authenticates consumption'],['dpm','Optional. Same work and approvals as the project manager, for when he is away; he cannot approve his own entries'],['store','Receives material and makes gate passes for his stores. Cannot raise demands; nothing goes out or comes into stock until the project manager approves'],['','Everything at site as before: demands, receipts and stock, without approvals']].map(([k,dsc])=>`<button type="button" class="role-c ${r===k?'on':''}" data-act="userSiteRole" data-val="${k}"><b>${esc(SROLE[k])}</b><small>${esc(dsc)}</small></button>`).join('')}</div></div>
   ${r==='store'?`<div class="f full"><label>Stores he looks after</label>${u.projectId?`<div class="proj-pick">${projStores(u.projectId).filter(s=>s.active!==false).map(s=>`<label class="perm sm ${(u.stores||[]).includes(s.id)?'on':''}"><input type="checkbox" data-act="userStore" data-k="${esc(s.id)}" ${(u.stores||[]).includes(s.id)?'checked':''}><span><b>${esc(s.name)}</b><small>${esc(s.place||'')}</small></span></label>`).join('')}</div><small class="muted">None ticked = all stores of the site. The project manager adds stores under <b>Stores &amp; contractors</b>.</small>`:'<small class="muted">Choose the project first.</small>'}</div>`:''}`}
 
 /* ---------- 6.7: material coming back — contractor returns and returnable gate passes ---------- */

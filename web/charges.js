@@ -4,7 +4,7 @@
    the Logins page (Charges), and the person switches between them from the menu — "My charges" —
    without signing out. Each charge keeps its own rights and its own records. Server: charges.go. */
 
-const chLabel=c=>c.role==='hq'?'HQ · '+(c.admin?'Administrator':(c.accessRole||'HQ')):(projCodeOnly(c.projectId)||projCode(c.projectId)||'Site')+' · '+(c.siteRole==='pm'?'Project manager':c.siteRole==='store'?'Storekeeper':'Site engineer');
+const chLabel=c=>c.role==='hq'?'HQ · '+(c.admin?'Administrator':(c.accessRole||'HQ')):(projCodeOnly(c.projectId)||projCode(c.projectId)||'Site')+' · '+(LG_ROLE[c.siteRole||'']||LG_ROLE[''])[1];
 const chMine=()=>({role:ui.me.role,admin:ui.me.admin,accessRole:(ui.me.access||{}).role,projectId:ui.me.projectId,siteRole:ui.me.siteRole});
 
 // "My charges" in the menu
