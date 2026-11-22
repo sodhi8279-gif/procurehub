@@ -150,7 +150,7 @@ function consCanAuth(c){if(!c||c.status!=='pending'||c.reportedBy===ui.uid) retu
 function consWaiting(){return S.consumption.filter(consCanAuth).length}
 function consBody(pid){
   const f=ui.f.cf||(consWaiting()?'pending':'all');const q=norm(ui.f.cq);
-  let list=S.consumption.filter(c=>!pid||c.projectId===pid);const all=list.length;
+  let list=S.consumption.filter(c=>!pid||c.projectId===pid||c.forProjectId===pid);const all=list.length;
   if(f!=='all') list=list.filter(c=>c.status===f);
   if(q) list=list.filter(c=>norm([c.no,c.description,c.remarks,c.reportedByName,...(c.lines||[]).map(l=>l.desc+' '+l.spec)].join(' ')).includes(q));
   list.sort((a,b)=>(b.at||0)-(a.at||0));
@@ -180,7 +180,7 @@ A.consRmLine=d=>{const ls=ui.modal.d.lines;ls.splice(+d.i,1);if(!ls.length) ls.p
 function consAvail(pid,key,exceptId){const r=(D.site[pid]||{})[key];if(!r) return 0;let own=0;const c=exceptId&&S.consumption.find(x=>x.id===exceptId);if(c&&c.status==='pending') for(const l of c.lines||[]) if((l.itemKey||itemKey(l.desc,l.spec,l.unit))===key) own+=num(l.qty);return Math.round((r.bal-r.pcons+own)*1000)/1000}
 function consModal(m,busy){const d=m.d;const rows=siteRows(m.projectId).filter(r=>r.bal>1e-9||d.lines.some(l=>l.key===r.itemKey));
   return wrap((m.id?'Correct consumption report':'Report consumption')+' · '+esc(projCode(m.projectId)),`
-   <div class="fields two">${field('Date of consumption','modal.d.date',d.date,'type="date"')}${field('Location / chainage / structure','modal.d.location',d.location,'placeholder="e.g. Zone 3, MH-41 to MH-47"')}</div>
+   ${typeof ssConsBox==='function'?ssConsBox(m):''}<div class="fields two">${field('Date of consumption','modal.d.date',d.date,'type="date"')}${field('Location / chainage / structure','modal.d.location',d.location,'placeholder="e.g. Zone 3, MH-41 to MH-47"')}</div>
    <div class="f full"><label for="f-modal-d-description">Description of consumption (required)</label><textarea class="inp" id="f-modal-d-description" data-bind="modal.d.description" rows="3" placeholder="e.g. Laying of 150 mm DI K7 pipeline from MH-41 to MH-47, 120 m, including jointing">${esc(d.description||'')}</textarea></div>
    <div class="lbl">Material consumed</div>
    ${rows.length?`<div class="tw"><table class="t"><thead><tr><th>Item in site stock</th><th class="num">Available</th><th class="num">Qty consumed</th><th></th></tr></thead><tbody>${d.lines.map((l,i)=>{const r=(D.site[m.projectId]||{})[l.key];return `<tr><td><select class="inp" id="${fid('modal.d.lines.'+i+'.key')}" data-bind="modal.d.lines.${i}.key"><option value="">Choose item…</option>${rows.map(x=>`<option value="${esc(x.itemKey)}" ${x.itemKey===l.key?'selected':''}>${esc(x.desc)}${x.spec?' — '+esc(x.spec):''} (${esc(x.unit)})</option>`).join('')}</select></td>
@@ -197,7 +197,7 @@ A.saveCons=async()=>{const m=ui.modal,d=m.d;const desc=String(d.description||'')
   for(const l of ls){const r=(D.site[m.projectId]||{})[l.key];if(!r){toast('Choose the item on every line.','err');return}const q=num(l.qty);if(!(q>0)){toast('Enter the quantity consumed for '+r.desc+'.','err');return}
     seen[l.key]=(seen[l.key]||0)+q;const av=consAvail(m.projectId,l.key,m.id);if(seen[l.key]>av+1e-9){toast(`Only ${fq(av)} ${r.unit} of ${r.desc} is available at site.`,'err');return}
     lines.push({itemKey:r.itemKey,desc:r.desc,spec:r.spec||'',unit:r.unit,cat:r.cat,qty:q})}
-  const body={date:d.date||today(),description:desc,location:String(d.location||'').trim(),remarks:String(d.remarks||'').trim(),photos:d.photos||[],lines};
+  const body={date:d.date||today(),description:desc,location:String(d.location||'').trim(),remarks:String(d.remarks||'').trim(),photos:d.photos||[],lines};if(typeof ssProjShares==='function'&&ssProjShares(m.projectId).includes(d.forProjectId)) body.forProjectId=d.forProjectId;else if(m.id) body.forProjectId='';
   const ok=await run(async()=>{if(m.id){await updDoc('consumption',m.id,body);return S.consumption.find(x=>x.id===m.id).no}
     const no=await allocNo('CR',S.consumption);await setDoc('consumption',newId(),Object.assign({no,projectId:m.projectId,at:Date.now()},body));return no});
   if(ok){closeModal();toast(m.id?ok+' corrected':ok+' sent to the site head / project manager for authentication')}};

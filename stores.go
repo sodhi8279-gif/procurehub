@@ -232,6 +232,17 @@ func checkProjectLists(ex, patch, nd map[string]any) error {
 					c[f] = clip(v, 300)
 				}
 			}
+			if k == "stores" { // projects that use this store too (sharedstore.go)
+				var sw []any
+				for _, v := range anyList(m["sharedWith"]) {
+					if p, ok := v.(string); ok && idRe.MatchString(p) && len(sw) < 20 {
+						sw = append(sw, p)
+					}
+				}
+				if len(sw) > 0 {
+					c["sharedWith"] = sw
+				}
+			}
 			if k == "heads" {
 				if headTypes[str(m, "type")] == "" {
 					return errors.New("Choose the type of head.")
@@ -275,6 +286,7 @@ func sitePMProject(u *User, op string, ex, patch, merged map[string]any, id stri
 	if err := checkProjectLists(ex, patch, merged); err != nil {
 		return nil, err
 	}
+	keepShares(ex, merged) // sharing a store with other projects is set at HQ (sharedstore.go)
 	return merged, nil
 }
 
@@ -302,15 +314,19 @@ func issueCheckNew(u *User, nd map[string]any) error {
 	if !issueDests[dest] {
 		return errors.New("Choose where the material goes.")
 	}
-	for _, k := range []string{"headId", "headName", "headType", "toProjectId", "toStoreId", "toProjectName", "vendorName", "reason"} {
-		if dest == "head" && strings.HasPrefix(k, "head") || dest == "site" && strings.HasPrefix(k, "to") || dest == "vendor" && (k == "vendorName" || k == "reason") || dest == "repair" && k == "vendorName" {
+	for _, k := range []string{"headId", "headName", "headType", "toProjectId", "toStoreId", "toProjectName", "vendorName", "reason", "forProjectId", "forProjectName"} {
+		if dest == "head" && (strings.HasPrefix(k, "head") || strings.HasPrefix(k, "for")) || dest == "site" && strings.HasPrefix(k, "to") || dest == "vendor" && (k == "vendorName" || k == "reason") || dest == "repair" && k == "vendorName" {
 			continue
 		}
 		delete(nd, k)
 	}
 	switch dest {
 	case "head":
-		h := listItem(projectDoc(pid)["heads"], str(nd, "headId"))
+		fp, err := issueFor(nd, pid, sid) // a shared store issues to the heads of the project it is for
+		if err != nil {
+			return err
+		}
+		h := listItem(projectDoc(fp)["heads"], str(nd, "headId"))
 		if h == nil || h["active"] == false {
 			return errors.New("Choose the contractor or head the material is issued to.")
 		}
@@ -700,7 +716,7 @@ func storeSheetsLocked(projects map[string]map[string]any, pcode func(string) st
 				if str(d, "kind") == "return" {
 					sign = -1
 				}
-				key := hk{str(d, "projectId"), str(d, "headId"), itemKeyOf(l)}
+				key := hk{headProject(d), str(d, "headId"), itemKeyOf(l)}
 				h := heads[key]
 				if h == nil {
 					h = &hv{desc: str(l, "desc"), spec: str(l, "spec"), unit: str(l, "unit"), name: str(d, "headName"), typ: headTypes[str(d, "headType")]}
@@ -797,10 +813,10 @@ func gpOutstanding(gid string) map[string]float64 {
 }
 
 // material with a head: issued on approved gate passes less returns (approved or waiting)
-func headNet(pid, hid string) (map[string]float64, map[string]float64) {
+func headNet(pid, fp, hid string) (map[string]float64, map[string]float64) {
 	qty, val := map[string]float64{}, map[string]float64{}
 	for _, g := range liveIssues() {
-		if str(g, "projectId") != pid || str(g, "headId") != hid {
+		if str(g, "projectId") != pid || headProject(g) != fp || str(g, "headId") != hid {
 			continue
 		}
 		ret := str(g, "kind") == "return"
@@ -840,7 +856,7 @@ func returnCheckNew(u *User, nd map[string]any) error {
 		if g == nil || str(g, "projectId") != pid || str(g, "status") != "approved" || g["returnable"] != true || str(g, "kind") == "return" {
 			return errors.New("Choose the returnable gate pass the material comes back on.")
 		}
-		for _, k := range []string{"dest", "headId", "headName", "headType", "vendorName"} {
+		for _, k := range []string{"dest", "headId", "headName", "headType", "vendorName", "forProjectId", "forProjectName"} {
 			if v, ok := g[k]; ok {
 				nd[k] = v
 			} else {
@@ -851,14 +867,18 @@ func returnCheckNew(u *User, nd map[string]any) error {
 		open = gpOutstanding(gid)
 		from = "on " + str(g, "no")
 	} else {
-		h := listItem(projectDoc(pid)["heads"], str(nd, "headId"))
+		fp, err := issueFor(nd, pid, storeOf(nd, "storeId"))
+		if err != nil {
+			return err
+		}
+		h := listItem(projectDoc(fp)["heads"], str(nd, "headId"))
 		if h == nil {
 			return errors.New("Choose the contractor or head the material comes back from.")
 		}
 		nd["dest"], nd["headName"], nd["headType"] = "head", str(h, "name"), str(h, "type")
 		delete(nd, "vendorName")
 		delete(nd, "againstNo")
-		open, _ = headNet(pid, str(nd, "headId"))
+		open, _ = headNet(pid, fp, str(nd, "headId"))
 		from = "with " + str(h, "name")
 	}
 	rem := strings.TrimSpace(str(nd, "remarks"))
@@ -912,7 +932,7 @@ func returnApprove(u *User, id string, ex, patch, nd map[string]any, now float64
 	nd["appr"] = map[string]any{"by": u.ID, "byName": u.Name, "at": now, "note": clip(strings.TrimSpace(str(patch, "apprNote")), 500), "status": "approved", "designation": u.Designation}
 	delete(nd, "apprNote")
 	// value back at the rate it was issued at
-	_, val := headNet(str(ex, "projectId"), str(ex, "headId"))
+	_, val := headNet(str(ex, "projectId"), headProject(ex), str(ex, "headId"))
 	iq := map[string]float64{}
 	for _, g := range liveIssues() {
 		if str(g, "kind") != "return" && str(g, "status") == "approved" && str(g, "projectId") == str(ex, "projectId") && (str(g, "headId") == str(ex, "headId") && str(ex, "headId") != "" || g["no"] == ex["againstNo"]) {

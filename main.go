@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.21.0"
+const appVersion = "9.22.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -783,14 +783,16 @@ func visible(u *User, col, id string, d *Doc) bool {
 		switch col {
 		case "projects":
 			return inScope(u, id)
-		case "indents", "sitelog", "stocklvl", "consumption", "corrections", "loginreqs":
+		case "consumption":
+			return inScope(u, str(d.Data, "projectId")) || inScope(u, str(d.Data, "forProjectId"))
+		case "indents", "sitelog", "stocklvl", "corrections", "loginreqs":
 			return inScope(u, str(d.Data, "projectId"))
 		case "vreturns", "cashbuys", "stockvals":
 			return str(d.Data, "projectId") == "" || inScope(u, str(d.Data, "projectId"))
 		case "dispatches":
 			return inScope(u, str(d.Data, "projectId")) || inScope(u, str(d.Data, "fromProjectId"))
 		case "siteissues":
-			return inScope(u, str(d.Data, "projectId")) || inScope(u, str(d.Data, "toProjectId"))
+			return inScope(u, str(d.Data, "projectId")) || inScope(u, str(d.Data, "toProjectId")) || inScope(u, str(d.Data, "forProjectId"))
 		}
 		return true
 	}
@@ -800,7 +802,9 @@ func visible(u *User, col, id string, d *Doc) bool {
 	switch col {
 	case "projects", "catalog", "config":
 		return true
-	case "indents", "sitelog", "stocklvl", "consumption", "vreturns", "corrections", "stockvals":
+	case "consumption":
+		return str(d.Data, "projectId") == u.ProjectID || str(d.Data, "forProjectId") == u.ProjectID // booked to him from a shared store
+	case "indents", "sitelog", "stocklvl", "vreturns", "corrections", "stockvals":
 		return str(d.Data, "projectId") == u.ProjectID
 	case "loginreqs":
 		return sitePM(u) && str(d.Data, "projectId") == u.ProjectID
@@ -809,7 +813,7 @@ func visible(u *User, col, id string, d *Doc) bool {
 	case "dispatches":
 		return str(d.Data, "projectId") == u.ProjectID || str(d.Data, "fromProjectId") == u.ProjectID
 	case "siteissues":
-		return str(d.Data, "projectId") == u.ProjectID
+		return str(d.Data, "projectId") == u.ProjectID || str(d.Data, "forProjectId") == u.ProjectID // booked to him from a shared store
 	}
 	return false
 }
@@ -1041,6 +1045,9 @@ func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[s
 	case "consumption":
 		if str(merged, "projectId") != u.ProjectID || (ex != nil && str(ex, "projectId") != u.ProjectID) {
 			return nil, errors.New("You can only report consumption for your own project.")
+		}
+		if err := consFor(merged, u.ProjectID); err != nil { // from a shared store, for another project
+			return nil, err
 		}
 		return merged, nil
 	case "stockvals": // value per unit of stock already at site, entered by the project manager
