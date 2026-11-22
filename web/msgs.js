@@ -11,6 +11,10 @@ S.msgs=[];S.msgacks=[];
 
 const MSG_COLORS=[['sun','#fff1a8','#f5d64e'],['rose','#ffd6e0','#f29bb2'],['mint','#d3f5d0','#8fd18a'],['sky','#d6ebff','#8cbcf0'],['peach','#ffe2c4','#f5b06e'],['lilac','#e8dcff','#b9a0f0']];
 const msgCol=c=>MSG_COLORS.find(x=>x[0]===c)||MSG_COLORS[0];
+const MSG_INKS=[['#2b2620','Ink'],['#0e2a47','Navy'],['#1458b8','Blue'],['#c0161d','Red'],['#1d7a35','Green'],['#6a2bb5','Purple'],['#7a3e00','Brown'],['#c25400','Orange']];
+const MSG_SIZES=[['s','Small',.67],['m','Medium',.83],['l','Large',1],['xl','Extra large',1.2]];
+const msgZoom=s=>(MSG_SIZES.find(x=>x[0]===s)||MSG_SIZES[2])[2];
+const msgInkSel=(act,val)=>`<div class="row tight msg-inks">${MSG_INKS.map(([c,l])=>`<button type="button" class="msg-ink ${val===c?'on':''}" style="--ink:${c}" data-act="${act}" data-c="${c}" title="${l}" aria-label="${l}">A</button>`).join('')}</div>`;
 
 // people a note can go to (/api/people), fetched once a session and when composing
 ui.people=null;
@@ -39,7 +43,7 @@ const msgFileIcon=f=>/\.pdf$/i.test(f.id)?'doc':/\.(xlsx)$/i.test(f.id)?'grid':/
 /* ---------- the sticky notes over the screen ---------- */
 ui.noteSeen=ui.noteSeen||{};
 function msgNoteHtml(m,i){const [,bg,edge]=msgCol(m.color);const rot=[-2.2,1.6,-1,2.4,-1.8][i%5];const fresh=!ui.noteSeen[m.id];ui.noteSeen[m.id]=1;
-  return `<article class="snote${fresh?' snote-in':''}${m.urgent?' snote-urgent':''}" style="--bg:${bg};--edge:${edge};--rot:${rot}deg;--i:${i}" aria-label="Note from ${esc(m.fromName)}">
+  return `<article class="snote${fresh?' snote-in':''}${m.urgent?' snote-urgent':''}" style="--bg:${bg};--edge:${edge};--rot:${rot}deg;--i:${i};zoom:${msgZoom(m.size)};${m.subjectColor?'--subj:'+m.subjectColor+';':''}${m.textColor?'--txt:'+m.textColor+';':''}" aria-label="Note from ${esc(m.fromName)}">
     <span class="snote-tape" aria-hidden="true"></span>${m.urgent?'<span class="snote-pin" title="Urgent" aria-hidden="true"></span>':''}
     <header><span class="snote-from"><small>From</small><b>${esc(m.fromName||'')}</b></span><span class="snote-time" title="${esc(fdt(m.at))}">${esc(timeAgo(m.at))}</span></header>
     <div class="snote-to">${m.urgent?'<b class="snote-u">URGENT</b> · ':''}To ${esc(msgToText(m))}${msgProjFor(m,ui.uid).length?`<span class="snote-proj">${icon('pin','xs')} For ${esc(msgProjFor(m,ui.uid).join(', '))}</span>`:''}</div>
@@ -71,7 +75,7 @@ A.msgRecall=d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m) return;confirmBox({ti
 
 /* ---------- writing a note ---------- */
 A.msgNew=d=>{d=d||{};msgLoadPeople(true);const re=d.re?S.msgs.find(x=>x.id===d.re):null;
-  openModal({type:'msgNew',d:{to:d.to?[d.to]:[],toProj:d.to&&d.proj?{[d.to]:[d.proj]}:{},all:!!d.all,q:'',subject:re&&re.subject?('Re: '+re.subject.replace(/^Re:\s*/i,'')):'',text:'',color:msgPref().color||'sun',urgent:false,files:[],replyTo:re?re.id:''},re})};
+  openModal({type:'msgNew',d:{to:d.to?[d.to]:[],toProj:d.to&&d.proj?{[d.to]:[d.proj]}:{},all:!!d.all,q:'',subject:re&&re.subject?('Re: '+re.subject.replace(/^Re:\s*/i,'')):'',text:'',color:msgPref().color||'sun',subjectColor:msgPref().subjectColor||'#2b2620',textColor:msgPref().textColor||'#2b2620',size:msgPref().size||'l',urgent:false,files:[],replyTo:re?re.id:''},re})};
 function msgGroups(){const ps=(ui.people||[]).filter(p=>p.id!==ui.uid);const g=[['hq','All HQ',ps.filter(p=>p.role==='hq'),'']];
   const sites=new Map();for(const p of ps) for(const j of p.projects||[]) if(!sites.has(j.id)) sites.set(j.id,j);
   for(const [id,j] of sites) g.push(['p:'+id,'Everyone at '+(j.code||'site'),ps.filter(p=>(p.projects||[]).some(x=>x.id===id)),id]);
@@ -91,10 +95,12 @@ function msgModal(m,busy){const d=m.d;const ps=(ui.people||[]).filter(p=>p.id!==
      <div class="msg-people" data-keep-scroll="msgp">${ui.people?shown.map(r=>{const on=msgHas(d,r.k);return `<label class="msg-p ${on?'on':''}"><input type="checkbox" data-act-change="msgPick" data-k="${esc(r.k)}" ${on?'checked':''}><span class="av">${esc((r.p.name||'?').trim().charAt(0).toUpperCase())}</span><span class="grow"><b>${hl(r.p.name)}</b><small>${hl(msgRole(r.p))}</small></span><span class="msg-proj">${r.j?`<b>${hl(r.j.code||'')}</b><small>${hl(r.j.name||'')}</small>`:'<b>HQ</b><small>Head office</small>'}</span></label>`}).join('')||'<p class="small muted" style="padding:10px">Nobody matches “'+esc(d.q)+'”.</p>':'<p class="small muted" style="padding:10px">Loading people…</p>'}</div>`}
      <small class="muted">${n?`<b>${n}</b> ${n===1?'person':'people'} will get this note`:'Choose one or more people, a group, or Everyone'}</small></div>
    </div><div class="msg-right">
-    ${field('Subject (optional)','modal.d.subject',d.subject,'maxlength="80" placeholder="e.g. Cement rates from Monday"')}
-    <div class="f"><label for="f-modal-d-text">Message</label><textarea class="inp msg-note-ta" id="f-modal-d-text" data-bind="modal.d.text" rows="6" maxlength="4000" placeholder="Write your instruction or request…" style="background:${bg};border-color:${edge};font-size:16px">${esc(d.text||'')}</textarea></div>
+    ${field('Subject (optional)','modal.d.subject',d.subject,`maxlength="80" placeholder="e.g. Cement rates from Monday" style="color:${d.subjectColor};font-family:Cambria,Georgia,serif;font-weight:700;font-style:italic"`)}
+    <div class="f"><label for="f-modal-d-text">Message</label><textarea class="inp msg-note-ta" id="f-modal-d-text" data-bind="modal.d.text" rows="6" maxlength="4000" placeholder="Write your instruction or request…" style="background:${bg};border-color:${edge};font-size:16px;color:${d.textColor}">${esc(d.text||'')}</textarea></div>
     <div class="f"><label>Colour of the note</label><div class="row tight">${MSG_COLORS.map(([k,b,e])=>`<button type="button" class="msg-sw ${d.color===k?'on':''}" style="background:${b};border-color:${e}" data-act="msgColor" data-c="${k}" aria-label="${k}"></button>`).join('')}
       <label class="chk" style="margin-left:auto"><input type="checkbox" data-bind="modal.d.urgent" ${d.urgent?'checked':''} data-rerender="1"> <b class="t-red">Urgent</b></label></div></div>
+    <div class="fields two msg-look"><div class="f"><label>Subject colour</label>${msgInkSel('msgSubjInk',d.subjectColor)}</div><div class="f"><label>Message colour</label>${msgInkSel('msgTextInk',d.textColor)}</div>
+     <div class="f full"><label>Size of the note</label>${seg('msgsz',MSG_SIZES.map(([k,l])=>[k,l]),d.size,'msgSize')}</div></div>
     <div class="f"><label>Attachments <span class="muted small">— photos, PDF, Excel or Word, up to 12 MB each</span></label>
      <div class="row tight wrap">${d.files.map((f,i)=>`<span class="chip">${icon(msgFileIcon(f),'xs')} ${esc(f.name)} <button type="button" class="linkish" data-act="msgRmFile" data-i="${i}" aria-label="Remove">${icon('x','xs')}</button></span>`).join('')}
       <label class="btn sm" for="f-msgfile">${icon('ul')} ${ui.msgUp?'Uploading…':'Attach files'}</label><input type="file" id="f-msgfile" multiple hidden accept="image/*,.pdf,.xlsx,.docx" data-act-change="msgFiles"></div></div>
@@ -113,6 +119,7 @@ function msgSet(d,k,on){const [u,p]=k.split('|');let l=d.toProj[u]||[];
   if(l.length) d.toProj[u]=l;else delete d.toProj[u]}
 A.msgRm=x=>{msgSet(ui.modal.d,x.k,false);render()};
 A.msgColor=x=>{ui.modal.d.color=x.c;render()};
+A.msgSubjInk=x=>{ui.modal.d.subjectColor=x.c;render()};A.msgTextInk=x=>{ui.modal.d.textColor=x.c;render()};A.msgSize=x=>{ui.modal.d.size=x.val;render()};
 A.msgRmFile=x=>{ui.modal.d.files.splice(+x.i,1);render()};
 CH.msgFiles=async el=>{const fs=[...(el.files||[])];el.value='';if(!fs.length) return;const d=ui.modal.d;if(d.files.length+fs.length>8) return toast('Attach 8 files at most.','err');
   ui.msgUp=true;render();
@@ -126,7 +133,7 @@ CH.msgFiles=async el=>{const fs=[...(el.files||[])];el.value='';if(!fs.length) r
 A.msgSend=async()=>{const m=ui.modal;const d=m.d;const text=String(d.text||'').trim();
   if(!d.all&&!d.to.length) return toast('Choose who gets the note.','err');if(!text&&!d.files.length) return toast('Write the message.','err');
   const n=d.all?'everyone':d.to.length+(d.to.length===1?' person':' people');
-  const ok=await run(()=>setDoc('msgs',newId(),{text,subject:String(d.subject||'').trim().slice(0,80),to:d.all?[]:d.to,toProj:d.all?{}:d.toProj,projNames:Object.fromEntries(msgRows().filter(r=>r.j).map(r=>[r.j.id,msgProjLabel(r.j)])),all:!!d.all,files:d.files,color:d.color,urgent:!!d.urgent,fromName:msgMyName(),replyTo:d.replyTo||'',at:Date.now()}));
+  const ok=await run(()=>setDoc('msgs',newId(),{text,subject:String(d.subject||'').trim().slice(0,80),to:d.all?[]:d.to,toProj:d.all?{}:d.toProj,projNames:Object.fromEntries(msgRows().filter(r=>r.j).map(r=>[r.j.id,msgProjLabel(r.j)])),all:!!d.all,files:d.files,color:d.color,subjectColor:d.subjectColor,textColor:d.textColor,size:d.size,urgent:!!d.urgent,fromName:msgMyName(),replyTo:d.replyTo||'',at:Date.now()}));
   if(ok!==false){closeModal();toast('Note sent to '+n)}};
 
 /* ---------- the Messages page ---------- */
@@ -138,7 +145,7 @@ HQ_VIEWS.push('msgs');SITE_VIEWS.push('msgs');
 
 function msgCard(m,sent){const [,bg,edge]=msgCol(m.color);const ack=msgAck(m);const done=!sent&&ack&&ack.done;
   const acks=sent?S.msgacks.filter(a=>a.msgId===m.id&&a.done):[];const total=m.all?Math.max((ui.people||[]).length-1,0):(m.to||[]).length;
-  return `<div class="msg-card ${done?'is-done':''} ${m.recalled?'is-recalled':''}" style="--bg:${bg};--edge:${edge}">
+  return `<div class="msg-card ${done?'is-done':''} ${m.recalled?'is-recalled':''}" style="--bg:${bg};--edge:${edge};${m.subjectColor?'--subj:'+m.subjectColor+';':''}${m.textColor?'--txt:'+m.textColor+';':''}">
     <div class="row tight"><b>${sent?'To '+esc(msgToText(m)):'From '+esc(m.fromName)}</b>${m.urgent?'<span class="chip red">Urgent</span>':''}${m.recalled?'<span class="chip plain">Taken back</span>':''}<span class="spacer"></span><small class="muted" title="${esc(fdt(m.at))}">${esc(fdt(m.at))}</small></div>
     ${!sent&&msgProjFor(m,ui.uid).length?`<div class="small"><b>${icon('pin','xs')} For ${esc(msgProjFor(m,ui.uid).join(', '))}</b></div>`:''}
     ${m.subject?`<h4>${esc(m.subject)}</h4>`:''}<div class="msg-text">${esc(m.text||'')}</div>
@@ -151,10 +158,12 @@ function vMsgs(){const tab=ui.f.msgt||'in';const inb=msgInbox(),snt=msgSent();co
    <section class="card"><div class="card-h"><h2>${icon('gear')} My note settings</h2></div><div class="card-b"><div class="fields two">
      ${field('Name on my notes','f.msgName',ui.f.msgName!=null?ui.f.msgName:(p.name||''),`maxlength="60" placeholder="${esc(((ui.me&&ui.me.name)||'')+(ui.me&&ui.me.designation?' · '+ui.me.designation:''))}"`)}
      <div class="f"><label>My usual note colour</label><div class="row tight">${MSG_COLORS.map(([k,b,e])=>`<button type="button" class="msg-sw ${(ui.f.msgColor||p.color||'sun')===k?'on':''}" style="background:${b};border-color:${e}" data-act="msgPrefColor" data-c="${k}" aria-label="${k}"></button>`).join('')}</div></div></div>
+     <div class="fields two"><div class="f"><label>My usual subject colour</label>${msgInkSel('msgPrefSubj',ui.f.msgSubj||p.subjectColor||'#2b2620')}</div><div class="f"><label>My usual message colour</label>${msgInkSel('msgPrefText',ui.f.msgText||p.textColor||'#2b2620')}</div>
+       <div class="f full"><label>My usual note size</label>${seg('msgpsz',MSG_SIZES.map(([k,l])=>[k,l]),ui.f.msgSz||p.size||'l','msgPrefSize')}</div></div>
      <div class="row"><small class="muted">Receivers see this name as “From …” on your notes. Leave it empty to use your login name${ui.me&&ui.me.designation?' and designation':''}.</small><span class="spacer"></span><button class="btn primary sm" data-act="msgPrefSave">${icon('check')} Save</button></div></div></section>`}
-A.msgPrefColor=x=>{ui.f.msgColor=x.c;render()};
+A.msgPrefColor=x=>{ui.f.msgColor=x.c;render()};A.msgPrefSubj=x=>{ui.f.msgSubj=x.c;render()};A.msgPrefText=x=>{ui.f.msgText=x.c;render()};A.msgPrefSize=x=>{ui.f.msgSz=x.val;render()};
 A.msgPrefSave=async()=>{const p=msgPref();const name=String(ui.f.msgName!=null?ui.f.msgName:(p.name||'')).trim();
-  if(await run(()=>setDoc('msgacks','pref~'+ui.uid,{name,color:ui.f.msgColor||p.color||'sun',at:Date.now()}))!==false) toast('Saved — your notes are signed “'+(name||msgMyName())+'”')};
+  if(await run(()=>setDoc('msgacks','pref~'+ui.uid,{name,color:ui.f.msgColor||p.color||'sun',subjectColor:ui.f.msgSubj||p.subjectColor||'',textColor:ui.f.msgText||p.textColor||'',size:ui.f.msgSz||p.size||'l',at:Date.now()}))!==false) toast('Saved — your notes are signed “'+(name||msgMyName())+'”')};
 
 /* ---------- looks ---------- */
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -176,10 +185,10 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .snote-time{font-size:16px;opacity:.65;white-space:nowrap}
 .snote-to{font-size:16px;opacity:.7;margin:3px 0 9px;border-bottom:1px dashed color-mix(in srgb,var(--edge) 70%,transparent);padding-bottom:9px}
 .snote-u{color:#c11;letter-spacing:.06em}
-.snote h4{margin:3px 0 6px;font-size:22px}
+.snote h4{margin:3px 0 6px;font-size:22px;color:var(--subj,inherit)}
 .snote-proj{display:flex;align-items:center;gap:5px;margin-top:5px;font-weight:700;color:#3d3426}
 .snote-body,.snote h4,.snote-from b,.msg-text,.msg-card h4,.msg-note-ta{font-family:Cambria,"Cambria Math",Caladea,Georgia,"Times New Roman",serif!important;font-weight:700!important;font-style:italic!important}
-.snote-body{font-size:24px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word;max-height:285px;overflow:auto}
+.snote-body{color:var(--txt,inherit);font-size:24px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word;max-height:285px;overflow:auto}
 .snote-files{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
 .snote-files a{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.6);border:1px solid color-mix(in srgb,var(--edge,#ccc) 60%,transparent);color:#2b2620;font-size:18px;text-decoration:none}
 .snote-files a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:285px}
@@ -212,11 +221,15 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .msg-sw.on{outline:3px solid var(--accent,#1f6fd1);outline-offset:2px;transform:rotate(0)}
 .msg-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .msg-card{background:var(--bg);border-left:5px solid var(--edge);border-radius:6px 6px 16px 6px;padding:12px 14px;color:#2b2620;box-shadow:0 6px 14px -8px rgba(60,40,0,.35)}
-.msg-card h4{margin:6px 0 2px}.msg-card .muted{color:#5c554b}
-.msg-text{white-space:pre-wrap;margin:6px 0;font-size:14px}
+.msg-card h4{margin:6px 0 2px;color:var(--subj,inherit)}.msg-card .muted{color:#5c554b}
+.msg-text{white-space:pre-wrap;margin:6px 0;font-size:14px;color:var(--txt,inherit)}
 .msg-card.is-done{opacity:.6}.msg-card.is-recalled{opacity:.5;text-decoration:line-through}
 .msg-foot{margin-top:8px}
 
 .snote .ico,.snote svg{width:1.1em;height:1.1em}
 .snote,.snote-bar>*{pointer-events:auto}
+
+.msg-ink{width:30px;height:30px;border-radius:50%;border:2px solid transparent;background:#fff;color:var(--ink);font-family:Cambria,Georgia,serif;font-weight:700;font-style:italic;font-size:17px;cursor:pointer;box-shadow:0 0 0 1px var(--line,#d8dce1)}
+.msg-ink.on{border-color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--ink) 25%,transparent)}
+.msg-look{margin:4px 0}
 </style>`);

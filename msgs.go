@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -101,7 +102,7 @@ func msgWriteLocked(u *User, op, col, id string, ex, nd map[string]any) (map[str
 			name = u.Name
 		}
 		out := map[string]any{"from": u.ID, "fromName": name, "fromUser": u.Name, "text": text, "to": to, "all": all,
-			"files": files, "color": str(nd, "color"), "urgent": nd["urgent"] == true, "subject": str(nd, "subject"), "at": nd["at"], "replyTo": str(nd, "replyTo")}
+			"files": files, "color": str(nd, "color"), "urgent": nd["urgent"] == true, "subjectColor": msgHex(str(nd, "subjectColor")), "textColor": msgHex(str(nd, "textColor")), "size": msgSize(str(nd, "size")), "subject": str(nd, "subject"), "at": nd["at"], "replyTo": str(nd, "replyTo")}
 		if all {
 			out["to"] = []any{}
 		}
@@ -151,7 +152,7 @@ func msgWriteLocked(u *User, op, col, id string, ex, nd map[string]any) (map[str
 		if len([]rune(name)) > 60 {
 			return nil, errors.New("The name is too long.")
 		}
-		return map[string]any{"kind": "pref", "uid": u.ID, "name": name, "color": str(nd, "color"), "at": nd["at"]}, nil
+		return map[string]any{"kind": "pref", "uid": u.ID, "name": name, "color": str(nd, "color"), "subjectColor": msgHex(str(nd, "subjectColor")), "textColor": msgHex(str(nd, "textColor")), "size": msgSize(str(nd, "size")), "at": nd["at"]}, nil
 	}
 	mid := str(nd, "msgId")
 	if id != mid+"~"+u.ID {
@@ -205,4 +206,22 @@ func hPeople(w http.ResponseWriter, r *http.Request, u *User) {
 		return strings.ToLower(out[i]["name"].(string)) < strings.ToLower(out[j]["name"].(string))
 	})
 	writeJSON(w, 200, map[string]any{"people": out})
+}
+
+// colours of the subject and the message text, and the size of the note (9.23.0)
+var hexRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+func msgHex(s string) string {
+	if hexRe.MatchString(s) {
+		return s
+	}
+	return ""
+}
+
+func msgSize(s string) string {
+	switch s {
+	case "s", "m", "l", "xl":
+		return s
+	}
+	return "l"
 }
