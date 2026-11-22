@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.18.1"
+const appVersion = "9.19.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -122,7 +122,7 @@ var (
 	filesDir string
 )
 
-var collections = map[string]bool{"projects": true, "vendors": true, "indents": true, "rfqs": true, "pos": true, "grns": true, "dispatches": true, "catalog": true, "config": true, "sitelog": true, "stocklvl": true, "jobwork": true, "mailquotes": true, "consumption": true, "vreturns": true, "cashbuys": true, "siteissues": true, "corrections": true, "carts": true, "stockvals": true, "msgs": true, "msgacks": true}
+var collections = map[string]bool{"projects": true, "vendors": true, "indents": true, "rfqs": true, "pos": true, "grns": true, "dispatches": true, "catalog": true, "config": true, "sitelog": true, "stocklvl": true, "jobwork": true, "mailquotes": true, "consumption": true, "vreturns": true, "cashbuys": true, "siteissues": true, "corrections": true, "carts": true, "stockvals": true, "msgs": true, "msgacks": true, "loginreqs": true}
 
 var (
 	idRe       = regexp.MustCompile(`^[A-Za-z0-9_.:@+~-]{1,200}$`)
@@ -779,7 +779,7 @@ func visible(u *User, col, id string, d *Doc) bool {
 		switch col {
 		case "projects":
 			return inScope(u, id)
-		case "indents", "sitelog", "stocklvl", "consumption", "corrections":
+		case "indents", "sitelog", "stocklvl", "consumption", "corrections", "loginreqs":
 			return inScope(u, str(d.Data, "projectId"))
 		case "vreturns", "cashbuys", "stockvals":
 			return str(d.Data, "projectId") == "" || inScope(u, str(d.Data, "projectId"))
@@ -798,6 +798,8 @@ func visible(u *User, col, id string, d *Doc) bool {
 		return true
 	case "indents", "sitelog", "stocklvl", "consumption", "vreturns", "corrections", "stockvals":
 		return str(d.Data, "projectId") == u.ProjectID
+	case "loginreqs":
+		return sitePM(u) && str(d.Data, "projectId") == u.ProjectID
 	case "cashbuys":
 		return str(d.Data, "projectId") == u.ProjectID && str(d.Data, "location") == "site"
 	case "dispatches":
@@ -1114,7 +1116,17 @@ func hWrite(w http.ResponseWriter, r *http.Request, u *User) {
 		return
 	}
 	isCorr := req.Op == "update" && req.Data["_correction"] != nil // checked against an approved request in corrApply
-	if req.Col == "msgs" || req.Col == "msgacks" {                 // internal messages (msgs.go), same rules for HQ and sites
+	if req.Col == "loginreqs" && u.Role != "hq" {                  // project manager proposes the names of his site's logins (logins.go)
+		out, err := loginReqCheck(u, req.Op, exData, newData)
+		if err != nil {
+			fail(w, 403, err.Error())
+			return
+		}
+		newData = out
+	} else if req.Col == "loginreqs" && !isAdmin(u) {
+		fail(w, 403, "Approve or reject it on the Logins page.")
+		return
+	} else if req.Col == "msgs" || req.Col == "msgacks" { // internal messages (msgs.go), same rules for HQ and sites
 		out, err := msgWriteLocked(u, req.Op, req.Col, req.ID, exData, newData)
 		if err != nil {
 			fail(w, 403, err.Error())
@@ -2042,6 +2054,9 @@ func main() {
 	mux.HandleFunc("/api/counter", authed(hCounter))
 	mux.HandleFunc("/api/upload", authed(hUpload))
 	mux.HandleFunc("/api/people", authed(hPeople))
+	mux.HandleFunc("/api/logins", authed(hLogins))
+	mux.HandleFunc("/api/logins/rename", adminOnly(hLoginsRename))
+	mux.HandleFunc("/api/logins/decide", authed(hLoginDecide))
 	mux.HandleFunc("/api/backup", permOnly(hBackup, "settings"))
 	mux.HandleFunc("/api/backup/status", permOnly(hBackupStatus, "settings"))
 	mux.HandleFunc("/api/backup/now", permOnly(hBackupNow, "settings"))
