@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.17.0"
+const appVersion = "9.18.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -122,17 +122,17 @@ var (
 	filesDir string
 )
 
-var collections = map[string]bool{"projects": true, "vendors": true, "indents": true, "rfqs": true, "pos": true, "grns": true, "dispatches": true, "catalog": true, "config": true, "sitelog": true, "stocklvl": true, "jobwork": true, "mailquotes": true, "consumption": true, "vreturns": true, "cashbuys": true, "siteissues": true, "corrections": true, "carts": true, "stockvals": true}
+var collections = map[string]bool{"projects": true, "vendors": true, "indents": true, "rfqs": true, "pos": true, "grns": true, "dispatches": true, "catalog": true, "config": true, "sitelog": true, "stocklvl": true, "jobwork": true, "mailquotes": true, "consumption": true, "vreturns": true, "cashbuys": true, "siteissues": true, "corrections": true, "carts": true, "stockvals": true, "msgs": true, "msgacks": true}
 
 var (
 	idRe       = regexp.MustCompile(`^[A-Za-z0-9_.:@+~-]{1,200}$`)
 	usernameRe = regexp.MustCompile(`^[a-z0-9._-]{3,40}$`)
 	prefixRe   = regexp.MustCompile(`^[A-Z]{1,6}$`)
 	fyRe       = regexp.MustCompile(`^\d{2}-\d{2}$`)
-	fileIDRe   = regexp.MustCompile(`^[a-f0-9]{24}\.(jpg|png|webp|pdf|xlsx)$`)
+	fileIDRe   = regexp.MustCompile(`^[a-f0-9]{24}\.(jpg|png|webp|pdf|xlsx|docx)$`)
 )
 
-var fileTypes = map[string]string{".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".pdf": "application/pdf", ".xlsx": xlsxType}
+var fileTypes = map[string]string{".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".pdf": "application/pdf", ".xlsx": xlsxType, ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
 
 const sessionTTL = 30 * 24 * time.Hour
 
@@ -769,6 +769,9 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 /* ------------------------------ data sync ------------------------------ */
 
 func visible(u *User, col, id string, d *Doc) bool {
+	if col == "msgs" || col == "msgacks" { // private: not even the administrator sees other people's messages
+		return msgVisible(u, col, id, d)
+	}
 	if u.Role == "hq" {
 		if isAdmin(u) || d.Deleted || d.Data == nil {
 			return true
@@ -1111,7 +1114,14 @@ func hWrite(w http.ResponseWriter, r *http.Request, u *User) {
 		return
 	}
 	isCorr := req.Op == "update" && req.Data["_correction"] != nil // checked against an approved request in corrApply
-	if req.Col == "corrections" || isCorr {
+	if req.Col == "msgs" || req.Col == "msgacks" {                 // internal messages (msgs.go), same rules for HQ and sites
+		out, err := msgWriteLocked(u, req.Op, req.Col, req.ID, exData, newData)
+		if err != nil {
+			fail(w, 403, err.Error())
+			return
+		}
+		newData = out
+	} else if req.Col == "corrections" || isCorr {
 		// correction requests and approved corrections of site records (corrections.go)
 		out, err := correctionWriteLocked(u, req.Op, req.Col, req.ID, exData, req.Data, time.Now().UnixMilli())
 		if err != nil {
@@ -1356,8 +1366,16 @@ func hUpload(w http.ResponseWriter, r *http.Request, u *User) {
 		return
 	}
 	ext := map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "application/pdf": ".pdf"}[http.DetectContentType(b)]
+	if ext == "" && http.DetectContentType(b) == "application/zip" { // Excel and Word files sent with messages
+		switch n := strings.ToLower(r.URL.Query().Get("name")); {
+		case strings.HasSuffix(n, ".xlsx"):
+			ext = ".xlsx"
+		case strings.HasSuffix(n, ".docx"):
+			ext = ".docx"
+		}
+	}
 	if ext == "" {
-		fail(w, 415, "Only JPG, PNG or WebP photos and PDF files can be uploaded.")
+		fail(w, 415, "Only photos (JPG, PNG, WebP), PDF, Excel (.xlsx) and Word (.docx) files can be uploaded.")
 		return
 	}
 	id := randHex(12) + ext
@@ -2023,6 +2041,7 @@ func main() {
 	mux.HandleFunc("/api/write", authed(hWrite))
 	mux.HandleFunc("/api/counter", authed(hCounter))
 	mux.HandleFunc("/api/upload", authed(hUpload))
+	mux.HandleFunc("/api/people", authed(hPeople))
 	mux.HandleFunc("/api/backup", permOnly(hBackup, "settings"))
 	mux.HandleFunc("/api/backup/status", permOnly(hBackupStatus, "settings"))
 	mux.HandleFunc("/api/backup/now", permOnly(hBackupNow, "settings"))

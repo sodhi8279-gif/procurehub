@@ -1,0 +1,153 @@
+package main
+
+import (
+	"errors"
+	"net/http"
+	"sort"
+	"strings"
+)
+
+// Internal messages shown as sticky notes (9.18.0).
+// "msgs": one document per message: from (user id), fromName, to (user ids) or all, text,
+// colour, attachments, at. Only the sender and the people it is addressed to see it, the
+// administrator included. "msgacks": "<msg id>~<user id>" when a recipient marks a note done
+// (the sender sees who has), and "pref~<user id>" with the name a user signs notes with.
+
+func msgTo(d map[string]any) []string {
+	out := []string{}
+	if a, ok := d["to"].([]any); ok {
+		for _, v := range a {
+			if s, ok := v.(string); ok {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
+}
+
+func msgFor(u *User, d map[string]any) bool {
+	if str(d, "from") == u.ID {
+		return true
+	}
+	if b, _ := d["all"].(bool); b {
+		return true
+	}
+	for _, t := range msgTo(d) {
+		if t == u.ID {
+			return true
+		}
+	}
+	return false
+}
+
+func msgVisible(u *User, col, id string, d *Doc) bool {
+	if d.Deleted || d.Data == nil {
+		return true
+	}
+	if col == "msgs" {
+		return msgFor(u, d.Data)
+	}
+	return str(d.Data, "uid") == u.ID || str(d.Data, "from") == u.ID
+}
+
+func msgWriteLocked(u *User, op, col, id string, ex, nd map[string]any) (map[string]any, error) {
+	if col == "msgs" {
+		if op == "delete" {
+			if str(ex, "from") != u.ID && !isAdmin(u) {
+				return nil, errors.New("Only the sender can take back a message.")
+			}
+			return nd, nil
+		}
+		if ex != nil {
+			// the sender may only take it back (recall)
+			if str(ex, "from") != u.ID {
+				return nil, errors.New("A message can't be changed once sent.")
+			}
+			out := shallowCopy(ex)
+			if b, ok := nd["recalled"].(bool); ok {
+				out["recalled"] = b
+			}
+			return out, nil
+		}
+		text := strings.TrimSpace(str(nd, "text"))
+		files, _ := nd["files"].([]any)
+		if text == "" && len(files) == 0 {
+			return nil, errors.New("Write the message.")
+		}
+		if len([]rune(text)) > 4000 {
+			return nil, errors.New("The message is too long (4000 letters at most).")
+		}
+		all, _ := nd["all"].(bool)
+		to := []any{}
+		for _, t := range msgTo(nd) {
+			if x := st.Users[t]; x != nil && x.Active && t != u.ID {
+				to = append(to, t)
+			}
+		}
+		if !all && len(to) == 0 {
+			return nil, errors.New("Choose who gets the message.")
+		}
+		if len(files) > 8 {
+			return nil, errors.New("Attach 8 files at most.")
+		}
+		for _, f := range files {
+			m, _ := f.(map[string]any)
+			if !fileIDRe.MatchString(str(m, "id")) {
+				return nil, errors.New("An attachment was not uploaded properly. Attach it again.")
+			}
+		}
+		name := strings.TrimSpace(str(nd, "fromName"))
+		if name == "" || len([]rune(name)) > 60 {
+			name = u.Name
+		}
+		out := map[string]any{"from": u.ID, "fromName": name, "fromUser": u.Name, "text": text, "to": to, "all": all,
+			"files": files, "color": str(nd, "color"), "urgent": nd["urgent"] == true, "subject": str(nd, "subject"), "at": nd["at"], "replyTo": str(nd, "replyTo")}
+		if all {
+			out["to"] = []any{}
+		}
+		return out, nil
+	}
+	// msgacks
+	if op == "delete" {
+		if str(ex, "uid") != u.ID {
+			return nil, errors.New("Not yours.")
+		}
+		return nd, nil
+	}
+	if strings.HasPrefix(id, "pref~") {
+		if id != "pref~"+u.ID {
+			return nil, errors.New("Not yours.")
+		}
+		name := strings.TrimSpace(str(nd, "name"))
+		if len([]rune(name)) > 60 {
+			return nil, errors.New("The name is too long.")
+		}
+		return map[string]any{"kind": "pref", "uid": u.ID, "name": name, "color": str(nd, "color"), "at": nd["at"]}, nil
+	}
+	mid := str(nd, "msgId")
+	if id != mid+"~"+u.ID {
+		return nil, errors.New("Not yours.")
+	}
+	m := st.Cols["msgs"][mid]
+	if m == nil || m.Deleted || !msgFor(u, m.Data) {
+		return nil, errors.New("This message is not for you.")
+	}
+	return map[string]any{"kind": "ack", "msgId": mid, "uid": u.ID, "uname": u.Name, "from": str(m.Data, "from"), "at": nd["at"], "done": nd["done"] == true}, nil
+}
+
+// the people a message can go to: every active login, with their site and designation
+func hPeople(w http.ResponseWriter, r *http.Request, u *User) {
+	mu.Lock()
+	out := []map[string]any{}
+	for _, x := range st.Users {
+		if !x.Active {
+			continue
+		}
+		out = append(out, map[string]any{"id": x.ID, "name": x.Name, "role": x.Role, "projectId": x.ProjectID, "designation": x.Designation, "siteRole": x.SiteRole})
+	}
+	mu.Unlock()
+	sort.Slice(out, func(i, j int) bool {
+		return strings.ToLower(out[i]["name"].(string)) < strings.ToLower(out[j]["name"].(string))
+	})
+	writeJSON(w, 200, map[string]any{"people": out})
+}
