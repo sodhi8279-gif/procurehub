@@ -22,7 +22,7 @@ func loginApprover(u *User) bool {
 func loginRow(x *User) map[string]any {
 	return map[string]any{"id": x.ID, "username": x.Username, "name": x.Name, "role": x.Role, "projectId": x.ProjectID, "siteRole": x.SiteRole,
 		"designation": x.Designation, "phone": x.Phone, "active": x.Active, "mustChange": x.MustChange, "lastLogin": x.LastLogin, "created": x.Created,
-		"admin": isAdmin(x), "accessRole": func() string {
+		"admin": isAdmin(x), "charges": x.Charges, "accessRole": func() string {
 			if x.Access != nil {
 				return x.Access.Role
 			}

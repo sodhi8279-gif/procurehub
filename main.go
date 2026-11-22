@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.19.1"
+const appVersion = "9.20.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -77,6 +77,7 @@ type User struct {
 	// site role (6.6): "pm" project manager, "store" storekeeper, "" site user as before; stores given to a storekeeper
 	SiteRole string   `json:"siteRole,omitempty"`
 	Stores   []string `json:"stores,omitempty"`
+	Charges  string   `json:"charges,omitempty"` // logins held by the same person share this (charges.go)
 	// fields written by other versions are kept as they are
 	Extra map[string]json.RawMessage `json:"-"`
 }
@@ -361,6 +362,9 @@ func hMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := map[string]any{"user": publicUser(u), "company": company, "logo": logo, "version": appVersion}
+	mu.Lock()
+	out["charges"] = chargesOf(u) // his other logins, to switch to
+	mu.Unlock()
 	if u.Role == "site" {
 		mu.Lock()
 		out["siteHasStorekeeper"] = hasStorekeeper(u.ProjectID)
@@ -2057,6 +2061,8 @@ func main() {
 	mux.HandleFunc("/api/logins", authed(hLogins))
 	mux.HandleFunc("/api/logins/rename", adminOnly(hLoginsRename))
 	mux.HandleFunc("/api/logins/decide", authed(hLoginDecide))
+	mux.HandleFunc("/api/logins/charges", adminOnly(hCharges))
+	mux.HandleFunc("/api/switch", authed(hSwitch))
 	mux.HandleFunc("/api/backup", permOnly(hBackup, "settings"))
 	mux.HandleFunc("/api/backup/status", permOnly(hBackupStatus, "settings"))
 	mux.HandleFunc("/api/backup/now", permOnly(hBackupNow, "settings"))

@@ -20,7 +20,7 @@ async function boot(){
   if(j){ui.company=j.company;ui.logo=j.logo;ui.heroSlot=j.heroPhoto||null;ui.version=j.version||'';ui.dataNotes=j.dataNotes||null}
   if(r.status===401){ui.view=j&&j.setup?'setup':'login';render();setTimeout(()=>{const el=document.getElementById(ui.view==='setup'?'a-name':'a-user');el&&el.focus()},50);return}
   if(!r.ok||!j||!j.user){ui.view='fatal';ui.fatal='The server returned an error. Try reloading the page.';render();return}
-  ui.me=j.user;ui.me.hasSK=!!j.siteHasStorekeeper;ui.net=j.net||null;ui.uid=j.user.id;ui.isHQ=j.user.role==='hq';ui.role=ui.isHQ?'hq':'site';
+  ui.me=j.user;ui.charges=j.charges||[];ui.me.hasSK=!!j.siteHasStorekeeper;ui.net=j.net||null;ui.uid=j.user.id;ui.isHQ=j.user.role==='hq';ui.role=ui.isHQ?'hq':'site';
   if(j.user.mustChange){ui.view='pwchange';render();setTimeout(()=>{const el=document.getElementById('pw-old');el&&el.focus()},50);return}
   ui.view=ui.isHQ?'dashboard':'s_home';
   if(ui.isHQ){loadUsers();loadSmtp();loadMailIn()}
