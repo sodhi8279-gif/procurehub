@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.22.1':'Sticky notes 50% larger',
   '9.22.0':'Shared store: a store of one project can be used by other projects; receiving and stock stay common, gate passes, returns and consumption are booked project-wise to that project\'s heads',
   '9.21.0':'Project coordinator post for several sites; optional Deputy project manager at site; a project manager of several sites gets a separate linked login for each site',
   '9.20.0':'Several charges for one person: link his HQ and site logins on the Logins page; he switches between them from My charges in the menu without signing out',

@@ -158,33 +158,33 @@ A.msgPrefSave=async()=>{const p=msgPref();const name=String(ui.f.msgName!=null?u
 
 /* ---------- looks ---------- */
 document.head.insertAdjacentHTML('beforeend',`<style>
-#notes-layer{position:fixed;right:18px;bottom:18px;z-index:55;pointer-events:none}
+#notes-layer{position:fixed;right:4px;bottom:4px;z-index:55;pointer-events:none}
 #notes-layer>*{pointer-events:auto}
-.snote-stack{display:flex;flex-direction:column-reverse;align-items:flex-end;gap:14px;max-height:calc(100vh - 40px)}
-.snote{position:relative;width:290px;max-width:calc(100vw - 36px);background:linear-gradient(180deg,var(--bg) 0%,var(--bg) 88%,color-mix(in srgb,var(--bg) 85%,#000) 100%);color:#2b2620;border-radius:3px 3px 18px 3px;padding:18px 16px 10px;
+.snote-stack{display:flex;flex-direction:column-reverse;align-items:flex-end;gap:21px;overflow-y:auto;overflow-x:hidden;padding:24px 18px 16px 24px;pointer-events:none;max-height:calc(100vh - 40px)}
+.snote{position:relative;flex:none;width:435px;max-width:calc(100vw - 56px);background:linear-gradient(180deg,var(--bg) 0%,var(--bg) 88%,color-mix(in srgb,var(--bg) 85%,#000) 100%);color:#2b2620;border-radius:4px 4px 27px 4px;padding:27px 24px 15px;
   box-shadow:0 1px 1px rgba(0,0,0,.08),0 10px 22px -6px rgba(60,40,0,.35),inset 0 -14px 18px -16px rgba(0,0,0,.25);transform:rotate(var(--rot));transition:transform .2s ease,box-shadow .2s ease;font-family:inherit}
 .snote:hover{transform:rotate(0) translateY(-3px) scale(1.02);box-shadow:0 2px 2px rgba(0,0,0,.08),0 18px 30px -8px rgba(60,40,0,.4)}
 .snote-in{animation:snoteIn .55s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i)*90ms)}
 @keyframes snoteIn{from{opacity:0;transform:translateY(40px) rotate(calc(var(--rot) + 8deg)) scale(.85)}to{opacity:1;transform:rotate(var(--rot))}}
-.snote-tape{position:absolute;top:-10px;left:50%;width:92px;height:22px;transform:translateX(-50%) rotate(-3deg);background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.05);box-shadow:0 1px 2px rgba(0,0,0,.1);backdrop-filter:blur(1px)}
-.snote-pin{position:absolute;top:-8px;right:14px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff8a8a,#d11 60%,#900);box-shadow:0 3px 4px rgba(0,0,0,.35)}
+.snote-tape{position:absolute;top:-14px;left:50%;width:138px;height:32px;transform:translateX(-50%) rotate(-3deg);background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.05);box-shadow:0 1px 2px rgba(0,0,0,.1);backdrop-filter:blur(1px)}
+.snote-pin{position:absolute;top:-12px;right:21px;width:27px;height:27px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff8a8a,#d11 60%,#900);box-shadow:0 3px 4px rgba(0,0,0,.35)}
 .snote-urgent{outline:2px solid rgba(210,20,20,.35);outline-offset:-2px}
 .snote header{display:flex;align-items:flex-start;gap:8px}
 .snote-from{display:flex;flex-direction:column;line-height:1.15;flex:1;min-width:0}
-.snote-from small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
-.snote-from b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.snote-time{font-size:11px;opacity:.65;white-space:nowrap}
-.snote-to{font-size:11px;opacity:.7;margin:2px 0 6px;border-bottom:1px dashed color-mix(in srgb,var(--edge) 70%,transparent);padding-bottom:6px}
+.snote-from small{font-size:15px;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
+.snote-from b{font-size:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.snote-time{font-size:16px;opacity:.65;white-space:nowrap}
+.snote-to{font-size:16px;opacity:.7;margin:3px 0 9px;border-bottom:1px dashed color-mix(in srgb,var(--edge) 70%,transparent);padding-bottom:9px}
 .snote-u{color:#c11;letter-spacing:.06em}
-.snote h4{margin:2px 0 4px;font-size:15px}
-.snote-proj{display:flex;align-items:center;gap:3px;margin-top:3px;font-weight:700;color:#3d3426}
+.snote h4{margin:3px 0 6px;font-size:22px}
+.snote-proj{display:flex;align-items:center;gap:5px;margin-top:5px;font-weight:700;color:#3d3426}
 .snote-body,.snote h4,.snote-from b,.msg-text,.msg-card h4,.msg-note-ta{font-family:Cambria,"Cambria Math",Caladea,Georgia,"Times New Roman",serif!important;font-weight:700!important;font-style:italic!important}
-.snote-body{font-size:16px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word;max-height:190px;overflow:auto}
-.snote-files{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.snote-files a{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.6);border:1px solid color-mix(in srgb,var(--edge,#ccc) 60%,transparent);color:#2b2620;font-size:12px;text-decoration:none}
-.snote-files a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
-.snote footer{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
-.snote-btn{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:999px;padding:5px 11px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;background:rgba(255,255,255,.55);color:#2b2620}
+.snote-body{font-size:24px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word;max-height:285px;overflow:auto}
+.snote-files{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+.snote-files a{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.6);border:1px solid color-mix(in srgb,var(--edge,#ccc) 60%,transparent);color:#2b2620;font-size:18px;text-decoration:none}
+.snote-files a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:285px}
+.snote footer{display:flex;justify-content:flex-end;gap:9px;margin-top:15px}
+.snote-btn{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:999px;padding:8px 17px;font:inherit;font-size:18px;font-weight:600;cursor:pointer;background:rgba(255,255,255,.55);color:#2b2620}
 .snote-btn:hover{background:rgba(255,255,255,.85)}
 .snote-btn.done{background:#2b2620;color:#fff}
 .snote-btn.done:hover{background:#000}
@@ -216,4 +216,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .msg-text{white-space:pre-wrap;margin:6px 0;font-size:14px}
 .msg-card.is-done{opacity:.6}.msg-card.is-recalled{opacity:.5;text-decoration:line-through}
 .msg-foot{margin-top:8px}
+
+.snote .ico,.snote svg{width:1.1em;height:1.1em}
+.snote,.snote-bar>*{pointer-events:auto}
 </style>`);
