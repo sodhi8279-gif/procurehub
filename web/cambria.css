@@ -1,0 +1,9 @@
+/* 9.24.0: the whole interface in Cambria, at the same sizes and styles as before.
+   Windows and Office PCs have Cambria; Caladea (same shapes) or Georgia stand in elsewhere.
+   The left menu items are bold. */
+:root{--f-display:Cambria,Caladea,Georgia,"Times New Roman",serif;--f-body:Cambria,Caladea,Georgia,"Times New Roman",serif;--f-mono:Cambria,Caladea,Georgia,"Times New Roman",serif;--font-sans:Cambria,Caladea,Georgia,serif}
+html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia,"Times New Roman",serif!important}
+/* figures in tables line up */
+.num,.mono,.big-num,td.num{font-variant-numeric:tabular-nums lining-nums}
+/* left menu: bold */
+.nav button,.nav button span,.side .navg{font-weight:700!important}

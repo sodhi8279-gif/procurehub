@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.24.0':'Whole interface in Cambria at the same sizes and styles; left menu in bold',
   '9.23.0':'Messages: choose the subject colour, the message colour and the size of the sticky note (also as your usual settings)',
   '9.22.1':'Sticky notes 50% larger',
   '9.22.0':'Shared store: a store of one project can be used by other projects; receiving and stock stay common, gate passes, returns and consumption are booked project-wise to that project\'s heads',
