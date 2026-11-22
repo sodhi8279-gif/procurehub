@@ -104,6 +104,22 @@ func loginReqCheck(u *User, op string, ex, nd map[string]any) (map[string]any, e
 	if op != "set" || ex != nil {
 		return nil, errors.New("Send a new request instead.")
 	}
+	if str(nd, "kind") == "new" { // a new login for his site, made by HQ on approval
+		name := strings.TrimSpace(str(nd, "name"))
+		if name == "" || len([]rune(name)) > 60 {
+			return nil, errors.New("Write the name of the person (60 letters at most).")
+		}
+		sr := str(nd, "siteRole")
+		if sr != "" && sr != "pm" && sr != "store" {
+			return nil, errors.New("Choose what the login is for.")
+		}
+		des, ph := strings.TrimSpace(str(nd, "designation")), strings.TrimSpace(str(nd, "phone"))
+		if len([]rune(des)) > 60 || len(ph) > 20 {
+			return nil, errors.New("The designation or phone is too long.")
+		}
+		return map[string]any{"kind": "new", "projectId": u.ProjectID, "siteRole": sr, "name": name, "designation": des, "phone": ph,
+			"note": strings.TrimSpace(str(nd, "note")), "status": "pending", "by": u.ID, "byName": u.Name, "at": time.Now().UnixMilli()}, nil
+	}
 	t := st.Users[str(nd, "userId")]
 	if t == nil || t.Role != "site" || t.ProjectID != u.ProjectID {
 		return nil, errors.New("You can only propose names for the logins of your own site.")
@@ -128,9 +144,11 @@ func hLoginDecide(w http.ResponseWriter, r *http.Request, u *User) {
 		return
 	}
 	var req struct {
-		ID      string
-		Approve bool
-		Note    string
+		ID       string
+		Approve  bool
+		Note     string
+		Username string // a new login: its username and temporary password
+		Password string
 	}
 	if !readJSON(w, r, &req, 1<<14) {
 		return
@@ -148,6 +166,35 @@ func hLoginDecide(w http.ResponseWriter, r *http.Request, u *User) {
 	}
 	nd := shallowCopy(d.Data)
 	nd["decidedBy"], nd["decidedByName"], nd["decidedAt"], nd["decisionNote"] = u.ID, u.Name, time.Now().UnixMilli(), strings.TrimSpace(req.Note)
+	if req.Approve && str(nd, "kind") == "new" {
+		un := strings.ToLower(strings.TrimSpace(req.Username))
+		if !usernameRe.MatchString(un) {
+			fail(w, 400, "Give the new login a valid username.")
+			return
+		}
+		for _, x := range st.Users {
+			if x.Username == un {
+				fail(w, 409, "The username “"+strings.ToUpper(un)+"” is already taken.")
+				return
+			}
+		}
+		if len(req.Password) < 6 {
+			fail(w, 400, "The temporary password must be at least 6 characters.")
+			return
+		}
+		sr := str(nd, "siteRole")
+		t := &User{ID: "u_" + randHex(8), Created: time.Now().UnixMilli(), Active: true, Username: un, Name: str(nd, "name"), Role: "site",
+			ProjectID: str(nd, "projectId"), Phone: str(nd, "phone"), Designation: str(nd, "designation"), SiteRole: sr, SiteHead: sr == "pm", MustChange: true}
+		t.Salt = randHex(16)
+		t.Hash = hashPw(req.Password, t.Salt)
+		st.Users[t.ID] = t
+		nd["status"], nd["userId"], nd["username"] = "approved", t.ID, un
+		putDocLocked("loginreqs", req.ID, nd)
+		saveLocked()
+		notifyLocked()
+		writeJSON(w, 200, map[string]any{"ok": true, "username": un})
+		return
+	}
 	if req.Approve {
 		t := st.Users[str(nd, "userId")]
 		if t == nil {

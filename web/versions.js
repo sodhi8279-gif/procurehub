@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.19.1':'Logins page: create, edit and delete logins there (standard username suggested); project managers can also ask for a new login, made on approval with a temporary password',
   '9.19.0':'Logins page: all logins site-wise with name, designation and password status, Excel, standard usernames (RGS-006-1); project managers send the names of their site logins for approval',
   '9.18.1':'Messages: type a name, project or designation to choose people; a person in charge of several projects is chosen for the exact project, shown on his note; notes in Cambria bold italic',
   '9.18.0':'Messages: send notes to a person, several people, a site, all HQ or everyone, with attachments; they appear on screen as sticky notes until Done',
