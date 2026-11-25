@@ -45,6 +45,7 @@ var permLabels = map[string]string{
 	"site_approve":       "approve gate passes and stock entries of assigned sites (site manager)",
 	"site_amend_approve": "approve corrections to site receipts, gate passes and consumption",
 	"logins_approve":     "see all logins and approve the names project managers give to their site logins",
+	"demand_purge":       "delete a demand completely, with a reason, at any stage before its material is dispatched",
 }
 
 func isAdmin(u *User) bool { return u != nil && u.Role == "hq" && (u.Access == nil || u.Access.Admin) }

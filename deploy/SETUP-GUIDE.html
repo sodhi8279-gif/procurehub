@@ -105,6 +105,11 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>New in 9.26.0 — Delete a demand completely</b><ol style="margin:6px 0 0">
+<li>Give the right: Settings → Users (or Logins → edit) → tick <b>Delete demands completely</b> under Demands, only for the person who should have it. (The administrator has every right.)</li>
+<li>That person opens the demand and presses <b>Delete demand completely</b>, writes the reason and types the MR number. It works at any stage before the material is dispatched — even after the RFQ or the purchase order is issued.</li>
+<li>The demand disappears from the software, and its lines are taken out of RFQs, purchase orders, carts and dispatches not yet sent. An RFQ, PO or dispatch left with nothing is removed too. Tell the vendor if a PO changes.</li>
+<li>Once material for the demand is on the road or received at site (or bought by cash), it can no longer be deleted — use a return or a correction. The activity log keeps who deleted which MR, when and why.</li></ol></div>
 <div class="card tip"><b>New in 9.25.0 — One user ID for a project manager of several sites</b><ol style="margin:6px 0 0">
 <li>Logins (or Settings → Users) → edit his site login → under <b>Also manages these sites</b> tick his other sites → Save. The Logins page shows "Also manages: SW-LDH".</li>
 <li>He signs in once with his one user ID. The menu shows <b>My sites</b>; he clicks the site he wants to work on. Demands, stock, gate passes and approvals are then for that site, with the same rights as at his own site.</li>
