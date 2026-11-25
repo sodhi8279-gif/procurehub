@@ -105,6 +105,12 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>New in 9.27.0 — Discount on prices, and NEFT / RTGS payment</b><ol style="margin:6px 0 0">
+<li><b>Quotations:</b> each line has <b>Rate quoted</b> and <b>Disc %</b>; the <b>Net rate</b> is worked out. Use <b>Discount % for all lines</b> when the vendor gives one flat discount.</li>
+<li>The comparative, the PO, stock value and GST all use the net rate. The PO prints under the item: <i>Rate ₹1,000 less 5% discount = ₹950</i>.</li>
+<li><b>Emergency purchase</b> and <b>cash purchase:</b> enter the rate and the Disc % on each line (the net rate shows under it).</li>
+<li>Both forms now have <b>Paid by</b> — NEFT, RTGS, UPI, Cheque, Cash (and Credit for emergency). For anything other than cash, enter the <b>UTR / cheque no.</b> It is printed and kept for the accounts.</li>
+</ol></div>
 <div class="card tip"><b>New in 9.26.0 — Delete a demand completely</b><ol style="margin:6px 0 0">
 <li>Give the right: Settings → Users (or Logins → edit) → tick <b>Delete demands completely</b> under Demands, only for the person who should have it. (The administrator has every right.)</li>
 <li>That person opens the demand and presses <b>Delete demand completely</b>, writes the reason and types the MR number. It works at any stage before the material is dispatched — even after the RFQ or the purchase order is issued.</li>

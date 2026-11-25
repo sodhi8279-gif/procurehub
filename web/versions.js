@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.27.0':'Discount % on each line of quotations, emergency and cash purchases (net rate used everywhere; shown on the PO); NEFT, RTGS, UPI, cheque with UTR / cheque no. on cash and emergency purchases',
   '9.26.0':'Delete a demand completely (right: Delete demands completely): with a reason, at any stage before dispatch, even after RFQ or PO; also taken out of RFQs, POs, carts and unsent dispatches',
   '9.25.0':'One user ID for a project manager of several sites: HQ ticks the sites he also manages; he picks the site under My sites',
   '9.24.0':'Whole interface in Cambria at the same sizes and styles; left menu in bold',

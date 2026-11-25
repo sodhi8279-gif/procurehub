@@ -82,23 +82,25 @@ function emgModal(m,busy){const d=m.d;const t=emgTotals(d);const v=vend(d.vendor
    ${field('Vendor quotation / bill no.','modal.d.quoteRef',d.quoteRef,'placeholder="Quotation, bill or phone confirmation"')}
    ${field('Quotation date','modal.d.quoteDate',d.quoteDate,'type="date"')}
    ${field('Payment terms','modal.d.payment',d.payment)}
+   <div class="f"><label>Paid / to be paid by</label>${seg('emgpay',[['NEFT','NEFT'],['RTGS','RTGS'],['UPI','UPI'],['Cheque','Cheque'],['Cash','Cash'],['Credit','Credit']],d.payMode||'','emgPay')}</div>
+   ${d.payMode&&!['Cash','Credit'].includes(d.payMode)?field(d.payMode==='Cheque'?'Cheque no.':'UTR / transaction no.','modal.d.payRef',d.payRef||'','maxlength="60" placeholder="if already paid"'):''}
    ${field('Delivery (days)','modal.d.deliveryDays',d.deliveryDays,'inputmode="numeric" placeholder="0 = today"')}
   </div>
   <datalist id="emg-items">${items.map(i=>`<option value="${esc(i.desc)}">`).join('')}</datalist><datalist id="gst-slabs-e">${GST_SLABS.map(g=>`<option value="${g}">`).join('')}</datalist>
   <div class="lbl">Items bought</div>
-  <div class="tw"><table class="t emg-lines"><thead><tr><th>Item</th><th>Size / specification</th><th class="num">Qty</th><th>Unit</th><th class="num">Rate (excl. GST)</th><th class="num">GST %</th><th>HSN</th><th class="num">Amount</th><th class="num">GST (₹)</th><th class="num">Total incl. GST</th><th></th></tr></thead><tbody>
+  <div class="tw"><table class="t emg-lines"><thead><tr><th>Item</th><th>Size / specification</th><th class="num">Qty</th><th>Unit</th><th class="num">Rate (excl. GST)</th><th class="num">Disc %</th><th class="num">GST %</th><th>HSN</th><th class="num">Amount</th><th class="num">GST (₹)</th><th class="num">Total incl. GST</th><th></th></tr></thead><tbody>
   ${d.lines.map((l,i)=>{const it=D.itemMap[slug(l.desc)];const a=num(l.qty)*num(l.rate);const ga=a*emgGstOf(d,l)/100;return `<tr>
    <td><div class="who">${l.desc?lineThumb({desc:l.desc,category:l.category},'xs'):''}<input class="inp sm" id="emg-d-${i}" data-bind="modal.d.lines.${i}.desc" data-act-change="emgItem" data-i="${i}" value="${esc(l.desc)}" list="emg-items" placeholder="Type or pick an item"></div></td>
    <td>${it&&(it.sizes||[]).length?`<datalist id="emg-sz-${i}">${it.sizes.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>`:''}<input class="inp sm" id="emg-s-${i}" data-bind="modal.d.lines.${i}.spec" value="${esc(l.spec)}" ${it&&(it.sizes||[]).length?`list="emg-sz-${i}"`:''} placeholder="Size, class, make"></td>
    <td class="num"><input class="inp sm qty" id="emg-q-${i}" data-bind="modal.d.lines.${i}.qty" value="${esc(l.qty)}" inputmode="decimal" data-rerender="1"></td>
    <td><select class="inp sm auto" id="emg-u-${i}" data-bind="modal.d.lines.${i}.unit" data-rerender="1">${selOpts(UNITS.includes(l.unit)?UNITS:[l.unit,...UNITS],l.unit)}</select></td>
-   <td class="num"><input class="inp sm rate" id="emg-r-${i}" data-bind="modal.d.lines.${i}.rate" value="${esc(l.rate)}" inputmode="decimal" data-rerender="1"></td>
+   <td class="num"><input class="inp sm rate" id="emg-r-${i}" data-bind="modal.d.lines.${i}.listRate" value="${esc(l.listRate??l.rate)}" inputmode="decimal" data-rerender="1">${num(l.disc)>0?`<small class="block t-green">net ${fq(l.rate)}</small>`:''}</td><td class="num"><input class="inp sm gst" id="emg-dc-${i}" data-bind="modal.d.lines.${i}.disc" value="${esc(l.disc??'')}" inputmode="decimal" data-rerender="1" placeholder="0"></td>
    <td class="num"><input class="inp sm gst" id="emg-g-${i}" data-bind="modal.d.lines.${i}.gst" value="${esc(l.gst)}" inputmode="decimal" list="gst-slabs-e" data-rerender="1" placeholder="${esc(d.gst)}"></td>
    <td><input class="inp sm hsn" id="emg-h-${i}" data-bind="modal.d.lines.${i}.hsn" value="${esc(l.hsn)}" inputmode="numeric"></td>
    <td class="num mono">${a?fq(a):'—'}</td>
    <td class="num mono">${a?fq(Math.round(ga*100)/100):'—'}</td>
    <td class="num mono"><b>${a?fq(Math.round((a+ga)*100)/100):'—'}</b></td>
-   <td><button type="button" class="btn sm ghost" data-act="emgRmLine" data-i="${i}" aria-label="Remove line">${icon('trash','xs')}</button></td></tr>${emgDemHint(l,i)}`}).join('')}</tbody>${(()=>{let tb=0,tg=0;for(const l of d.lines){const a=num(l.qty)*num(l.rate);tb+=a;tg+=a*emgGstOf(d,l)/100}return tb?`<tfoot><tr><td colspan="7" class="num"><b>Items total</b> <span class="muted small">(before freight and extra charges)</span></td><td class="num mono"><b>${fq(Math.round(tb*100)/100)}</b></td><td class="num mono"><b>${fq(Math.round(tg*100)/100)}</b></td><td class="num mono"><b>${fq(Math.round((tb+tg)*100)/100)}</b></td><td></td></tr></tfoot>`:''})()}</table></div>
+   <td><button type="button" class="btn sm ghost" data-act="emgRmLine" data-i="${i}" aria-label="Remove line">${icon('trash','xs')}</button></td></tr>${emgDemHint(l,i)}`}).join('')}</tbody>${(()=>{let tb=0,tg=0;for(const l of d.lines){const a=num(l.qty)*num(l.rate);tb+=a;tg+=a*emgGstOf(d,l)/100}return tb?`<tfoot><tr><td colspan="8" class="num"><b>Items total</b> <span class="muted small">(before freight and extra charges)</span></td><td class="num mono"><b>${fq(Math.round(tb*100)/100)}</b></td><td class="num mono"><b>${fq(Math.round(tg*100)/100)}</b></td><td class="num mono"><b>${fq(Math.round((tb+tg)*100)/100)}</b></td><td></td></tr></tfoot>`:''})()}</table></div>
   <div class="row"><button type="button" class="btn sm" data-act="emgAddLine">${icon('plus','xs')} Add item</button><span class="small muted">Rates are per unit, excluding GST. Empty GST % is taken as ${esc(d.gst||'18')}%.</span></div>
   <div class="fields">${field('Freight (₹, total, no GST)','modal.d.freight',d.freight,'inputmode="decimal" data-rerender="1"')}</div>
   ${chargesBox('modal.d',d,t)}
@@ -121,7 +123,7 @@ function emgDemHint(l,i){if(!l.lineId||l.maxQty==null) return '';const need=num(
   else if(q>need+1e-9) t=`<span class="t-amber">${icon('alert','xs')} Demand ${fq(need)} ${esc(du)} · ordering <b>${fq(Math.round((q-need)*1000)/1000)} ${esc(du)} more</b> than the demand (it is approved at ${fq(q)}).</span>`;
   else if(q>0&&q<need-1e-9){const rest=Math.round((need-q)*1000)/1000;t=`<span>Demand ${fq(need)} ${esc(du)} · ordering ${fq(q)}. <label class="emg-cr"><input type="checkbox" data-act="emgCloseRest" data-i="${i}" ${l.closeRest?'checked':''}> No balance: the demand is settled with ${fq(q)}</label> <span class="muted">${l.closeRest?`(the other ${fq(rest)} ${esc(du)} is dropped)`:`(the other ${fq(rest)} ${esc(du)} stays on the demand for the normal PO)`}</span></span>`}
   else t=`<span class="muted">Demand ${fq(need)} ${esc(du)}. You may order more or less, or in another unit.</span>`;
-  return `<tr class="emg-dem"><td colspan="11"><small>${t}</small></td></tr>`}
+  return `<tr class="emg-dem"><td colspan="12"><small>${t}</small></td></tr>`}
 A.emgCloseRest=d=>{const l=ui.modal&&ui.modal.d.lines[+d.i];if(l){l.closeRest=!l.closeRest;render()}};
 
 A.emgSave=async()=>{const m=ui.modal;const d=m.d;
@@ -134,13 +136,13 @@ A.emgSave=async()=>{const m=ui.modal;const d=m.d;
     if(!(num(l.rate)>0)){toast(`Enter the rate of ${desc}.`,'err');return}
     const gs=String(l.gst??'').trim();const g=gs===''?num(d.gst||18):num(gs);if(!(g>=0&&g<=100)){toast(`GST % for ${desc} must be between 0 and 100.`,'err');return}
     const spec=String(l.spec||'').trim(),unit=l.unit||'Nos';const it=D.itemMap[slug(desc)];
-    lines.push({desc,spec,unit,qty:num(l.qty),rate:num(l.rate),gst:g,hsn:String(l.hsn||'').trim()||itemHsn(desc),category:l.category||(it&&it.category)||classify(desc,spec).cat||'others',itemKey:itemKey(desc,spec,unit),note:'',...(l.lineId?{lineId:l.lineId,closeRest:!!l.closeRest&&!emgUnitChg(l)&&num(l.qty)<num(l.maxQty),...(l.indentId?{indentId:l.indentId}:{})}:{})})}
+    lines.push({desc,spec,unit,qty:num(l.qty),rate:num(l.rate),...discLineL(l),gst:g,hsn:String(l.hsn||'').trim()||itemHsn(desc),category:l.category||(it&&it.category)||classify(desc,spec).cat||'others',itemKey:itemKey(desc,spec,unit),note:'',...(l.lineId?{lineId:l.lineId,closeRest:!!l.closeRest&&!emgUnitChg(l)&&num(l.qty)<num(l.maxQty),...(l.indentId?{indentId:l.indentId}:{})}:{})})}
   if(!lines.length){toast('Add the items bought.','err');return}
   {const bad=lines.filter(l=>rateUnitFix(l.desc,l.category,l.unit,l.rate));if(bad.length&&!m.unitOk){m.unitOk=true;const f=rateUnitFix(bad[0].desc,bad[0].category,bad[0].unit,bad[0].rate);toast(`${bad[0].desc}: ₹${fq(bad[0].rate)} per ${bad[0].unit} looks like a rate per ${f.as} (about ₹${fq(f.rate)} per ${bad[0].unit}). Correct the rate or unit, or tap Save again to keep it.`,'err');return}}
   let co;try{co=chargesOut(d)}catch(e){toast(errMsg(e),'err');return}
   const dd=String(d.deliveryDays).trim()===''?null:num(d.deliveryDays);
   const body=Object.assign({projectId:d.projectId,vendorId:d.vendorId,date:d.date||today(),requestedBy:d.requestedBy,reason:d.reason,quoteRef:d.quoteRef,quoteDate:d.quoteDate,files:d.files||[],
-    deliveryDays:dd||0,expectedDate:addDays(d.date||today(),dd||0),payment:d.payment,freight:num(d.freight),terms:S.config.poTerms||DEFAULT_TERMS,lines,shipped:!!d.shipped,vehicle:d.vehicle,driver:d.driver,lrNo:d.lrNo,indentId:d.fromIndent||''},co);
+    deliveryDays:dd||0,expectedDate:addDays(d.date||today(),dd||0),payment:d.payment,payMode:d.payMode||'',payRef:d.payMode&&!['Cash','Credit'].includes(d.payMode)?String(d.payRef||'').trim():'',freight:num(d.freight),terms:S.config.poTerms||DEFAULT_TERMS,lines,shipped:!!d.shipped,vehicle:d.vehicle,driver:d.driver,lrNo:d.lrNo,indentId:d.fromIndent||''},co);
   const res=await run(()=>api('/api/emergency',body));if(!res||!res.poId) return;
   closeModal();toast(`Emergency purchase saved: ${d.fromIndent?'against '+res.mrNo:res.mrNo} for ${projCode(d.projectId)}, ${res.poNo}${res.approval==='pending'?' (waiting for approval by the Director (Procurement))':''} and delivery ${res.ddNo} to site.`);
   for(let i=0;i<30&&!S.pos.some(p=>p.id===res.poId);i++) await sleep(150);go('po',res.poId)};

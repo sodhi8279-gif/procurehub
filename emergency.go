@@ -42,7 +42,9 @@ type emgLine struct {
 	Category  string  `json:"category"`
 	ItemKey   string  `json:"itemKey"`
 	Qty       float64 `json:"qty"`
-	Rate      float64 `json:"rate"`
+	Rate      float64 `json:"rate"`     // net rate, after any discount
+	ListRate  float64 `json:"listRate"` // the rate before discount (9.27.0)
+	Disc      float64 `json:"disc"`     // discount %
 	GST       float64 `json:"gst"`
 	HSN       string  `json:"hsn"`
 	Note      string  `json:"note"`
@@ -74,6 +76,8 @@ type emgReq struct {
 	Driver       string           `json:"driver"`
 	LrNo         string           `json:"lrNo"`
 	IndentID     string           `json:"indentId"` // bought against an existing demand
+	PayMode      string           `json:"payMode"`  // NEFT, RTGS, UPI, cheque, cash or credit (9.27.0)
+	PayRef       string           `json:"payRef"`   // UTR / cheque / transaction no.
 }
 
 var emgDateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
@@ -368,7 +372,7 @@ func hEmergency(w http.ResponseWriter, r *http.Request, u *User) {
 			demBy[liid] = demLines
 			src := map[string]any{"indentId": liid, "lineId": lid, "projectId": q.ProjectID, "qty": l.Qty, "mrNo": mrOf[liid]}
 			poLines = append(poLines, map[string]any{"key": key, "desc": l.Desc, "spec": l.Spec, "unit": l.Unit, "cat": l.Category, "qty": l.Qty, "rate": l.Rate, "gst": l.GST,
-				"hsn": l.HSN, "itemKey": l.ItemKey, "srcs": []any{src}})
+				"hsn": l.HSN, "itemKey": l.ItemKey, "srcs": []any{src}, "disc": discOf(l), "listRate": listOf(l)})
 			ddLines = append(ddLines, map[string]any{"poKey": key, "itemKey": l.ItemKey, "desc": l.Desc, "spec": l.Spec, "unit": l.Unit, "cat": l.Category, "qty": l.Qty,
 				"indentId": liid, "lineId": lid, "mrNo": mrOf[liid], "recvQty": nil})
 			continue
@@ -378,7 +382,7 @@ func hEmergency(w http.ResponseWriter, r *http.Request, u *User) {
 			"decidedBy": u.ID, "decidedByName": u.Name, "poId": poID, "poNo": poNo, "poAt": now, "vendorName": vName, "expectedDate": q.ExpectedDate, "orderedQty": l.Qty})
 		src := map[string]any{"indentId": indID, "lineId": lid, "projectId": q.ProjectID, "qty": l.Qty, "mrNo": mrNo}
 		poLines = append(poLines, map[string]any{"key": key, "desc": l.Desc, "spec": l.Spec, "unit": l.Unit, "cat": l.Category, "qty": l.Qty, "rate": l.Rate, "gst": l.GST,
-			"hsn": l.HSN, "itemKey": l.ItemKey, "srcs": []any{src}})
+			"hsn": l.HSN, "itemKey": l.ItemKey, "srcs": []any{src}, "disc": discOf(l), "listRate": listOf(l)})
 		ddLines = append(ddLines, map[string]any{"poKey": key, "itemKey": l.ItemKey, "desc": l.Desc, "spec": l.Spec, "unit": l.Unit, "cat": l.Category, "qty": l.Qty,
 			"indentId": indID, "lineId": lid, "mrNo": mrNo, "recvQty": nil})
 	}
@@ -409,7 +413,8 @@ func hEmergency(w http.ResponseWriter, r *http.Request, u *User) {
 	po := map[string]any{"no": poNo, "rfqId": "", "rfqNo": "", "emergency": true, "fromDemand": fromInd != nil, "indentId": indID, "mrNo": mrNo, "quoteRef": q.QuoteRef, "quoteDate": q.QuoteDate,
 		"quoteFiles": files, "emergencyReason": q.Reason, "vendorId": q.VendorID, "vendorName": vName, "date": q.Date, "deliveryMode": "site",
 		"deliveryDays": "", "payment": payment, "freight": r2(q.Freight), "charges": charges, "roundOff": r2(q.RoundOff), "roundAuto": q.RoundAuto,
-		"terms": q.Terms, "lines": poLines, "received": map[string]any{}, "status": "issued", "at": now, "createdBy": u.ID, "createdByName": u.Name}
+		"terms": q.Terms, "lines": poLines, "received": map[string]any{}, "status": "issued", "at": now, "createdBy": u.ID, "createdByName": u.Name,
+		"payMode": payModeOf(q.PayMode), "payRef": trimTo(q.PayRef, 60)}
 	if q.DeliveryDays > 0 {
 		po["deliveryDays"] = q.DeliveryDays
 	}
@@ -506,4 +511,36 @@ func emgTidyLocked() int {
 		}
 	}
 	return n
+}
+
+// discount on a line (9.27.0): kept with the line only when there is one
+func discOf(l emgLine) any {
+	if l.Disc > 0 && l.Disc < 100 {
+		return r2(l.Disc)
+	}
+	return nil
+}
+
+func listOf(l emgLine) any {
+	if l.Disc > 0 && l.Disc < 100 && l.ListRate > 0 {
+		return l.ListRate
+	}
+	return nil
+}
+
+// how the vendor is paid
+func payModeOf(s string) string {
+	switch s {
+	case "NEFT", "RTGS", "UPI", "Cheque", "Cash", "Credit", "Card", "IMPS":
+		return s
+	}
+	return ""
+}
+
+func trimTo(s string, n int) string {
+	s = strings.TrimSpace(s)
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
 }
