@@ -105,11 +105,10 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
-<div class="card tip"><b>New in 9.28.0 — Price check: rates at each site</b><ol style="margin:6px 0 0">
+<div class="card tip"><b>New in 9.28 — Price check: last 5 prices at each site</b><ol style="margin:6px 0 0">
 <li>Menu → <b>Price check</b> (under Reports; for people who may see rates).</li>
-<li>Type the item, e.g. <i>DI pipe 150</i>. For each site you see the <b>last rate</b> (date, vendor, PO or cash purchase), the <b>lowest</b>, <b>highest</b> and <b>average</b> rate, the number of purchases and the quantity. The cheapest and dearest sites are marked.</li>
-<li>Rates are per unit, excluding GST, after discount. A PO is counted for the sites whose demands it covers; cancelled POs and draft or rejected cash purchases are left out.</li>
-<li>Use From / To dates for a period, <b>Show every purchase</b> for the full list, and <b>Excel</b> to download.</li>
+<li>Type the item, e.g. <i>DI pipe 150</i>. Each site shows its <b>last 5 prices</b>, newest first, each with date, vendor and PO / cash purchase no. The site with the cheapest and dearest latest price is marked.</li>
+<li>Prices are per unit, excluding GST, after discount. A PO counts for the sites whose demands it covers; cancelled POs and draft or rejected cash purchases are left out. <b>Excel</b> downloads the same.</li>
 </ol></div>
 <div class="card tip"><b>New in 9.27.0 — Discount on prices, and NEFT / RTGS payment</b><ol style="margin:6px 0 0">
 <li><b>Quotations:</b> each line has <b>Rate quoted</b> and <b>Disc %</b>; the <b>Net rate</b> is worked out. Use <b>Discount % for all lines</b> when the vendor gives one flat discount.</li>

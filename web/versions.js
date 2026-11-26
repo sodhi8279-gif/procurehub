@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.28.1':'Price check shows the last 5 prices at each site — no dates to choose',
   '9.28.0':'Price check: type an item and see the rates it was bought at for each site — last, lowest, highest, average — from POs and cash purchases, with dates and Excel download',
   '9.27.0':'Discount % on each line of quotations, emergency and cash purchases (net rate used everywhere; shown on the PO); NEFT, RTGS, UPI, cheque with UTR / cheque no. on cash and emergency purchases',
   '9.26.0':'Delete a demand completely (right: Delete demands completely): with a reason, at any stage before dispatch, even after RFQ or PO; also taken out of RFQs, POs, carts and unsent dispatches',

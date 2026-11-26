@@ -1,6 +1,7 @@
 /* Price check (9.28.0).
    Type an item (and size if wanted) and see the rates it was bought at for each site: last rate
    with date and vendor, lowest, highest and average, how many purchases and how much quantity.
+   (Changed: shows the last 5 prices at each site, no dates to choose.)
    Sources: purchase orders (normal and emergency; each line booked to the sites in its demand,
    or the PO's site, else HQ store) and cash purchases (not drafts or rejected ones). Rates are
    per unit, excluding GST, after any discount. Optional From date. Excel download of every record.
@@ -29,43 +30,33 @@ function pcIndex(){if(PCI&&PCrev===D) return PCI;const out=[];
 
 const pcFrom=x=>x.src==='PO'&&/^PO/i.test(x.no)?x.no:x.src+' '+x.no;
 const pcSite=s=>s===PC_HQ?'HQ store':projLabel(s);
-function pcFind(){const q=norm(ui.f.pcq||'');if(!q) return [];const toks=q.split(' ').filter(Boolean);const from=ui.f.pcFrom||'';const to=ui.f.pcTo||'';
-  return pcIndex().filter(x=>{const d=msDate(x.at);if(from&&d<from) return false;if(to&&d>to) return false;const t=norm(x.desc+' '+x.spec+' '+catName(x.cat));return toks.every(w=>t.includes(w))})}
-// group the records by item, then by site
+function pcFind(){const q=norm(ui.f.pcq||'');if(!q) return [];const toks=q.split(' ').filter(Boolean);
+  return pcIndex().filter(x=>{const t=norm(x.desc+' '+x.spec+' '+catName(x.cat));return toks.every(w=>t.includes(w))})}
+// group the records by item, then by site (records are newest first)
 function pcGroups(recs){const items={};
-  for(const x of recs){const it=items[x.k]||(items[x.k]={k:x.k,desc:x.desc,spec:x.spec,unit:x.unit,cat:x.cat,recs:[],sites:{}});it.recs.push(x);
-    const s=it.sites[x.site]||(it.sites[x.site]={site:x.site,recs:[],qty:0,amt:0,lo:null,hi:null});s.recs.push(x);s.qty+=x.qty;s.amt+=x.qty*x.rate;
-    if(!s.lo||x.rate<s.lo.rate) s.lo=x;if(!s.hi||x.rate>s.hi.rate) s.hi=x}
-  return Object.values(items).map(it=>{const sites=Object.values(it.sites).map(s=>Object.assign(s,{last:s.recs[0],avg:s.qty>0?s.amt/s.qty:s.recs.reduce((a,x)=>a+x.rate,0)/s.recs.length}));
-    sites.sort((a,b)=>a.last.rate-b.last.rate);return Object.assign(it,{sites})}).sort((a,b)=>b.recs.length-a.recs.length)}
+  for(const x of recs){const it=items[x.k]||(items[x.k]={k:x.k,desc:x.desc,spec:x.spec,unit:x.unit,cat:x.cat,n:0,sites:{}});it.n++;
+    (it.sites[x.site]=it.sites[x.site]||{site:x.site,recs:[]}).recs.push(x)}
+  return Object.values(items).map(it=>{const sites=Object.values(it.sites).map(s=>Object.assign(s,{last5:s.recs.slice(0,5)}));
+    sites.sort((a,b)=>a.recs[0].rate-b.recs[0].rate);return Object.assign(it,{sites})}).sort((a,b)=>b.n-a.n)}
 
 function vPriceCheck(){if(!seeRates()) return '<section class="card"><div class="card-b"><p class="muted">You do not have the right to see rates.</p></div></section>';
-  const f=ui.f;const recs=pcFind();const groups=pcGroups(recs);const shown=groups.slice(0,12);
-  const bar=`<section class="card"><div class="card-b"><div class="fields" style="align-items:end">
-    <div class="f span2"><label for="f-pcq">Item</label><div class="search-inp">${icon('search')}<input class="inp" id="f-pcq" placeholder="e.g. DI pipe 150, sluice valve, cement" data-bind="f.pcq" data-rerender="1" value="${esc(f.pcq||'')}" autocomplete="off"></div></div>
-    ${field('From date (optional)','f.pcFrom',f.pcFrom||'','type="date" data-rerender="1"')}${field('To date (optional)','f.pcTo',f.pcTo||'','type="date" data-rerender="1"')}</div>
-    <p class="small muted" style="margin:8px 0 0">Rates per unit, excluding GST, after discount — from purchase orders (including emergency) and cash purchases. A PO is booked to the sites whose demands it covers.</p></div></section>`;
-  if(!norm(f.pcq||'')) return bar+`<div class="empty"><p>Type an item name to see its rates at each site.</p></div>`;
-  if(!groups.length) return bar+`<div class="empty"><p>No purchase of “${esc(f.pcq)}” found${f.pcFrom||f.pcTo?' in these dates':''}. Try fewer words.</p></div>`;
-  return bar+`<div class="pc-top"><span class="muted small">${groups.length} item${groups.length===1?'':'s'} · ${recs.length} purchase record${recs.length===1?'':'s'}${groups.length>12?' · showing the 12 bought most often — type more to narrow':''}</span>
+  const f=ui.f;const groups=pcGroups(pcFind());const shown=groups.slice(0,12);
+  const bar=`<section class="card"><div class="card-b"><div class="f"><label for="f-pcq">Item</label><div class="search-inp" style="max-width:520px">${icon('search')}<input class="inp" id="f-pcq" placeholder="e.g. DI pipe 150, sluice valve, cement" data-bind="f.pcq" data-rerender="1" value="${esc(f.pcq||'')}" autocomplete="off"></div></div>
+    <p class="small muted" style="margin:8px 0 0">The last 5 prices at each site, newest first. Per unit, excluding GST, after discount — from purchase orders (including emergency) and cash purchases.</p></div></section>`;
+  if(!norm(f.pcq||'')) return bar+`<div class="empty"><p>Type an item name to see its last 5 prices at each site.</p></div>`;
+  if(!groups.length) return bar+`<div class="empty"><p>No purchase of “${esc(f.pcq)}” found. Try fewer words.</p></div>`;
+  return bar+`<div class="pc-top"><span class="muted small">${groups.length} item${groups.length===1?'':'s'}${groups.length>12?' · showing the 12 bought most often — type more to narrow':''}</span>
     <button class="btn sm" data-act="pcXlsx">${icon('dl')} Excel</button></div>`+shown.map(pcCard).join('')}
 
-function pcCard(it){const n=it.sites.length;const lows=it.sites.map(s=>s.last.rate);const min=Math.min(...lows),max=Math.max(...lows);const open=(ui.pcOpen||{})[it.k];
-  return `<section class="card pc-card"><div class="card-h"><div class="who">${thumb({category:it.cat,desc:it.desc},'sm')}<span><b>${esc(it.desc)}</b><small class="spec-block">${esc(it.spec||'')}${it.spec?' · ':''}per ${esc(it.unit||'unit')} · ${esc(catName(it.cat))}</small></span></div>
-    <span class="muted small" style="margin-left:auto">${n} site${n===1?'':'s'}${n>1&&max>min?` · last rates differ by <b>${money(max-min)}</b> (${Math.round((max-min)/min*100)}%)`:''}</span></div>
-   <div class="tw"><table class="t pc-t"><thead><tr><th>Site</th><th class="num">Last rate</th><th>Last bought</th><th class="num">Lowest</th><th class="num">Highest</th><th class="num">Average</th><th class="num">Purchases</th><th class="num">Qty</th></tr></thead><tbody>
-   ${it.sites.map(s=>{const l=s.last;const tag=n>1&&l.rate===min?'<span class="chip green plain">lowest</span>':n>1&&l.rate===max?'<span class="chip red plain">highest</span>':'';
-     return `<tr><td><b>${esc(pcSite(s.site))}</b></td><td class="num"><b class="mono">${money(l.rate)}</b> ${tag}${l.disc>0?`<small class="block muted">${money(l.listRate)} less ${fq(l.disc)}%</small>`:''}</td>
-      <td><small>${fd(msDate(l.at))} · ${esc(l.vendor||'—')}<br><span class="muted">${esc(pcFrom(l))}</span></small></td>
-      <td class="num mono">${money(s.lo.rate)}<small class="block muted">${fd(msDate(s.lo.at))}</small></td><td class="num mono">${money(s.hi.rate)}<small class="block muted">${fd(msDate(s.hi.at))}</small></td>
-      <td class="num mono">${money(s.avg)}</td><td class="num">${s.recs.length}</td><td class="num mono">${fq(Math.round(s.qty*1000)/1000)}</td></tr>`}).join('')}</tbody></table></div>
-   <div class="card-b" style="padding-top:6px"><button class="btn ghost sm" data-act="pcOpen" data-k="${esc(it.k)}">${open?'Hide':'Show'} every purchase (${it.recs.length})</button>
-   ${open?`<div class="tw"><table class="t"><thead><tr><th>Date</th><th>Site</th><th>From</th><th>Vendor / shop</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">GST</th></tr></thead><tbody>${it.recs.slice(0,100).map(x=>`<tr><td>${fd(msDate(x.at))}</td><td>${esc(pcSite(x.site))}</td><td><small>${esc(pcFrom(x))}</small></td><td>${esc(x.vendor||'—')}</td><td class="num mono">${fq(x.qty)}</td><td class="num mono">${money(x.rate)}${x.disc>0?`<small class="block muted">${fq(x.disc)}% disc.</small>`:''}</td><td class="num">${fq(x.gst)}%</td></tr>`).join('')}</tbody></table></div>`:''}</div></section>`}
+function pcCard(it){const n=it.sites.length;const lasts=it.sites.map(s=>s.recs[0].rate);const min=Math.min(...lasts),max=Math.max(...lasts);
+  const cell=(x,i)=>x?`<td class="num"><b class="mono">${money(x.rate)}</b>${x.disc>0?`<small class="block muted">${money(x.listRate)} less ${fq(x.disc)}%</small>`:''}<small class="block muted">${fd(msDate(x.at))}</small><small class="block muted">${esc(x.vendor||'—')} · ${esc(pcFrom(x))}</small></td>`:'<td class="num muted">—</td>';
+  return `<section class="card pc-card"><div class="card-h"><div class="who">${thumb({category:it.cat,desc:it.desc},'sm')}<span><b>${esc(it.desc)}</b><small class="spec-block">${esc(it.spec||'')}${it.spec?' · ':''}per ${esc(it.unit||'unit')}</small></span></div>
+    <span class="muted small" style="margin-left:auto">${n} site${n===1?'':'s'}${n>1&&max>min?` · latest prices differ by <b>${money(max-min)}</b> (${Math.round((max-min)/min*100)}%)`:''}</span></div>
+   <div class="tw"><table class="t pc-t"><thead><tr><th>Site</th><th class="num">Latest</th><th class="num">2nd</th><th class="num">3rd</th><th class="num">4th</th><th class="num">5th</th></tr></thead><tbody>
+   ${it.sites.map(s=>{const r=s.recs[0].rate;const tag=n>1&&r===min?' <span class="chip green plain">lowest</span>':n>1&&r===max?' <span class="chip red plain">highest</span>':'';
+     return `<tr><td><b>${esc(pcSite(s.site))}</b>${tag}</td>${[0,1,2,3,4].map(i=>cell(s.last5[i],i)).join('')}</tr>`}).join('')}</tbody></table></div></section>`}
 
-A.pcOpen=d=>{ui.pcOpen=ui.pcOpen||{};ui.pcOpen[d.k]=!ui.pcOpen[d.k];render()};
-A.pcXlsx=()=>{const recs=pcFind();if(!recs.length) return toast('Nothing to download.','err');const g=pcGroups(recs);
-  const sum=[['Price check — “'+(ui.f.pcq||'')+'”'+(ui.f.pcFrom||ui.f.pcTo?' · '+(ui.f.pcFrom?fd(ui.f.pcFrom):'start')+' to '+(ui.f.pcTo?fd(ui.f.pcTo):'today'):'')+' — rates per unit excl. GST'],[],['Item','Size / spec','Unit','Site','Last rate','Last date','Last vendor','Lowest','Highest','Average','Purchases','Qty']];
-  for(const it of g) for(const s of it.sites) sum.push([it.desc,it.spec,it.unit,pcSite(s.site),s.last.rate,msDate(s.last.at),s.last.vendor,s.lo.rate,s.hi.rate,Math.round(s.avg*100)/100,s.recs.length,Math.round(s.qty*1000)/1000]);
-  const all=[['Date','Item','Size / spec','Unit','Site','From','No.','Vendor / shop','Qty','Rate quoted','Disc %','Net rate excl. GST','GST %']];
-  for(const x of recs) all.push([msDate(x.at),x.desc,x.spec,x.unit,pcSite(x.site),x.src,x.no,x.vendor,x.qty,x.disc>0?x.listRate:x.rate,x.disc||'',x.rate,x.gst]);
-  saveXlsx('price-check-'+today()+'.xlsx',[{name:'Site-wise',rows:sum},{name:'Every purchase',rows:all}])};
+A.pcXlsx=()=>{const g=pcGroups(pcFind());if(!g.length) return toast('Nothing to download.','err');
+  const rows=[['Price check — “'+(ui.f.pcq||'')+'” — last 5 prices per site, per unit excl. GST'],[],['Item','Size / spec','Unit','Site','#','Date','Price excl. GST','Rate quoted','Disc %','GST %','Vendor / shop','From','Qty']];
+  for(const it of g) for(const s of it.sites) s.last5.forEach((x,i)=>rows.push([it.desc,it.spec,it.unit,pcSite(s.site),i+1,msDate(x.at),x.rate,x.disc>0?x.listRate:x.rate,x.disc||'',x.gst,x.vendor,pcFrom(x),x.qty]));
+  saveXlsx('price-check-'+today()+'.xlsx',[{name:'Last 5 prices',rows}])};
