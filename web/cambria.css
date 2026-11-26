@@ -7,3 +7,6 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .num,.mono,.big-num,td.num{font-variant-numeric:tabular-nums lining-nums}
 /* left menu: bold */
 .nav button,.nav button span,.side .navg{font-weight:700!important}
+
+.pc-top{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 10px}
+.pc-card .card-h{gap:10px;flex-wrap:wrap}
