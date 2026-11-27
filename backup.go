@@ -223,7 +223,7 @@ func siteStockLocked() map[string]map[string]*stockRow {
 		}
 	}
 	for _, x := range liveLocked("consumption") {
-		if str(x.D, "status") != "authenticated" {
+		if str(x.D, "status") != "authenticated" || str(x.D, "headId") != "" { // a contractor's consumption: already out on the gate pass
 			continue
 		}
 		for _, l := range subList(x.D, "lines") {
@@ -517,12 +517,12 @@ func buildWorkbookLocked() []xSheet {
 	sheets = append(sheets, xSheet{"Site stock register", rows})
 	sheets = append(sheets, storeSheetsLocked(projects, pcode)...)
 	// Consumption reports
-	rows = [][]any{{"Report", "Date", "Project", "Description of consumption", "Remarks", "Item", "Specification", "Unit", "Qty", "Reported by", "Status", "Authenticated / rejected by", "On", "Remark"}}
+	rows = [][]any{{"Report", "Date", "Project", "Contractor", "Description of consumption", "Remarks", "Item", "Specification", "Unit", "Qty", "Reported by", "Status", "Authenticated / rejected by", "On", "Remark"}}
 	for _, x := range liveLocked("consumption") {
 		d := x.D
 		a, _ := d["auth"].(map[string]any)
 		for _, l := range subList(d, "lines") {
-			rows = append(rows, []any{str(d, "no"), str(d, "date"), pcode(str(d, "projectId")), str(d, "description"), str(d, "remarks"), str(l, "desc"), str(l, "spec"), str(l, "unit"), fnum(l["qty"]), str(d, "reportedByName"), str(d, "status"), str(a, "byName"), msDate(a["at"]), str(a, "remark")})
+			rows = append(rows, []any{str(d, "no"), str(d, "date"), pcode(str(d, "projectId")), str(d, "headName"), str(d, "description"), str(d, "remarks"), str(l, "desc"), str(l, "spec"), str(l, "unit"), fnum(l["qty"]), str(d, "reportedByName"), str(d, "status"), str(a, "byName"), msDate(a["at"]), str(a, "remark")})
 		}
 	}
 	sheets = append(sheets, xSheet{"Consumption", rows})

@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.30.2"
+const appVersion = "9.31.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -1297,7 +1297,7 @@ func hWrite(w http.ResponseWriter, r *http.Request, u *User) {
 			}
 		}
 		if req.Col == "consumption" && !isCorr {
-			if err := consumptionGuard(u, exData, req.Data, newData); err != nil {
+			if err := consumptionGuard(u, req.ID, exData, req.Data, newData); err != nil {
 				fail(w, 403, err.Error())
 				return
 			}

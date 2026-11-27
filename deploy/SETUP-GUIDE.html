@@ -105,6 +105,13 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>New in 9.31.0 — Consumption of material issued to contractors</b><ol style="margin:6px 0 0">
+<li>Open the contractor under <b>Stores &amp; contractors</b>. The window now shows, item by item: <b>Issued · Returned · Consumed · With them</b>.</li>
+<li>Click <b>Consumption</b>: enter the date, <b>location / chainage / structure</b>, the <b>work done</b>, and how much of each item lying with him was used. Click <b>Send to PM</b>. (Also from the Consumption page: <b>Contractor consumption</b>.)</li>
+<li>The report goes into the <b>consumption statement</b> with the contractor's name. The <b>project manager authenticates</b> (or rejects) it; until then it shows as "awaiting PM".</li>
+<li>It does not reduce site stock again (the gate pass already did); it reduces what is lying with the contractor. Nobody can report more than he holds.</li>
+<li>The contractor window has a <b>Consumption statement</b> tab, a printable <b>Statement</b> (issued, returned, consumed, balance, and where each lot was used, with the PM's authentication) and <b>Excel</b>.</li>
+</ol></div>
 <div class="card tip"><b>New in 9.30.2 — All your item values show in the drop-downs</b><ol style="margin:6px 0 0">
 <li>Items from the standard library (e.g. <b>Pipe</b>) carry a built-in "goes with" list: once Material is chosen, it used to show only the classes / sizes usual for that material and hide fields such as Pressure for GI.</li>
 <li>Now <b>every value entered in the Item catalogue always appears</b>, in demands, emergency purchases and Find items → club. The usual ones for the chosen material are listed first, the rest after them. No field is hidden.</li>

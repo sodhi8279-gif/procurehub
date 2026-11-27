@@ -10,13 +10,75 @@ package main
 
 import (
 	"errors"
+	"math"
+	"strconv"
 	"strings"
 	"time"
 )
 
+// Contractor consumption (9.31.0): material issued to a contractor / works contractor on gate
+// passes is reported as consumed by that contractor (headId), saying where it was used. It does not
+// touch site stock (the gate pass already took it out); it reduces what is lying with the
+// contractor, and counts once the project manager authenticates it.
+func headBalanceLocked(pid, headID, exceptID string) map[string]float64 {
+	bal := map[string]float64{}
+	for _, x := range liveLocked("siteissues") {
+		g := x.D
+		if str(g, "status") != "approved" || str(g, "dest") != "head" || str(g, "headId") != headID {
+			continue
+		}
+		gp := str(g, "forProjectId")
+		if gp == "" {
+			gp = str(g, "projectId")
+		}
+		if gp != pid {
+			continue
+		}
+		sg := 1.0
+		if str(g, "kind") == "return" {
+			sg = -1
+		}
+		for _, l := range subList(g, "lines") {
+			bal[itemKeyOf(l)] += sg * fnum(l["qty"])
+		}
+	}
+	for _, x := range liveLocked("consumption") {
+		c := x.D
+		if x.ID == exceptID || str(c, "headId") != headID || str(c, "projectId") != pid {
+			continue
+		}
+		if st := str(c, "status"); st != "pending" && st != "authenticated" {
+			continue
+		}
+		for _, l := range subList(c, "lines") {
+			bal[itemKeyOf(l)] -= fnum(l["qty"])
+		}
+	}
+	return bal
+}
+
+func headConsCheck(nd map[string]any, exceptID string) error {
+	h := str(nd, "headId")
+	if h == "" {
+		return nil
+	}
+	bal := headBalanceLocked(str(nd, "projectId"), h, exceptID)
+	want := map[string]float64{}
+	for _, l := range subList(nd, "lines") {
+		want[itemKeyOf(l)] += fnum(l["qty"])
+	}
+	for _, l := range subList(nd, "lines") {
+		k := itemKeyOf(l)
+		if want[k] > bal[k]+1e-6 {
+			return errors.New("The contractor has only " + strconv.FormatFloat(math.Max(0, math.Round(bal[k]*1000)/1000), 'f', -1, 64) + " " + str(l, "unit") + " of " + str(l, "desc") + " (issued less returned and already reported).")
+		}
+	}
+	return nil
+}
+
 var consEditable = map[string]bool{"description": true, "remarks": true, "lines": true, "date": true, "location": true, "photos": true, "at": true}
 
-func consumptionGuard(u *User, ex, patch, nd map[string]any) error {
+func consumptionGuard(u *User, id string, ex, patch, nd map[string]any) error {
 	now := time.Now().UnixMilli()
 	if ex == nil { // new report
 		desc := strings.TrimSpace(str(nd, "description"))
@@ -41,6 +103,9 @@ func consumptionGuard(u *User, ex, patch, nd map[string]any) error {
 				return errors.New("Enter the quantity consumed for " + str(m, "desc") + ".")
 			}
 		}
+		if err := headConsCheck(nd, ""); err != nil {
+			return err
+		}
 		nd["status"] = "pending"
 		nd["reportedBy"], nd["reportedByName"], nd["reportedAt"] = u.ID, u.Name, now
 		delete(nd, "auth")
@@ -63,7 +128,7 @@ func consumptionGuard(u *User, ex, patch, nd map[string]any) error {
 		allowed := false
 		desig := u.Designation
 		if u.Role == "site" {
-			allowed = u.SiteHead && u.ProjectID == str(ex, "projectId")
+			allowed = (u.SiteHead || (str(ex, "headId") != "" && sitePM(u))) && u.ProjectID == str(ex, "projectId")
 			if desig == "" {
 				desig = "Site head / Project manager"
 			}
@@ -100,7 +165,7 @@ func consumptionGuard(u *User, ex, patch, nd map[string]any) error {
 			return errors.New("This part of the report cannot be changed.")
 		}
 	}
-	for _, k := range []string{"status", "reportedBy", "reportedByName", "reportedAt", "auth", "no", "projectId"} {
+	for _, k := range []string{"status", "reportedBy", "reportedByName", "reportedAt", "auth", "no", "projectId", "headId", "headName", "headType"} {
 		if v, ok := ex[k]; ok {
 			nd[k] = v
 		} else {
@@ -113,5 +178,5 @@ func consumptionGuard(u *User, ex, patch, nd map[string]any) error {
 	if len(anyList(nd["lines"])) == 0 {
 		return errors.New("Add at least one item consumed.")
 	}
-	return nil
+	return headConsCheck(nd, id)
 }
