@@ -105,6 +105,12 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>New in 9.29.0 — Convert a stock item (administrator)</b><ol style="margin:6px 0 0">
+<li><b>HQ store → Stock in store</b> and each site's <b>stock</b> page now have a <b>Convert</b> button on every row (administrators only).</li>
+<li>In the window you can <b>club the item with an existing group item</b> (it becomes one of its sizes / types), rename it, or <b>change its category</b>. Every demand, PO, receipt, dispatch, gate pass, consumption, stock entry and stock value is changed with it, so the stock moves to the new item.</li>
+<li><b>Unit conversion:</b> if the unit changes (for example pipes kept in <i>Nos</i>, now in <i>Mtr</i>), choose <b>Convert quantities and rates</b> and type <b>1 Nos = 6 Mtr</b>. The window shows what happens (e.g. HQ store 5 Nos → 30 Mtr, site 10 → 60). All quantities are multiplied by 6 and all rates divided by 6; values stay the same.</li>
+<li>Choose <b>Only correct the unit name</b> when the unit was simply chosen wrongly and the numbers are right.</li>
+</ol></div>
 <div class="card tip"><b>New in 9.28 — Price check: last 5 prices at each site</b><ol style="margin:6px 0 0">
 <li>Menu → <b>Price check</b> (under Reports; for people who may see rates).</li>
 <li>Type the item, e.g. <i>DI pipe 150</i>. Each site shows its <b>last 5 prices</b>, newest first, each with date, vendor and PO / cash purchase no. The site with the cheapest and dearest latest price is marked.</li>
