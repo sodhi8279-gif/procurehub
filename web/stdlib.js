@@ -188,10 +188,12 @@ const libForCat=c=>STD_LIB.filter(g=>g.cat===c);
 
 // ---- choosing in the demand: once the first variety is picked, show only what goes with it ----
 function varRel(it,d){const r=it&&it.rel;if(!r||!r.by||!r.map) return null;const v=(d.av||{})[r.by];return v&&r.map[v]||null}
-function varOptsFor(it,d,a){const r=varRel(it,d);if(!r||a.name===it.rel.by||!Array.isArray(r[a.name])) return a.opts;return r[a.name]}
-// a variety that belongs to other choices only (e.g. Pressure is not asked for GI pipe) is not shown
-function varShowAttr(it,d,a){const r=varRel(it,d);if(!r||a.name===it.rel.by||Array.isArray(r[a.name])) return true;return !Object.values(it.rel.map).some(x=>Array.isArray(x[a.name]))}
-function varSizesFor(it,d){const r=varRel(it,d);return r&&Array.isArray(r.sizes)?r.sizes:(it.sizes||[])}
+// 9.30.2: every value entered in the catalogue is always offered; the ones that usually go with the
+// first choice (e.g. classes used for GI pipe) come first, then all the others
+const varFirst=(pref,all)=>{const seen=new Set(),out=[];const k=x=>norm(x).replace(/\s/g,'');for(const x of (pref||[]).concat(all||[])){const q=k(x);if(!q||seen.has(q)) continue;seen.add(q);out.push(x)}return out};
+function varOptsFor(it,d,a){const r=varRel(it,d);if(!r||a.name===it.rel.by||!Array.isArray(r[a.name])) return a.opts;return varFirst(r[a.name].filter(x=>(a.opts||[]).some(o=>norm(o)===norm(x))),a.opts)}
+function varShowAttr(it,d,a){return true}
+function varSizesFor(it,d){const r=varRel(it,d);return r&&Array.isArray(r.sizes)?varFirst(r.sizes.filter(x=>(it.sizes||[]).some(z=>norm(z).replace(/\s/g,'')===norm(x).replace(/\s/g,''))),it.sizes||[]):(it.sizes||[])}
 function varNote(it,d){const r=varRel(it,d);return r&&r.note?r.note:''}
 
 // ---- Item catalogue → Standard items (India) ----

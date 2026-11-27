@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.30.2':'Item choices: every value entered in the catalogue always shows in the drop-downs (the usual ones for the chosen material first); no variety is hidden any more',
   '9.30.1':'Fuel → Site rights: the administrator decides which site roles (PM, deputy PM, storekeeper, site engineer) may issue fuel slips, mark them filled, record tank fuel, change entries, keep vehicles, add pumps and pay',
   '9.30.0':'Plant & fleet: Infrastructure and Vehicles at every site (owned or hired, date of hire, monthly rent, papers), Fuel (daily register, fuel slips sent to pumps by email / WhatsApp, site tank), fuel pumps, pump and rent payments, ledgers and monthly bills',
   '9.29.3':'Emergency purchase: item choices now show for items added from the standard library too',
