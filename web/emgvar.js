@@ -4,7 +4,10 @@
    specification in the item's fixed order ("DI, Class K7, IS 8329, 150 mm"), so the purchase
    matches the item's stock and rates. Typing the specification by hand still works. */
 
-const evItem=l=>{const it=l&&l.desc?D.itemMap[slug(l.desc)]:null;return it&&((it.attrs||[]).length||(it.sizes||[]).length)?it:null};
+// find the catalogue item by its name: items added from the standard library keep their own id (9.29.3)
+function itemOf(desc){if(!desc||!D.itemMap) return null;const a=D.itemMap[slug(desc)];const n=norm(desc);if(a&&norm(a.desc)===n) return a;
+  return (D.items||[]).find(x=>!x.hidden&&norm(x.desc)===n)||a||null}
+const evItem=l=>{const it=l&&l.desc?itemOf(l.desc):null;return it&&((it.attrs||[]).length||(it.sizes||[]).length)?it:null};
 function evStart(it,l){if(l.av) return;l.av={};l.avo={};const g=varGuess(it,l.spec||'');
   for(const a of it.attrs||[]) if(g.vals[a.name]) l.av[a.name]=g.vals[a.name];
   if(g.size&&varSizesFor(it,l).includes(g.size)) l.size=g.size}
@@ -23,7 +26,9 @@ CH.evPick=el=>{const l=ui.modal.d.lines[+el.dataset.i];const it=evItem(l);if(!it
 CH.evSize=el=>{const l=ui.modal.d.lines[+el.dataset.i];if(!l) return;l.size=el.value;l._dirty=true;render()};
 CH.evTyped=el=>{const l=ui.modal.d.lines[+el.dataset.i];if(l){l._dirty=true;setTimeout(render,0)}};
 // a new item picked on the line: start again with its choices
-{const prev=CH.emgItem;CH.emgItem=function(el){const l=ui.modal&&ui.modal.d&&ui.modal.d.lines[+el.dataset.i];if(l&&l._evFor!==slug(l.desc)){delete l.av;delete l.avo;delete l.size;delete l.otherSize;delete l._dirty}return prev.apply(this,arguments)}}
+{const prev=CH.emgItem;CH.emgItem=function(el){const l=ui.modal&&ui.modal.d&&ui.modal.d.lines[+el.dataset.i];if(l&&l._evFor!==slug(l.desc)){delete l.av;delete l.avo;delete l.size;delete l.otherSize;delete l._dirty}const r=prev.apply(this,arguments);
+  const it=l&&!D.itemMap[slug(l.desc)]?itemOf(l.desc):null;if(it){if(it.unit) l.unit=it.unit;if(it.gst!=null&&it.gst!==''&&String(l.gst).trim()==='') l.gst=String(it.gst);if(it.hsn&&!l.hsn) l.hsn=it.hsn;l.category=it.category||'';render()}
+  return r}}
 {const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(!m||m.type!=='emg'||!m.d||!m.d.lines) return prev.apply(this,arguments);
   m.d.lines.forEach(l=>{const it=evItem(l);if(it){evStart(it,l);l._evFor=slug(l.desc);evSync(l)}});
   let h=prev.apply(this,arguments);
