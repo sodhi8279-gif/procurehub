@@ -39,7 +39,7 @@ func cashQuickAllowed(u *User, kind string) bool {
 		return true
 	}
 	if kind == "vendor" {
-		return can(u, "masters_vendors")
+		return can(u, "masters_vendors") || canEmergency(u)
 	}
 	return canAny(u, "masters_items", "demands_approve", "store")
 }

@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.29.1':'Emergency purchase: New vendor button next to the vendor list — add the vendor there and it is chosen for the purchase',
   '9.29.0':'Convert on HQ store and site stock rows (administrator): club an item into a group item, change category, or change the unit with conversion (1 Nos = 6 Mtr) — quantities and rates converted everywhere',
   '9.28.2':'Price check shows the basic price, GST % and amount, and the price with GST',
   '9.28.1':'Price check shows the last 5 prices at each site — no dates to choose',
