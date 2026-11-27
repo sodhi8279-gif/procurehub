@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.30.0"
+const appVersion = "9.30.1"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -892,7 +892,7 @@ var hqLineFields = []string{"approvedQty", "approvedAt", "rfqId", "rfqNo", "rfqA
 // siteCheck limits what site accounts may write and returns the data to store.
 func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[string]any, error) {
 	if fleetCols[col] {
-		return fleetSiteCheck(u, op, col, ex, merged)
+		return fleetSiteCheck(u, op, col, ex, patch, merged)
 	}
 	switch col {
 	case "indents":
@@ -1181,7 +1181,7 @@ func hWrite(w http.ResponseWriter, r *http.Request, u *User) {
 			ownLog := req.Col == "sitelog" && str(exData, "projectId") == u.ProjectID && str(exData, "createdBy") == u.ID && str(exData, "issueId") == "" && (!siteStore(u) || str(exData, "status") == "pending")
 			fleetDel := false
 			if fleetCols[req.Col] {
-				_, ferr := fleetSiteCheck(u, "delete", req.Col, exData, nil)
+				_, ferr := fleetSiteCheck(u, "delete", req.Col, exData, nil, nil)
 				fleetDel = ferr == nil
 			}
 			if !ownPending && !ownLog && !ownDraft && !fleetDel && !(req.Col == "stocklvl" && str(exData, "projectId") == u.ProjectID) {

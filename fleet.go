@@ -167,12 +167,100 @@ func fleetHqCheck(u *User, op, col string, ex, merged map[string]any) error {
 	}
 }
 
+// Site rights (9.30.1): the administrator decides, for each site role, who may issue fuel slips,
+// mark them filled, record tank fuel, change entries, keep vehicles, add pumps and pay
+// (Fuel → Site rights; config main.fleetRights = {right: [roles]}). Roles: pm, dpm, store, se.
+var fleetRightDefaults = map[string][]string{
+	"slip": {"pm", "dpm", "store", "se"}, "fill": {"pm", "dpm", "store", "se"}, "tank": {"pm", "dpm", "store", "se"},
+	"edit": {"pm", "dpm"}, "assets": {"pm", "dpm"}, "pump": {"pm", "dpm"}, "pay": {"pm", "dpm"},
+}
+var fleetRightNames = map[string]string{"slip": "issue fuel slips", "fill": "mark fuel slips filled", "tank": "record fuel into or out of the site tank",
+	"edit": "change or delete fuel entries", "assets": "keep vehicles and infrastructure", "pump": "add fuel pumps", "pay": "enter payments and bills"}
+
+func siteRoleKey(u *User) string {
+	if u.SiteHead || u.SiteRole == "pm" {
+		return "pm"
+	}
+	switch u.SiteRole {
+	case "dpm", "store":
+		return u.SiteRole
+	}
+	return "se"
+}
+
+func fleetRight(u *User, right string) bool {
+	roles := fleetRightDefaults[right]
+	if cfg := docData("config", "main"); cfg != nil {
+		if fr, ok := cfg["fleetRights"].(map[string]any); ok {
+			if l, ok := fr[right].([]any); ok {
+				roles = nil
+				for _, x := range l {
+					if s, ok := x.(string); ok {
+						roles = append(roles, s)
+					}
+				}
+			}
+		}
+	}
+	k := siteRoleKey(u)
+	for _, r := range roles {
+		if r == k {
+			return true
+		}
+	}
+	return false
+}
+
+func fleetDeny(right string) error {
+	return errors.New("You do not have the right to " + fleetRightNames[right] + ". The administrator gives it under Fuel → Site rights.")
+}
+
+func onlyPatch(patch map[string]any, keys ...string) bool {
+	if len(patch) == 0 {
+		return false
+	}
+	for k := range patch {
+		ok := false
+		for _, x := range keys {
+			if k == x {
+				ok = true
+			}
+		}
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// which right a fuel write needs
+func fuelRight(op string, ex, patch, merged map[string]any) string {
+	if op == "delete" {
+		return "edit"
+	}
+	if ex == nil {
+		if str(merged, "kind") == "slip" {
+			return "slip"
+		}
+		return "tank"
+	}
+	if op == "update" {
+		if onlyPatch(patch, "sentBy", "sentAt") || (str(patch, "status") == "cancelled" && onlyPatch(patch, "status", "cancelledAt")) {
+			return "slip"
+		}
+		if str(ex, "kind") == "slip" && str(ex, "status") == "issued" && str(patch, "status") == "filled" &&
+			onlyPatch(patch, "status", "date", "litres", "rate", "amount", "meter", "billNo", "filledAt", "filledBy") {
+			return "fill"
+		}
+	}
+	return "edit"
+}
+
 // fleetSiteCheck: site users, their own site only.
-func fleetSiteCheck(u *User, op, col string, ex, merged map[string]any) (map[string]any, error) {
-	pm := sitePM(u) || u.SiteRole == "dpm"
+func fleetSiteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[string]any, error) {
 	if col == "pumps" {
-		if !pm {
-			return nil, errors.New("Only the project manager adds fuel pumps.")
+		if !fleetRight(u, "pump") {
+			return nil, fleetDeny("pump")
 		}
 		if op != "set" || ex != nil {
 			return nil, errors.New("A fuel pump can be changed at HQ only.")
@@ -182,15 +270,15 @@ func fleetSiteCheck(u *User, op, col string, ex, merged map[string]any) (map[str
 		if (ex != nil && str(ex, "projectId") != u.ProjectID) || (merged != nil && str(merged, "projectId") != u.ProjectID) {
 			return nil, errors.New("You can only keep records of your own site.")
 		}
+		right := "pay"
 		switch col {
-		case "assets", "fleetpay", "fleetbills":
-			if !pm {
-				return nil, errors.New("Only the project manager keeps this record.")
-			}
+		case "assets":
+			right = "assets"
 		case "fuel":
-			if op == "delete" && !pm {
-				return nil, errors.New("Only the project manager can delete a fuel entry.")
-			}
+			right = fuelRight(op, ex, patch, merged)
+		}
+		if !fleetRight(u, right) {
+			return nil, fleetDeny(right)
 		}
 	}
 	if op == "delete" {
@@ -227,7 +315,7 @@ func hFleetMail(w http.ResponseWriter, r *http.Request, u *User) {
 		}
 	}
 	mu.Unlock()
-	if u.Role == "hq" && !isAdmin(u) && !canAny(u, "fuel", "fleet_edit", "fleet_pay") {
+	if (u.Role == "hq" && !isAdmin(u) && !canAny(u, "fuel", "fleet_edit", "fleet_pay")) || (u.Role != "hq" && !fleetRight(u, "slip")) {
 		fail(w, 403, "You do not have the right to send fuel slips.")
 		return
 	}
