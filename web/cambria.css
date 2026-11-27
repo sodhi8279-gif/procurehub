@@ -10,3 +10,8 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 
 .pc-top{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 10px}
 .pc-card .card-h{gap:10px;flex-wrap:wrap}
+
+.ev-row td{padding-top:0!important;border-top:0!important}
+.ev-box{display:flex;flex-wrap:wrap;gap:8px 12px;padding:8px 10px;margin:0 0 4px 34px;background:#f4f7fb;border:1px dashed #c9d6e6;border-radius:10px}
+.ev-col{display:flex;flex-direction:column;gap:3px;min-width:130px}
+.ev-col label{font-size:11.5px;font-weight:700;color:#4a5a70}
