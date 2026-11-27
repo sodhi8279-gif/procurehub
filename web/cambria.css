@@ -15,3 +15,11 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .ev-box{display:flex;flex-wrap:wrap;gap:8px 12px;padding:8px 10px;margin:0 0 4px 34px;background:#f4f7fb;border:1px dashed #c9d6e6;border-radius:10px}
 .ev-col{display:flex;flex-direction:column;gap:3px;min-width:130px}
 .ev-col label{font-size:11.5px;font-weight:700;color:#4a5a70}
+
+.fl-bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin:0 0 12px}
+.fl-bar .f{margin:0}
+.fl-acts{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto;align-items:flex-end}
+.fl-papers{display:flex;flex-wrap:wrap;gap:4px;max-width:260px}
+.fl-papers .chip{font-size:11px}
+.fl-sites{display:flex;flex-wrap:wrap;gap:6px 16px;max-height:160px;overflow:auto;padding:6px 0}
+.fl-t td{vertical-align:top}

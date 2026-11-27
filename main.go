@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.29.3"
+const appVersion = "9.30.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -792,6 +792,9 @@ func visible(u *User, col, id string, d *Doc) bool {
 	if col == "msgs" || col == "msgacks" { // private: not even the administrator sees other people's messages
 		return msgVisible(u, col, id, d)
 	}
+	if ok, handled := fleetVisible(u, col, d); handled {
+		return ok
+	}
 	if u.Role == "hq" {
 		if isAdmin(u) || d.Deleted || d.Data == nil {
 			return true
@@ -888,6 +891,9 @@ var hqLineFields = []string{"approvedQty", "approvedAt", "rfqId", "rfqNo", "rfqA
 
 // siteCheck limits what site accounts may write and returns the data to store.
 func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[string]any, error) {
+	if fleetCols[col] {
+		return fleetSiteCheck(u, op, col, ex, merged)
+	}
 	switch col {
 	case "indents":
 		if op == "set" && ex == nil {
@@ -1173,7 +1179,12 @@ func hWrite(w http.ResponseWriter, r *http.Request, u *User) {
 			ownPending := req.Col == "consumption" && str(exData, "projectId") == u.ProjectID && str(exData, "reportedBy") == u.ID && str(exData, "status") == "pending"
 			ownDraft := req.Col == "cashbuys" && str(exData, "projectId") == u.ProjectID && str(exData, "by") == u.ID && str(exData, "status") == "draft"
 			ownLog := req.Col == "sitelog" && str(exData, "projectId") == u.ProjectID && str(exData, "createdBy") == u.ID && str(exData, "issueId") == "" && (!siteStore(u) || str(exData, "status") == "pending")
-			if !ownPending && !ownLog && !ownDraft && !(req.Col == "stocklvl" && str(exData, "projectId") == u.ProjectID) {
+			fleetDel := false
+			if fleetCols[req.Col] {
+				_, ferr := fleetSiteCheck(u, "delete", req.Col, exData, nil)
+				fleetDel = ferr == nil
+			}
+			if !ownPending && !ownLog && !ownDraft && !fleetDel && !(req.Col == "stocklvl" && str(exData, "projectId") == u.ProjectID) {
 				fail(w, 403, errDeny.Error())
 				return
 			}
@@ -2107,6 +2118,7 @@ func main() {
 	mux.HandleFunc("/api/smtp/test", permOnly(hSMTPTest, "settings"))
 	mux.HandleFunc("/api/emergency", authed(hEmergency))
 	mux.HandleFunc("/api/mail", permOnly(hMail, "rfq_create", "po_issue"))
+	mux.HandleFunc("/api/fleet/mail", authed(hFleetMail))
 	mux.HandleFunc("/api/mailin", permOnly(hMailIn, "settings"))
 	mux.HandleFunc("/api/mailin/check", permOnly(hMailInCheck, "quotes_enter", "rfq_create", "settings"))
 	mux.HandleFunc("/api/mailin/assign", permOnly(hMailInAssign, "quotes_enter"))
