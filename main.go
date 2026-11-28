@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.32.4"
+const appVersion = "9.32.5"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"

@@ -1,3 +1,4 @@
+IC.x=IC.x||'<path d="M6 6l12 12M18 6 6 18"/>';
 /* Amendment of site stock (9.3.3).
    At site, the project manager gives the actual quantity of an item (Amend stock on a
    row of the stock register, or a Physical count of many items) with the reason. It
@@ -86,6 +87,13 @@ function saTable(c,hq){const now=r=>{const src=(D.sst[c.projectId]||{})[c.storeI
 // "Amend" on each row of the stock register (project manager at site), and the pending ones above it
 {const prev=stockTable;stockTable=function(pid){let h=prev(pid);if(!saCanAsk()) return h;
   return h.replace(/<button class="icon-btn sm" data-act="ledger" data-p="([^"]*)" data-k="([^"]*)" title="History and minimum level"/g,(all,p,k)=>`<button class="btn sm ghost" data-act="stockAmend" data-p="${p}" data-k="${k}" title="Amend the stock of this item through HQ">${icon('edit','xs')} Amend</button>`+all)}}
-function saSiteCard(pid){const ls=S.corrections.filter(c=>c.action==='stock'&&c.projectId===pid&&(c.status==='pending'||((c.decision||{}).at||0)>Date.now()-5*864e5)).sort((a,b)=>(b.at||0)-(a.at||0));if(!ls.length) return '';
-  return `<section class="card"><div class="card-h"><h2>${icon('edit')} Stock amendments</h2><span class="sub">Sent to HQ; the register changes when approved</span></div><div class="list">${ls.map(c=>`<div class="li"><div class="grow"><b>${esc(c.no)}</b> <small>${fdt(c.at)} · ${esc(c.byName||'')} — ${esc(c.reason)}</small><small class="muted">${corrChanges(c)}</small>${c.decision&&c.decision.note?`<small class="muted">HQ: ${esc(c.decision.note)}</small>`:''}</div>${chip(corrStatus(c))}${c.status==='pending'&&saCanAsk()?`<button class="btn sm ghost" data-act="corrCancel" data-id="${c.id}">Withdraw</button>`:''}</div>`).join('')}</div></section>`}
+// 9.32.5: a decided amendment shows once with a × to remove it; "Clear all" removes all decided ones. Remembered per login on this computer.
+const saSeenKey=()=>'ph_seen_amend_'+(ui.uid||'');
+function saSeen(){try{return new Set(JSON.parse(localStorage.getItem(saSeenKey())||'[]'))}catch(e){return new Set()}}
+function saSeenAdd(ids){const s=saSeen();ids.forEach(i=>s.add(i));try{localStorage.setItem(saSeenKey(),JSON.stringify([...s].slice(-500)))}catch(e){}ui.saSeenMem=[...(ui.saSeenMem||[]),...ids]}
+const saHidden=id=>saSeen().has(id)||(ui.saSeenMem||[]).includes(id);
+A.saDismiss=d=>{saSeenAdd([d.id]);render()};A.saDismissAll=d=>{saSeenAdd(String(d.ids||'').split(',').filter(Boolean));render()};
+function saSiteCard(pid){const ls=S.corrections.filter(c=>c.action==='stock'&&c.projectId===pid&&(c.status==='pending'||(((c.decision||{}).at||0)>Date.now()-5*864e5&&!saHidden(c.id)))).sort((a,b)=>(b.at||0)-(a.at||0));if(!ls.length) return '';
+  const done=ls.filter(c=>c.status!=='pending');
+  return `<section class="card"><div class="card-h"><h2>${icon('edit')} Stock amendments</h2><span class="sub">Sent to HQ; the register changes when approved</span>${done.length?`<button class="btn sm ghost" style="margin-left:auto" data-act="saDismissAll" data-ids="${done.map(c=>c.id).join(',')}" title="Remove the approved / rejected ones from here">${icon('x','xs')} Clear ${done.length} seen</button>`:''}</div><div class="list">${ls.map(c=>`<div class="li"><div class="grow"><b>${esc(c.no)}</b> <small>${fdt(c.at)} · ${esc(c.byName||'')} — ${esc(c.reason)}</small><small class="muted">${corrChanges(c)}</small>${c.decision&&c.decision.note?`<small class="muted">HQ: ${esc(c.decision.note)}</small>`:''}</div>${chip(corrStatus(c))}${c.status==='pending'&&saCanAsk()?`<button class="btn sm ghost" data-act="corrCancel" data-id="${c.id}">Withdraw</button>`:''}${c.status!=='pending'?`<button class="icon-btn sm" data-act="saDismiss" data-id="${c.id}" title="Seen — remove from here" aria-label="Remove ${esc(c.no)} from here">${icon('x')}</button>`:''}</div>`).join('')}</div></section>`}
 {const prev=stockBody;stockBody=function(pid){return saSiteCard(pid)+prev(pid)}}
