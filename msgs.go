@@ -199,7 +199,16 @@ func hPeople(w http.ResponseWriter, r *http.Request, u *User) {
 				des = x.Access.Role
 			}
 		}
-		out = append(out, map[string]any{"id": x.ID, "name": x.Name, "role": x.Role, "projectId": x.ProjectID, "designation": des, "siteRole": x.SiteRole, "projects": ps})
+		if des == "" && x.Role == "site" {
+			des = map[string]string{"pm": "Project manager", "dpm": "Deputy project manager", "store": "Storekeeper"}[x.SiteRole]
+			if x.SiteHead && des == "" {
+				des = "Project manager"
+			}
+			if des == "" {
+				des = "Site engineer"
+			}
+		}
+		out = append(out, map[string]any{"id": x.ID, "name": x.Name, "role": x.Role, "projectId": x.ProjectID, "designation": des, "siteRole": x.SiteRole, "projects": ps, "phone": x.Phone})
 	}
 	mu.Unlock()
 	sort.Slice(out, func(i, j int) bool {

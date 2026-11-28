@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.32.2':'Vehicles: name, designation and mobile no. of the person using the vehicle (pick from logins or type), shown in the list, Excel and fuel slips',
   '9.32.1':'Contractor ledger: every issue, return and consumption of a contractor in date order with rate, amount and running balance; totals issued, returned, consumed and lying with him; print and Excel',
   '9.32.0':'Live help: the administrator sees a user\'s screen live (after the user allows), points, sends notes and — with View & guide — clicks and types on it to teach the software',
   '9.31.0':'Contractor consumption: report where the material issued to a contractor was used; it goes into the consumption statement, the PM authenticates it, and the contractor window shows issued, returned, consumed and balance',
