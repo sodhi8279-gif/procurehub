@@ -23,3 +23,26 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .fl-papers .chip{font-size:11px}
 .fl-sites{display:flex;flex-wrap:wrap;gap:6px 16px;max-height:160px;overflow:auto;padding:6px 0}
 .fl-t td{vertical-align:top}
+
+/* live help */
+.cb-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:100000;display:flex;align-items:center;gap:12px;background:#b3261e;color:#fff;padding:9px 12px 9px 16px;border-radius:999px;box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:14px}
+.cb-bar .btn{background:#fff;color:#b3261e;border-color:#fff}
+.cb-dot{width:10px;height:10px;border-radius:50%;background:#fff;animation:cbp 1.2s infinite}
+@keyframes cbp{50%{opacity:.25}}
+.cb-ask{position:fixed;inset:0;z-index:100001;background:rgba(10,20,40,.45);display:flex;align-items:center;justify-content:center}
+.cb-ask-box{background:#fff;border-radius:16px;padding:22px 24px;max-width:460px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.cb-ask-box h3{margin:0 0 8px;display:flex;gap:8px;align-items:center}
+.cb-ask-b{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+.cb-ptr{position:fixed;z-index:100002;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+.cb-ptr span{display:block;width:26px;height:26px;border-radius:50%;border:3px solid #e53935;background:rgba(229,57,53,.18);box-shadow:0 0 0 6px rgba(229,57,53,.12)}
+.cb-ptr b{position:absolute;left:22px;top:20px;background:#e53935;color:#fff;font-size:11px;padding:2px 7px;border-radius:8px;white-space:nowrap}
+.cb-note{position:fixed;right:18px;top:80px;z-index:100002;max-width:340px;background:#fff8c4;border:1px solid #e6d36b;border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.cb-note p{margin:6px 0 8px;white-space:pre-wrap}
+.cb-flash{outline:3px solid #e53935!important;outline-offset:2px}
+.cb-view{position:fixed;inset:0;z-index:99990;background:#1d2533;display:flex;flex-direction:column}
+.cb-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;background:#fff;border-bottom:1px solid #ccd}
+.cb-note-in{display:flex;gap:6px;margin-left:auto}
+.cb-note-in .inp{width:280px}
+.cb-stage{flex:1;overflow:hidden;padding:4px;position:relative}
+.cb-stage iframe{border:0;background:#fff;box-shadow:0 0 0 1px #000,0 10px 40px rgba(0,0,0,.5);display:block}
+.cb-wait{color:#fff;font-size:18px;text-align:center;margin-top:20vh}
