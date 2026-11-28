@@ -49,3 +49,9 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 
 .il-kpis{margin:10px 0}
 .il-heads td{vertical-align:top}
+
+.fl-sum tbody tr.click{cursor:pointer}
+.fl-sum tbody tr.click:hover td{background:#f2f7ff}
+.fl-t td.nowrap{white-space:nowrap}
+.fl-t td.nowrap .btn,.fl-t td.nowrap .icon-btn{display:inline-flex;vertical-align:middle}
+.empty .btn+.btn{margin-left:8px}

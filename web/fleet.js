@@ -50,9 +50,9 @@ const FL_FUELS=['Diesel','Petrol','CNG','Other'];
 const FL_INFRA=['Batching plant','Concrete mixer','Excavator / JCB','Crane / Hydra','DG set','Dewatering pump','Compactor / roller','Welding set','Pipe cutting machine','Testing equipment','Site office / container','Labour camp','Shuttering','Scaffolding','Generator','Other'];
 const FL_VEH=['Truck','Tipper / dumper','Tractor','Water tanker','Transit mixer','Pickup / tempo','Car / jeep','Motorcycle','Bus','JCB / backhoe','Crane','Other'];
 const FL_PAY=[['NEFT','NEFT'],['RTGS','RTGS'],['UPI','UPI'],['Cheque','Cheque'],['Cash','Cash']];
-const flPid=()=>ui.role==='site'?siteProject():(ui.f.flSite||'');
+const flPid=()=>ui.role==='site'?siteProject():(ui.f.flSite==='__hq'?'':(ui.f.flSite||''));
 const flMonth=()=>ui.f.flMonth||today().slice(0,7);
-const flIn=(x,pid)=>!pid||x.projectId===pid;
+const flIn=(x,pid)=>ui.role==='hq'&&ui.f.flSite==='__hq'&&!pid?!x.projectId:(!pid||x.projectId===pid);
 const flSite=p=>p?projLabel(p):'HQ / common';
 const flAmt=x=>num(x.amount)||Math.round(num(x.litres)*num(x.rate)*100)/100;
 const flAsset=id=>S.assets.find(a=>a.id===id);const flPump=id=>S.pumps.find(p=>p.id===id);
@@ -69,7 +69,7 @@ const flChip=(t,tone)=>`<span class="chip ${tone||''} plain">${esc(t)}</span>`;
 function flExp(iso){if(!iso) return '';const d=(Date.parse(iso)-Date.parse(today()))/864e5;return d<0?'red':d<=15?'amber':''}
 const flPumpsFor=pid=>S.pumps.filter(p=>p.active!==false&&(!pid||!(p.projectIds||[]).length||(p.projectIds||[]).includes(pid)));
 function flSiteBar(extra=''){if(ui.role!=='hq') return extra?`<div class="fl-bar">${extra}</div>`:'';
-  return `<div class="fl-bar"><div class="f" style="min-width:260px"><label for="f-f-flSite">Site</label><select class="inp" id="f-f-flSite" data-bind="f.flSite">${selOpts([{v:'',l:'All sites'}].concat(S.projects.filter(p=>p.active!==false).map(p=>({v:p.id,l:projLabel(p.id)}))),ui.f.flSite||'')}</select></div>${extra}</div>`}
+  return `<div class="fl-bar">${ui.f.flSite||ui.f.flAll?`<button class="btn ghost" data-act="flAllSites" style="align-self:flex-end">${icon('back')} All sites</button>`:''}<div class="f" style="min-width:260px"><label for="f-f-flSite">Site</label><select class="inp" id="f-f-flSite" data-bind="f.flSite">${selOpts([{v:'',l:'All sites'},{v:'__hq',l:'HQ / common'}].concat(S.projects.filter(p=>p.active!==false).map(p=>({v:p.id,l:projLabel(p.id)}))),ui.f.flSite||'')}</select></div>${extra}</div>`}
 const flMonthBox=()=>`<div class="f"><label for="f-f-flMonth">Month</label><input class="inp" type="month" id="f-f-flMonth" data-bind="f.flMonth" data-rerender="1" value="${esc(flMonth())}"></div>`;
 const flTabs=(k,tabs,cur)=>`<div class="tabs" role="tablist">${tabs.map(([v,l,n])=>`<button role="tab" aria-selected="${cur===v}" data-act="tab" data-k="${k}" data-val="${v}">${l}${n?` <span class="tab-n">${n}</span>`:''}</button>`).join('')}</div>`;
 const flKpi=(k,v,d)=>`<div class="kpi"><span class="k">${k}</span><span class="v">${v}</span><span class="d">${d||''}</span></div>`;
@@ -98,7 +98,46 @@ function flPumpBal(p,pid){const deb=flPumpDebits(p,pid).reduce((s,x)=>s+flAmt(x)
 function flTank(pid){const t={};for(const x of S.fuel){if(!flIn(x,pid)||x.status==='cancelled') continue;const f=x.fuelType||'Diesel';if(x.kind==='tankin') t[f]=(t[f]||0)+num(x.litres);if(x.kind==='issue') t[f]=(t[f]||0)-num(x.litres)}return t}
 
 /* ---------- the page ---------- */
-function vFleet(sec){if(sec==='infra') return vFlAssets('infra');if(sec==='vehicles'){const t=ui.tab.flv||'list';return flTabs('flv',[['list','Vehicles'],['rent','Hire rent & bills',flHired(flPid()).length]],t)+(t==='rent'?vFlRent():vFlAssets('vehicle'))}
+/* ---------- HQ, all sites: one line per site; click a site for its full detail (9.32.4) ---------- */
+const flSum=()=>ui.role==='hq'&&!ui.f.flSite&&!ui.f.flAll;
+const flSitesOf=list=>{const ids=[...new Set(list.map(x=>x.projectId||''))];return ids.sort((a,b)=>(a?projLabel(a):'~').localeCompare(b?projLabel(b):'~'))};
+function flSumTable(head,rows,foot){return `<section class="card"><div class="tw"><table class="t fl-sum"><thead><tr>${head.map((h,i)=>`<th${i?' class="num"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody>${foot?`<tfoot><tr>${foot.map((f,i)=>`<th${i?' class="num"':''}>${f}</th>`).join('')}</tr></tfoot>`:''}</table></div></section>`}
+const flSumRow=(pid,cells)=>`<tr class="click" data-act="flGoSite" data-p="${esc(pid)}"><td><b>${esc(flSite(pid))}</b><small class="block muted">Click for full detail</small></td>${cells.map(c=>`<td class="num mono">${c}</td>`).join('')}</tr>`;
+A.flGoSite=d=>{ui.f.flSite=d.p||'__hq';render()};A.flAllSites=()=>{ui.f.flSite='';ui.f.flAll='';render()};A.flShowAll=()=>{ui.f.flAll='1';render()};
+const flSumBar=extra=>`<div class="fl-bar"><div><b>All sites</b> <span class="muted small">— one line per site. Click a site to see its full detail.</span></div><div class="fl-acts">${extra||''}<button class="btn ghost" data-act="flShowAll">Show everything in one list</button></div></div>`;
+function vFlAssetSum(kind){const veh=kind==='vehicle';const all=S.assets.filter(a=>a.kind===kind);const m=today().slice(0,7);
+  const add=flCan.edit()?`<button class="btn primary" data-act="flAsset" data-kind="${kind}">${icon('plus')} Add ${veh?'vehicle':'infrastructure'}</button>`:'';
+  if(!all.length) return flSumBar(add)+emptyBox('',veh?'No vehicles yet':'No infrastructure yet','Choose a site at the top of its page, or add one here.',add);
+  const live=a=>(a.status||'working')!=='off';const T={n:0,o:0,h:0,w:0,i:0,r:0,rent:0,exp:0,f:0};
+  const rows=flSitesOf(all).map(pid=>{const l=all.filter(a=>(a.projectId||'')===pid);const n=l.length,o=l.filter(a=>a.own==='owned').length,h=l.filter(a=>a.own==='hired').length,w=l.filter(a=>(a.status||'working')==='working').length,i=l.filter(a=>a.status==='idle').length,r=l.filter(a=>a.status==='repair').length;
+    const rent=l.filter(a=>a.own==='hired'&&live(a)).reduce((x,a)=>x+num(a.rent),0);const exp=veh?l.filter(a=>['insUpto','fitUpto','pucUpto','permitUpto','taxUpto'].some(k=>flExp(a[k])==='red')).length:0;
+    const f=S.fuel.filter(x=>l.some(a=>a.id===x.assetId)&&x.kind!=='tankin'&&x.status!=='cancelled'&&!(x.kind==='slip'&&x.status!=='filled')&&mOf(x.date)===m).reduce((x,y)=>x+num(y.litres),0);
+    Object.entries({n,o,h,w,i,r,rent,exp,f}).forEach(([k,v])=>T[k]+=v);
+    return flSumRow(pid||'__hq',[`<b>${n}</b>`,o,h,w,i+r?`${i} / ${r}`:'—',rent?money0(rent):'—',...(veh?[exp?`<span class="chip red plain">${exp}</span>`:'—',fq(Math.round(f*100)/100)+' L']:[])])});
+  return flSumBar(add)+flSumTable(['Site',veh?'Vehicles':'Items','Owned','Hired','Working','Idle / repair','Hire rent / month',...(veh?['Papers expired','Fuel this month']:[])],rows,['Total',T.n,T.o,T.h,T.w,T.i+T.r?`${T.i} / ${T.r}`:'—',T.rent?money0(T.rent):'—',...(veh?[T.exp||'—',fq(Math.round(T.f*100)/100)+' L']:[])])}
+function vFlRegSum(){const m=flMonth();const es=S.fuel.filter(x=>mOf(x.date)===m&&x.status!=='cancelled');const pids=flSitesOf(S.fuel.concat(S.assets.filter(a=>a.fuelType)));
+  if(!pids.length) return flSumBar(flMonthBox())+emptyBox('','No fuel recorded yet','Choose a site to issue fuel slips or record fuel into and out of the site tank.','');
+  const T={p:0,i:0,o:0,c:0,w:0};
+  const rows=pids.map(pid=>{const l=es.filter(x=>(x.projectId||'')===pid);const lit=k=>l.filter(x=>x.kind===k&&(k!=='slip'||x.status==='filled')).reduce((a,x)=>a+num(x.litres),0);const p=lit('slip'),i=lit('tankin'),o=lit('issue');
+    const c=l.filter(x=>x.kind!=='issue'&&(x.kind!=='slip'||x.status==='filled')).reduce((a,x)=>a+flAmt(x),0);const w=S.fuel.filter(x=>(x.projectId||'')===pid&&x.kind==='slip'&&x.status==='issued').length;const tk=Object.values(flTank(pid||'__none')).reduce((a,v)=>a+v,0);
+    T.p+=p;T.i+=i;T.o+=o;T.c+=c;T.w+=w;const L=x=>x?fq(Math.round(x*100)/100)+' L':'—';
+    return flSumRow(pid||'__hq',[L(p),L(i),L(o),c?money0(c):'—',L(pid?flTankAll(pid):0),w?`<span class="chip amber plain">${w}</span>`:'—'])});
+  const L=x=>x?fq(Math.round(x*100)/100)+' L':'—';
+  return flSumBar(flMonthBox())+flSumTable(['Site','Filled at pumps','Into site tank','Issued from tank','Fuel cost','Site tank now','Slips at pump'],rows,['Total',L(T.p),L(T.i),L(T.o),T.c?money0(T.c):'—','',T.w||'—'])}
+const flTankAll=pid=>Object.values(flTank(pid)).reduce((a,v)=>a+v,0);
+function vFlSlipSum(){const pids=flSitesOf(S.fuel.filter(x=>x.kind==='slip'));if(!pids.length) return flSumBar()+emptyBox('','No fuel slips yet','Choose a site to issue a fuel slip.','');const m=today().slice(0,7);
+  const rows=pids.map(pid=>{const l=S.fuel.filter(x=>x.kind==='slip'&&(x.projectId||'')===pid);const w=l.filter(x=>x.status==='issued').length;const f=l.filter(x=>x.status==='filled'&&mOf(x.date)===m);
+    return flSumRow(pid||'__hq',[w?`<span class="chip amber plain">${w}</span>`:'—',f.length,fq(Math.round(f.reduce((a,x)=>a+num(x.litres),0)*100)/100)+' L',money0(f.reduce((a,x)=>a+flAmt(x),0))])});
+  return flSumBar()+flSumTable(['Site','Not filled yet','Filled this month','Litres','Amount'],rows)}
+function vFlRentSum(){const m=flMonth();const hs=S.assets.filter(a=>a.own==='hired'&&a.hireFrom&&mOf(a.hireFrom)<=m);if(!hs.length) return flSumBar(flMonthBox())+emptyBox('','No hired vehicles or machines','','');const T={n:0,d:0,p:0,b:0};
+  const rows=flSitesOf(hs).map(pid=>{const l=hs.filter(a=>(a.projectId||'')===pid);let d=0,p=0,b=0;for(const a of l){const r=flRentLedger(a,m).slice(-1)[0]||{};d+=num(r.due);p+=num(r.paid);b+=num(r.close)}T.n+=l.length;T.d+=d;T.p+=p;T.b+=b;
+    return flSumRow(pid||'__hq',[l.length,money0(l.reduce((a,x)=>a+num(x.rent),0)),money0(d),money0(p),`<b>${money0(b)}</b>`])});
+  return flSumBar(flMonthBox())+flSumTable(['Site','On hire','Rent / month',`Bills ${mLabel(m)}`,'Paid','Balance due'],rows,['Total',T.n,'',money0(T.d),money0(T.p),money0(T.b)])}
+
+function vFleet(sec){if(flSum()){if(sec==='infra') return vFlAssetSum('infra');if(sec==='vehicles'){const t=ui.tab.flv||'list';return flTabs('flv',[['list','Vehicles'],['rent','Hire rent & bills',flHired('').length]],t)+(t==='rent'?vFlRentSum():vFlAssetSum('vehicle'))}
+    const t=ui.tab.flf||'reg';if(t==='reg'||t==='slips'){const pend=flSlips('').filter(x=>x.status==='issued').length;const adm=isAdm()||can('settings');
+      return flTabs('flf',[['reg','Daily register'],['slips','Fuel slips',pend],['pumps','Pumps',S.pumps.length],['ledger','Pump ledger & bills']].concat(adm?[['rights','Site rights']]:[]),t)+(t==='slips'?vFlSlipSum():vFlRegSum())}}
+  if(sec==='infra') return vFlAssets('infra');if(sec==='vehicles'){const t=ui.tab.flv||'list';return flTabs('flv',[['list','Vehicles'],['rent','Hire rent & bills',flHired(flPid()).length]],t)+(t==='rent'?vFlRent():vFlAssets('vehicle'))}
   const t=ui.tab.flf||'reg';const pend=flSlips(flPid()).filter(x=>x.status==='issued').length;
   const adm=ui.role==='hq'&&(isAdm()||can('settings'));
   return flTabs('flf',[['reg','Daily register'],['slips','Fuel slips',pend],['pumps','Pumps',flPumpsFor(flPid()).length],['ledger','Pump ledger & bills']].concat(adm?[['rights','Site rights']]:[]),t)+(t==='slips'?vFlSlips():t==='pumps'?vFlPumps():t==='ledger'?vFlLedger():t==='rights'&&adm?vFlRights():vFlReg())}
