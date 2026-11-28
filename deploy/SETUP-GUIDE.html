@@ -105,6 +105,12 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>New in 9.32.1 — Contractor ledger</b><ol style="margin:6px 0 0">
+<li><b>Stores &amp; contractors</b> → click the contractor → <b>Ledger</b> tab.</li>
+<li>Every <b>issue</b> (gate pass), <b>return</b> and <b>authenticated consumption</b> in date order, with item, quantity, rate and amount, and the running balance.</li>
+<li>Totals at the top: <b>Material issued</b>, <b>Returned</b>, <b>Net issued</b>, <b>Consumed</b> and <b>Value lying with him</b>.</li>
+<li>Amounts are the gate-pass values (with GST, as elsewhere in stores). <b>Print ledger</b> and <b>Excel</b> (first sheet: Ledger). Amounts show to the PM and HQ; the storekeeper sees quantities.</li>
+</ol></div>
 <div class="card tip"><b>New in 9.32.0 — Live help: see a user's screen and teach him (administrator)</b><ol style="margin:6px 0 0">
 <li>Menu → <b>Live help</b> (administrator only) lists everyone using the software right now, with the page each person is on.</li>
 <li>Click <b>View</b> to see his screen live, or <b>View &amp; guide</b> to also <b>click, type and scroll on his screen</b> for him. He gets a box: <b>Allow</b> / <b>Don't allow</b>. Nothing is shown without his yes.</li>
