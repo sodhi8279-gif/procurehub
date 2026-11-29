@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.32.6':'Fold-out sections (e.g. Site users on the Users page) stay open until you close them — the page refreshing no longer closes them',
   '9.32.5':'Stock amendments at site: an approved or rejected amendment has a × to remove it once seen, and Clear all seen removes them all',
   '9.32.4':'Infrastructure, vehicles and fuel at HQ: one line per site (totals, owned, hired, fuel, rent); click a site for its full detail. Dashboard shows only amendments still waiting',
   '9.32.3':'Site stock item ledger: received, issued and balance date by date including gate passes to contractors, totals, and a contractor-wise table (received, returned, consumed, with him); Excel',
