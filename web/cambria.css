@@ -55,3 +55,7 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .fl-t td.nowrap{white-space:nowrap}
 .fl-t td.nowrap .btn,.fl-t td.nowrap .icon-btn{display:inline-flex;vertical-align:middle}
 .empty .btn+.btn{margin-left:8px}
+
+.ig-box{border:1px solid #cfe0f5;background:#f5f9ff;border-radius:12px;padding:10px 12px;margin:0 0 12px}
+.ig-h{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.ig-box table.compact td,.ig-box table.compact th{padding:5px 8px}

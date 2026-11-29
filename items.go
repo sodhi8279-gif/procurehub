@@ -296,6 +296,21 @@ func hItemDelete(w http.ResponseWriter, r *http.Request, u *User) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
+	// 9.32.7: an item still in stock at any site is not deleted — club it into another item instead
+	if !req.Dry {
+		for pid, m := range siteStockLocked() {
+			for k, row := range m {
+				if keys[k] && row.bal() > 1e-6 {
+					code := pid
+					if pd := st.Cols["projects"][pid]; pd != nil && pd.Data != nil {
+						code = firstNonEmpty(str(pd.Data, "code"), str(pd.Data, "name"))
+					}
+					fail(w, 409, "This item is still in stock ("+strconv.FormatFloat(math.Round(row.bal()*1000)/1000, 'f', -1, 64)+" "+row.Unit+" at "+code+"). Club it into another item, or bring the stock to zero, before deleting.")
+					return
+				}
+			}
+		}
+	}
 	type change struct {
 		col, id string
 		data    map[string]any // nil: delete the record

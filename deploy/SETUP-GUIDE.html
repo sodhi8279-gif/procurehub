@@ -105,6 +105,11 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>New in 9.32.7 — See the stock before changing or deleting an item</b><ol style="margin:6px 0 0">
+<li>The item window (<b>Find items → Edit</b>, or <b>Convert</b> in HQ store / site stock) and the <b>Edit catalogue item</b> window now open with <b>In stock now</b>: how much is lying in the HQ store, at each site and with each contractor (by size for a catalogue item).</li>
+<li>An item that is <b>in stock anywhere cannot be deleted</b>. <b>Delete everywhere</b> shows where the stock is and offers <b>Club it into another item</b> (its stock moves to that item, with unit conversion if needed), or correct its name / size / unit and save, or bring the stock to zero first.</li>
+<li>The catalogue's <b>Delete</b> is blocked the same way; use <i>Convert existing items into varieties</i>, club it from Find items, or tick <i>Hide from sites</i>. The server refuses too, so stock is never wiped by mistake.</li>
+</ol></div>
 <div class="card tip"><b>New in 9.32.6 — Fold-out sections stay open</b><ol style="margin:6px 0 0">
 <li>Sections you open by clicking their heading (for example <b>Site users (54)</b> in Settings) no longer close by themselves when the page refreshes with new data. They stay open until you click the heading again.</li>
 </ol></div>

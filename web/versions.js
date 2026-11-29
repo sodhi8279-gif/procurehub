@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.32.7':'Editing or deleting an item shows where it is in stock (HQ store, each site, with contractors); an item in stock cannot be deleted — club it into another item or correct it instead',
   '9.32.6':'Fold-out sections (e.g. Site users on the Users page) stay open until you close them — the page refreshing no longer closes them',
   '9.32.5':'Stock amendments at site: an approved or rejected amendment has a × to remove it once seen, and Clear all seen removes them all',
   '9.32.4':'Infrastructure, vehicles and fuel at HQ: one line per site (totals, owned, hired, fuel, rent); click a site for its full detail. Dashboard shows only amendments still waiting',
