@@ -105,6 +105,12 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>New in 9.33.0 — Availability of each demand line in all stores</b><ol style="margin:6px 0 0">
+<li>Open any demand at HQ. Under every line: <b>Available in stores</b> — how much is lying in the <b>HQ store</b> and at <b>every other site</b> (free stock, not already earmarked), marked <b>enough</b> when one store can cover it. "Own site has …" shows what the raising site already holds. Lines not in any store say <i>buy new</i>.</li>
+<li>During <b>pre-check</b>, an <b>Available in stores</b> table lists the same for all lines.</li>
+<li><b>Approve &amp; shift from RGS-0xx</b> approves the line and opens the site-to-site transfer with the quantity filled in. <b>Approve &amp; issue from HQ store</b> approves it and marks it for issue from the HQ store. For lines already approved the buttons are <b>Shift from …</b> / <b>Issue from HQ store</b>.</li>
+<li>The <b>Demand inbox</b> marks each demand with <b>"n in stock"</b> when some of its lines can be shifted instead of bought.</li>
+</ol></div>
 <div class="card tip"><b>New in 9.32.8 — General manager post</b><ol style="margin:6px 0 0">
 <li><b>Settings → Add person → Headquarters → General manager.</b> Then tick his projects under <b>Only selected sites</b> (required) — he sees and works only on those.</li>
 <li>His rights start as: see and approve demands, rates, site stock, approve site gate passes / stock, approve site corrections, authenticate consumption, reports, see vehicles &amp; fuel. <b>Tick or untick any right</b> before saving (e.g. add Raise demands, Approve purchase orders, Keep infrastructure &amp; vehicles). Edit later the same way.</li>

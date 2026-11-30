@@ -59,3 +59,12 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .ig-box{border:1px solid #cfe0f5;background:#f5f9ff;border-radius:12px;padding:10px 12px;margin:0 0 12px}
 .ig-h{display:flex;align-items:center;gap:6px;margin-bottom:6px}
 .ig-box table.compact td,.ig-box table.compact th{padding:5px 8px}
+
+.av-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:-6px 0 10px;padding:7px 12px;border:1px dashed #b9d3ef;border-top:0;border-radius:0 0 12px 12px;background:#f4f9ff;font-size:13px}
+.av-strip.ok{background:#effaf1;border-color:#a9d8b4}
+.av-strip.none{background:#fafafa;border-color:#ddd;color:#667}
+.av-p{background:#fff;border:1px solid #d6e3f2;border-radius:999px;padding:2px 9px}
+.av-p.hq{border-color:#9cc3ea}
+.av-own{color:#7a5b00}
+.av-tag{color:#1d7a35;font-weight:700}
+.av-acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
