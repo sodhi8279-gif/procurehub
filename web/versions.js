@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.33.1':'Fuel slip for other vehicles / machines (an employee\'s personal vehicle used for official work, outside equipment): vehicle or equipment, who uses it and the reason for issue',
   '9.33.0':'Demands: each line shows its availability in the HQ store and every other site (free stock) from the moment it is raised; HQ can approve and shift it from another store or issue it from the HQ store instead of buying',
   '9.32.8':'General manager post: oversees the projects put in his charge with rights ticked when his login is made; his dashboard opens with My sites (what is waiting at each site)',
   '9.32.7':'Editing or deleting an item shows where it is in stock (HQ store, each site, with contractors); an item in stock cannot be deleted — club it into another item or correct it instead',
