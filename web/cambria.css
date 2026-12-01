@@ -68,3 +68,10 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .av-own{color:#7a5b00}
 .av-tag{color:#1d7a35;font-weight:700}
 .av-acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+
+.cl-strip{display:flex;align-items:center;gap:8px;margin:-6px 0 10px;padding:6px 12px;border:1px dashed #e0c48a;border-top:0;border-radius:0 0 12px 12px;background:#fffaf0}
+.cl-strip .btn{margin-left:auto}
+.cl-strip.done{background:#effaf1;border-color:#a9d8b4}
+.cl-list{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto;margin:8px 0 12px}
+.cl-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid #dde4ee;border-radius:10px;cursor:pointer}
+.cl-opt.on{border-color:#1565c0;background:#f2f7ff}

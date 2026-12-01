@@ -9,7 +9,7 @@ function avOf(ind,l){const k=itemKey(l.desc,l.spec||'',l.unit);let hq=0;try{hq=t
   const sites=Object.entries(D.site).filter(([p,m])=>p!==ind.projectId&&m[k]&&m[k].free>1e-9).map(([p,m])=>[p,Math.round(m[k].free*1000)/1000]).sort((a,b)=>b[1]-a[1]);
   const own=((D.site[ind.projectId]||{})[k]||{}).bal||0;return {k,hq:Math.round(Math.max(0,hq)*1000)/1000,sites,own:Math.round(own*1000)/1000,any:hq>1e-9||sites.length>0}}
 const avNeed=l=>num(l.approvedQty??l.qty);
-function avStrip(ind,l,hq){if(!hq||l.status==='rejected'||l.rfqId||l.poId||l.fromStock||l.transferId||ind.cancelled) return '';const a=avOf(ind,l);const u=esc(l.unit);
+function avStrip(ind,l,hq){if(!hq||l.status==='rejected'||l.rfqId||l.poId||l.fromStock||l.transferId||ind.cancelled||(D.cashSrc&&D.cashSrc[ind.id+'|'+l.id])) return '';const a=avOf(ind,l);const u=esc(l.unit);
   const parts=[];if(a.hq>0) parts.push(`<span class="av-p hq"><b>HQ store</b> ${fq(a.hq)} ${u}</span>`);for(const [p,q] of a.sites.slice(0,4)) parts.push(`<span class="av-p"><b>${esc(projCodeOnly(p)||projLabel(p))}</b> ${fq(q)} ${u}</span>`);
   if(a.sites.length>4) parts.push(`<span class="av-p more">+${a.sites.length-4} more site${a.sites.length-4===1?'':'s'}</span>`);
   const own=a.own>0?`<span class="av-own" title="Already at the site that raised this demand">${icon('pin','xs')} Own site has ${fq(a.own)} ${u}</span>`:'';
