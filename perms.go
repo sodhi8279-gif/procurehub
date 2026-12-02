@@ -55,10 +55,9 @@ func can(u *User, p string) bool {
 		return false
 	}
 	if isAdmin(u) {
-		// Pre-check is a separate duty: administrators approve, pre-checkers pre-check.
-		// separate duties: administrators do not pre-check demands, approve
-		// purchase orders or authenticate site consumption themselves
-		return p != "demands_precheck" && p != "po_approve" && p != "consume_auth" && p != "site_approve"
+		// separate duties: administrators do not approve purchase orders or authenticate site
+		// consumption themselves. Pre-check is allowed to the administrator too (9.34.1).
+		return p != "po_approve" && p != "consume_auth" && p != "site_approve"
 	}
 	for _, x := range u.Access.Perms {
 		if x == p {

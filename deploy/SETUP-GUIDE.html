@@ -105,6 +105,13 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>New in 9.35.0 — Cash choices on demands, pre-check by administrator, Non-GST / Credit cash purchases, direct order at agreed rates</b><ol style="margin:6px 0 0">
+<li><b>Demand item → Cash:</b> two buttons — <b>Already bought in cash</b> (choose the cash purchase that bought it) or <b>Buy it in cash now</b> (approves the item for cash and opens the cash purchase form with it).</li>
+<li><b>Pre-check:</b> the administrator can now pre-check demands too (as well as the persons given the Demand pre-checker right).</li>
+<li><b>Cash purchase:</b> <b>Bill</b> — GST bill / <b>Non-GST bill</b> (no GST on any line, no GSTIN). <b>Payment</b> — <b>Cash (paid)</b> or <b>Credit (pay later)</b> with a due date; the card shows "Non-GST bill" / "Credit · pay by …".</li>
+<li><b>Agreed rates:</b> on a vendor's page, <b>Agreed rates → Add / change</b>: item, size, unit, rate (excl. GST), GST %, valid up to (e.g. Cement OPC 53, 50 kg, Bag, ₹350, 28%).</li>
+<li><b>Order direct:</b> in the Procurement queue select the lines → <b>Order direct (agreed / last rates)</b>. The dealer with agreed rates is chosen first; each rate comes from his agreed rate, else his last rate, else the last rate paid to anyone. Edit a little if needed — more than 5% needs a reason. <b>Make purchase order</b> creates the PO to that dealer at once (direct to site or to HQ store). For comparative approvers and the administrator.</li>
+</ol></div>
 <div class="card tip"><b>New in 9.34.0 — Demand item already bought in cash</b><ol style="margin:6px 0 0">
 <li>When an item asked in a demand was bought urgently in cash (at site or HQ), open the demand: under the item click <b>Bought in cash</b>, choose the cash purchase (the ones with the same item come first, marked "has this item"), check the quantity, add a note and click <b>Mark bought in cash</b>.</li>
 <li>Or from <b>Cash purchases</b>: a cash purchase that matches open demand items shows <b>Link to demand (n)</b> — tick the demand items it bought.</li>

@@ -52,7 +52,7 @@ A.buyVia=d=>{const i=S.indents.find(x=>x.id===d.id);if(!i) return;const via=d.vi
   confirmBox({title:via==='cash'?'Buy in cash':'Buy as emergency purchase',yes:via==='cash'?'Approve for cash purchase':'Approve for emergency purchase',
     body:`<p>These items will be bought by <b>${what}</b> instead of the quotation process:</p><ul>${pick.map(p=>`<li><b>${esc(p.l.desc)}</b>${p.l.spec?' · '+esc(p.l.spec):''} — ${fq(p.q)} ${esc(p.l.unit)}${p.q<p.need-1e-9?` <span class="muted">(the other ${fq(Math.round((p.need-p.q)*1000)/1000)} ${esc(p.l.unit)} stay for the normal PO)</span>`:''}</li>`).join('')}</ul>
       ${pick.some(p=>!p.l.status||p.l.status!=='approved')?'<p class="small muted">Items not yet approved are approved at these quantities.</p>':''}
-      <p class="small muted">${via==='cash'?'The site sees <b>To buy in cash</b> on this demand; whoever may make cash purchases enters the purchase from there.':canEmg()?'Next, the emergency purchase form opens with these items.':'The Purchase manager or the Director (Procurement) then enters the emergency purchase from this demand.'}</p>`,
+      <p class="small muted">${via==='cash'?(typeof cashMaySpend==='function'&&cashMaySpend()?'Next, the cash purchase form opens with these items. ':'')+'The site sees <b>To buy in cash</b> on this demand; whoever may make cash purchases can enter the purchase from there.':canEmg()?'Next, the emergency purchase form opens with these items.':'The Purchase manager or the Director (Procurement) then enters the emergency purchase from this demand.'}</p>`,
     note:'Reason / instruction (shown to the site)',notePh:via==='cash'?'e.g. Small quantity, buy locally at Pampore':'e.g. Work stopped, needed today',
     onYes:async m=>{const note=String(m.noteVal||'').trim();const me=(ui.me&&ui.me.name)||'';const now=Date.now();
       const ok=await run(async()=>{await patchLines(i.id,ls=>{for(const p of pick){const l=ls.find(x=>x.id===p.l.id);if(!l) continue;const need=needQty(l);
@@ -62,7 +62,7 @@ A.buyVia=d=>{const i=S.indents.find(x=>x.id===d.id);if(!i) return;const via=d.vi
           l.approvedQty=p.q;Object.assign(l,{buyVia:via,buyViaBy:ui.uid||null,buyViaByName:me,buyViaAt:now});if(note) l.buyViaNote=note;else delete l.buyViaNote}});
         await addHqRemark(i.id,`Approved for ${what}: `+pick.map(p=>`${p.l.desc}${p.l.spec?' '+p.l.spec:''} ${fq(p.q)} ${p.l.unit}`).join(', ')+(note?' — '+note:''),via==='cash'?'Cash purchase':'Emergency purchase')},
         via==='cash'?'Approved for cash purchase':'Approved for emergency purchase');
-      if(ok===false) return;delete ui.draft.bv[i.id];closeModal();if(via==='emergency'&&canEmg()) setTimeout(()=>A.emgFromDemand({id:i.id}),200)}})};
+      if(ok===false) return;delete ui.draft.bv[i.id];closeModal();if(via==='emergency'&&canEmg()) setTimeout(()=>A.emgFromDemand({id:i.id}),200);if(via==='cash'&&typeof cashMaySpend==='function'&&cashMaySpend()) setTimeout(()=>A.cashFromDemand({id:i.id}),250)}})};
 
 A.bvUndo=d=>confirmBox({title:'Back to normal purchase',body:'<p>The item goes back to the procurement queue for quotation and PO.</p>',yes:'Move back',onYes:async()=>{
   const ok=await run(()=>patchLines(d.ind,ls=>{const l=ls.find(x=>x.id===d.line);if(l) for(const k of ['buyVia','buyViaBy','buyViaByName','buyViaAt','buyViaNote']) delete l[k]}),'Moved back to normal purchase');if(ok!==false) closeModal()}});

@@ -75,3 +75,9 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .cl-list{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto;margin:8px 0 12px}
 .cl-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid #dde4ee;border-radius:10px;cursor:pointer}
 .cl-opt.on{border-color:#1565c0;background:#f2f7ff}
+
+.cl-btns{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.cl-strip .cl-btns .btn{margin-left:0}
+
+.rc-agreed{color:#1d7a35;font-weight:700}
+.rc-big{color:#b3261e;font-weight:700}

@@ -16,7 +16,11 @@ const clCashFor=pid=>(S.cashbuys||[]).filter(c=>c.status!=='rejected'&&c.status!
 
 // demand line: "Bought in cash"
 {const prev=lineCard;lineCard=function(i,l){const h=prev.apply(this,arguments);if(!clOpen(i,l)||!clCan(i.projectId)) return h;
-  return h+`<div class="cl-strip">${icon('cash','xs')} <span class="muted small">Already bought in cash at site or HQ?</span><button class="btn sm" data-act="clLine" data-i="${esc(i.id)}" data-l="${esc(l.id)}">${icon('cash','xs')} Bought in cash</button></div>`}}
+  const buy=ui.role==='hq'&&!l.buyVia&&typeof bvLineOpen==='function'&&bvLineOpen(i,l)&&(can('demands_approve')||isAdm())&&!(typeof pcPending==='function'&&pcPending(i));
+  return h+`<div class="cl-strip">${icon('cash','xs')} <span class="muted small">Cash:</span><span class="cl-btns"><button class="btn sm" data-act="clLine" data-i="${esc(i.id)}" data-l="${esc(l.id)}" title="It was already bought in cash — choose that cash purchase">${icon('check','xs')} Already bought in cash</button>${buy?`<button class="btn sm primary" data-act="clBuyNow" data-i="${esc(i.id)}" data-l="${esc(l.id)}" title="Approve it for cash purchase and go to the cash purchase">${icon('cash','xs')} Buy it in cash now</button>`:''}</span></div>`}}
+// "Buy it in cash now": approve this item for cash purchase (the demand's Buy-in-cash step) and go on to the cash purchase
+A.clBuyNow=d=>{const i=S.indents.find(x=>x.id===d.i);const l=i&&(i.lines||[]).find(x=>x.id===d.l);if(!l) return;const b=bvDraft(i);for(const k in b) if(b[k]) b[k].on=false;b[l.id]={on:true,qty:String(needQty(l))};A.buyVia({id:i.id,via:'cash'})};
+Object.assign(ACT_PERM,{clBuyNow:['demands_approve']});
 A.clLine=d=>{const i=S.indents.find(x=>x.id===d.i);const l=i&&(i.lines||[]).find(x=>x.id===d.l);if(!l) return;
   const cs=clCashFor(i.projectId).map(c=>({c,m:Math.max(0,...(c.lines||[]).map(x=>clMatch(l,x)))})).sort((a,b)=>b.m-a.m||String(b.c.date).localeCompare(String(a.c.date)));
   const best=cs[0]&&cs[0].m?cs[0]:null;const bl=best&&(best.c.lines||[]).find(x=>clMatch(l,x)===best.m);

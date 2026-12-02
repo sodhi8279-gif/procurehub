@@ -7,6 +7,8 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.35.0':'Direct order to a dealer at agreed / last rates from the procurement queue (agreed rates kept on the vendor page); cash purchases: Non-GST bill and Cash / Credit',
+  '9.34.1':'Demand item: choose Already bought in cash (link the cash purchase) or Buy it in cash now (approve for cash and go to the cash purchase). The administrator can pre-check demands too',
   '9.34.0':'Demand item already bought in cash: mark it on the demand line (choose the cash purchase) or link it from the cash purchase; it leaves the procurement queue, the rest of a part quantity stays on the demand',
   '9.33.1':'Fuel slip for other vehicles / machines (an employee\'s personal vehicle used for official work, outside equipment): vehicle or equipment, who uses it and the reason for issue',
   '9.33.0':'Demands: each line shows its availability in the HQ store and every other site (free stock) from the moment it is raised; HQ can approve and shift it from another store or issue it from the HQ store instead of buying',

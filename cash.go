@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-var cashEditable = map[string]bool{"date": true, "shop": true, "shopGstin": true, "vendorId": true, "billNo": true, "billDate": true, "payMode": true, "payRef": true, "purpose": true, "lines": true, "photos": true, "useRemarks": true, "at": true, "charges": true, "roundAuto": true, "roundOff": true, "scanned": true}
+var cashEditable = map[string]bool{"date": true, "shop": true, "shopGstin": true, "vendorId": true, "billNo": true, "billDate": true, "payMode": true, "payRef": true, "purpose": true, "lines": true, "photos": true, "useRemarks": true, "at": true, "charges": true, "roundAuto": true, "roundOff": true, "scanned": true, "billType": true, "payTerm": true, "dueDate": true}
 
 func cashMaySpend(u *User, d map[string]any) bool {
 	if u.Role == "site" {
@@ -51,6 +51,9 @@ func cashCharges(nd map[string]any, strict bool) (before, cgst, after float64, e
 			return 0, 0, 0, errors.New("Check the amount of " + label + ".")
 		}
 		when, g := "before", fnum(c["gst"])
+		if str(nd, "billType") == "nongst" {
+			g = 0
+		}
 		if str(c, "when") == "after" {
 			when, g = "after", 0
 		}
@@ -99,6 +102,9 @@ func cashCheckLines(nd map[string]any, strict ...bool) (float64, error) {
 		}
 		if strings.TrimSpace(str(m, "desc")) == "" && full {
 			return 0, errors.New("Enter the item on every line.")
+		}
+		if str(nd, "billType") == "nongst" { // a bill without GST: no GST on any line
+			m["gst"] = 0.0
 		}
 		q, _ := m["qty"].(float64)
 		r, _ := m["rate"].(float64)
