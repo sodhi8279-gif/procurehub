@@ -494,6 +494,7 @@ func sanitizeFor(u *User, col string, data map[string]any) map[string]any {
 			c := shallowCopy(l)
 			delete(c, "rate")
 			delete(c, "gst")
+			delete(c, "expRate")
 			ls = append(ls, c)
 		}
 		out["lines"] = ls

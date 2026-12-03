@@ -147,7 +147,7 @@ func rateOf(k string) float64 {
 			if lk == "" {
 				lk = keyOf(str(l, "desc"), str(l, "spec"), str(l, "unit"))
 			}
-			if lk == k && pat >= at {
+			if lk == k && pat >= at && fnum(l["rate"]) > 0 { // a rate still open (as per bill) is not a value
 				best, at = fnum(l["rate"])*(1+fnum(l["gst"])/100), pat
 			}
 		}

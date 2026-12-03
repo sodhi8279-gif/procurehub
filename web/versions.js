@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.37.0':'Direct order without rates (rate as per bill): the rate and GST are entered from the dealer\'s bill when the material is received at the HQ store or at site (or later by HQ on the PO); the PO, vendor ledger and stock values update by themselves',
   '9.36.0':'Purchase carts two ways: Site-wise (one site, pick items by type such as DI fittings from all its demands) and Item-wise (the same items from many sites in one order, each delivered to its demand site); Add items to a cart; Order to one dealer from a cart',
   '9.35.0':'Direct order to a dealer at agreed / last rates from the procurement queue (agreed rates kept on the vendor page); cash purchases: Non-GST bill and Cash / Credit',
   '9.34.1':'Demand item: choose Already bought in cash (link the cash purchase) or Buy it in cash now (approve for cash and go to the cash purchase). The administrator can pre-check demands too',
