@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.36.0':'Purchase carts two ways: Site-wise (one site, pick items by type such as DI fittings from all its demands) and Item-wise (the same items from many sites in one order, each delivered to its demand site); Add items to a cart; Order to one dealer from a cart',
   '9.35.0':'Direct order to a dealer at agreed / last rates from the procurement queue (agreed rates kept on the vendor page); cash purchases: Non-GST bill and Cash / Credit',
   '9.34.1':'Demand item: choose Already bought in cash (link the cash purchase) or Buy it in cash now (approve for cash and go to the cash purchase). The administrator can pre-check demands too',
   '9.34.0':'Demand item already bought in cash: mark it on the demand line (choose the cash purchase) or link it from the cash purchase; it leaves the procurement queue, the rest of a part quantity stays on the demand',
