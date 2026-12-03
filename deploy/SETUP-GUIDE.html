@@ -105,6 +105,13 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>New in 9.38.0 — Club the demands of a site into one</b><ol style="margin:6px 0 0">
+<li>Open a demand → card <b>Club demands</b> → <b>Make this the running demand</b>. From then on every <b>new</b> demand of that site is added into it by itself (after pre-check, when pre-check is on). Each added item shows <b>From MR/…</b>, who asked and by when.</li>
+<li><b>Merge other demands into this</b>: tick older demands of the same site to bring their items in. A demand left with nothing shows <b>Merged into MR/…</b>.</li>
+<li>Only items not yet being bought move. Items already on an RFQ, PO, transfer, store issue, purchase cart or cash purchase, and items delivered or rejected, stay on their own demand with their history.</li>
+<li>On the running demand, items that are <b>ordered, delivered, bought in cash or rejected drop off the list</b>, so it shows only what is still to be bought. Tick <b>Show done items</b> to see them.</li>
+<li><b>Stop running</b> makes new demands stay separate again. Who can do this: administrator, demand approvers and pre-checkers, and the site's PM for his own site.</li>
+</ol></div>
 <div class="card tip"><b>New in 9.37.0 — Direct order without rates (rate as per bill)</b><ol style="margin:6px 0 0">
 <li><b>Order direct</b> (Procurement queue or a purchase cart → Order to one dealer): under <b>Rates</b> choose <b>As per bill (at receipt)</b>. The PO goes to the dealer with "As per bill" in place of rates. HQ still sees the expected rate (agreed / last rate) for reference.</li>
 <li><b>At receipt</b> — HQ store inward or <b>Receive material</b> at site — a box <b>Rates from the dealer's bill</b> asks the rate and GST printed on the bill. Saving the receipt sets them on the PO.</li>

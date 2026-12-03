@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.37.0"
+const appVersion = "9.38.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -1335,6 +1335,12 @@ func hWrite(w http.ResponseWriter, r *http.Request, u *User) {
 		d.Data = newData
 	}
 	c[req.ID] = d
+	if req.Col == "indents" && req.Op != "delete" {
+		clubAutoLocked(u, req.ID) // 9.38.0: into the site's running demand
+		if nd := c[req.ID]; nd != nil {
+			d = nd
+		}
+	}
 	if req.Col == "pos" && req.Op != "delete" && newData != nil {
 		poClosedLocked(req.ID, newData, exData, u.Name, time.Now().UnixMilli())
 	}
@@ -2121,6 +2127,8 @@ func main() {
 	mux.HandleFunc("/api/fleet/mail", authed(hFleetMail))
 	mux.HandleFunc("/api/cash/link", authed(hCashLink))
 	mux.HandleFunc("/api/po/rates", authed(hPoRates))
+	mux.HandleFunc("/api/indents/club", authed(hIndentClub))
+	mux.HandleFunc("/api/indents/merge", authed(hIndentMerge))
 	mux.HandleFunc("/api/cb/poll", authed(hCbPoll))
 	mux.HandleFunc("/api/cb/answer", authed(hCbAnswer))
 	mux.HandleFunc("/api/cb/frame", authed(hCbFrame))
