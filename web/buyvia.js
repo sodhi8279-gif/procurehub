@@ -64,8 +64,8 @@ A.buyVia=d=>{const i=S.indents.find(x=>x.id===d.id);if(!i) return;const via=d.vi
         via==='cash'?'Approved for cash purchase':'Approved for emergency purchase');
       if(ok===false) return;delete ui.draft.bv[i.id];closeModal();if(via==='emergency'&&canEmg()) setTimeout(()=>A.emgFromDemand({id:i.id}),200);if(via==='cash'&&typeof cashMaySpend==='function'&&cashMaySpend()) setTimeout(()=>A.cashFromDemand({id:i.id}),250)}})};
 
-A.bvUndo=d=>confirmBox({title:'Back to normal purchase',body:'<p>The item goes back to the procurement queue for quotation and PO.</p>',yes:'Move back',onYes:async()=>{
-  const ok=await run(()=>patchLines(d.ind,ls=>{const l=ls.find(x=>x.id===d.line);if(l) for(const k of ['buyVia','buyViaBy','buyViaByName','buyViaAt','buyViaNote']) delete l[k]}),'Moved back to normal purchase');if(ok!==false) closeModal()}});
+A.bvUndo=d=>confirmBox({title:'Cancel the cash / emergency decision',body:'<p>The item goes back to <b>To decide</b> — in the procurement queue and the site cart — to be bought by quotation &amp; PO, from one dealer, in cash or as an emergency purchase.</p>',yes:'Cancel it',onYes:async()=>{
+  const ok=await run(()=>patchLines(d.ind,ls=>{const l=ls.find(x=>x.id===d.line);if(l) for(const k of ['buyVia','buyViaBy','buyViaByName','buyViaAt','buyViaNote']) delete l[k]}),'Cash / emergency decision cancelled — choose another way');if(ok!==false) closeModal()}});
 
 // the emergency purchase form, filled from the demand
 A.emgFromDemand=d=>{const i=S.indents.find(x=>x.id===d.id);if(!i) return;if(!canEmg()) return toast('Only the Purchase manager, the Director (Procurement) or the administrator can enter an emergency purchase.','err');

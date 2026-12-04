@@ -59,3 +59,9 @@ A.clSaveMany=async()=>{const m=ui.modal,d=m.d;const ks=Object.keys(d.tick).filte
 {const prev=modalHtml;modalHtml=function(){const m=ui.modal;const busy=ui.busy?'disabled':'';if(m&&m.type==='clLink') return mClLink(m,busy);if(m&&m.type==='clFromCash') return mClFromCash(m,busy);return prev.apply(this,arguments)}}
 // the demand line shows who linked it
 {const prev=lineCard;lineCard=function(i,l){const h=prev.apply(this,arguments);const b=l.boughtCash;return b?h+`<div class="cl-strip done">${icon('cash','xs')} <span class="small">Bought in cash · <b>${esc(b.no||'')}</b> — linked by ${esc(b.byName||'')} on ${fd(msDate(b.at))}${b.note?' · '+esc(b.note):''}</span></div>`:h}}
+
+// 9.43.2: an item approved for cash / emergency can be taken back and bought another way
+{const prev=lineCard;lineCard=function(i,l){const h=prev.apply(this,arguments);if(ui.role!=='hq'||!l.buyVia||i.cancelled||!(typeof bvCanMark==='function'&&bvCanMark())) return h;
+  const cash=l.buyVia==='cash';const made=bvMade(i.id,l);const c=D.cashSrc&&D.cashSrc[i.id+'|'+l.id];
+  return h+`<div class="cl-strip bv-undo">${icon(cash?'cash':'alert','xs')} <span class="small"><b>${cash?'Approved for cash purchase':'Approved for emergency purchase'}</b>${l.buyViaByName?' by '+esc(l.buyViaByName):''}${made?` — ${c?'cash purchase '+esc(c.no):'purchase'} already made against it`:''}</span>
+    <span class="cl-btns">${made?`<small class="muted">To change, first take it off ${c?esc(c.no):'that purchase'}.</small>`:`<button class="btn sm" data-act="bvUndo" data-ind="${esc(i.id)}" data-line="${esc(l.id)}" title="Take back the ${cash?'cash':'emergency'} decision; then choose quotations &amp; PO, another dealer, cash or emergency again">${icon('x','xs')} Cancel ${cash?'cash':'emergency'} — choose another way</button>`}</span></div>`}}
