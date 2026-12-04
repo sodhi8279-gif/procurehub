@@ -7,38 +7,44 @@
    enter bill". Items can be ticked by type to club them for one vendor, and edited or
    deleted on their demand. Ordered items drop out of view; delivered / rejected ones
    leave the cart. An item put in an item-wise cart leaves its site cart until bought. */
-const scShow=r=>r.open||['cash','emg','rfq'].includes(r.info.st)||(!!ui.f.scDone&&['po','transit'].includes(r.info.st));
-const scHidden=c=>crtRows(c).filter(r=>['po','transit'].includes(r.info.st)).length;
+// a site cart shows every item of the site, whatever its stage, until it is received at site (or rejected)
+const SC_END=['delivered','rejected','gone'];
+const scShow=r=>!!r.l&&!SC_END.includes(r.info.st);
+const scHidden=()=>0;
+// stages, in the order the cart lists them
+const SC_ST=[['appr','Awaiting approval','amber',['precheck','review']],['source','To decide','violet',['source']],['rfq','Getting quotations','violet',['rfq']],['cash','Cash purchase to enter','amber',['cash']],['emg','Emergency purchase to enter','red',['emg']],['po','Ordered','blue',['po','po_issue','adj']],['transit','On the way / part received','amber',['transit']]];
+const scStOf=st=>(SC_ST.find(x=>x[3].includes(st))||['po'])[0];
+const scStName=g=>(SC_ST.find(x=>x[0]===g)||[g,g])[1];
 const scCanEdit=()=>isAdm()||can('demands_approve');
 const scCart=pid=>(S.carts||[]).find(c=>c.auto&&c.status!=='closed'&&c.pid===pid);
-function scWaitAppr(pid){let n=0;for(const i of S.indents) if(i.projectId===pid&&!i.cancelled&&!i.emergency) for(const l of i.lines||[]) if(!l.status||l.status==='pending'||l.status==='hold') n++;return n}
 function scInOther(pid){const idx=crtIndex();const m={};for(const [k,c] of Object.entries(idx)){const ind=S.indents.find(x=>x.id===k.split('|')[0]);if(ind&&ind.projectId===pid) m[c.id]=c}return Object.values(m)}
-function scHead(c){const wa=scWaitAppr(c.pid);const oth=scInOther(c.pid);
-  return `<div class="notice info">${icon('cart')}<span>All the demands of <b>${esc(projName(c.pid))}</b> in one place. Every approved item still to be bought comes here by itself. Tick items — or a whole type — and choose how to buy them; each stays on its own demand and is delivered to this site. Ordered items drop off the list.</span></div>
-   ${wa||oth.length?`<p class="small muted sc-more">${wa?`${icon('clock','xs')} ${wa} item${wa===1?'':'s'} of this site still waiting for approval — <button class="linkish" data-act="go" data-v="demands">Demand inbox</button>. `:''}${oth.length?`${icon('layers','xs')} Some items are in ${oth.map(x=>`<button class="linkish" data-act="go" data-v="carts" data-p="${esc(x.id)}">${esc(x.no)}</button>`).join(', ')}.`:''}</p>`:''}`}
+function scHead(c){const oth=scInOther(c.pid);
+  return `<div class="notice info">${icon('cart')}<span>All the demands of <b>${esc(projName(c.pid))}</b> in one place — every item with where it stands, from approval until it is <b>received in the site store</b>. Tick items that are <b>To decide</b> — or a whole type — and choose how to buy them; each stays on its own demand and is delivered to this site.</span></div>
+   ${oth.length?`<p class="small muted sc-more">${icon('layers','xs')} Some items of this site are in ${oth.map(x=>`<button class="linkish" data-act="go" data-v="carts" data-p="${esc(x.id)}">${esc(x.no)}</button>`).join(', ')}.</p>`:''}`}
 function scTypeTick(c,rs){const open=rs.filter(r=>r.open);if(open.length<2) return '';const dr=crtDraft(c);const cc={};for(const r of open) cc[crtCatOf(r.l)]=(cc[crtCatOf(r.l)]||0)+1;
   const on=k=>open.filter(r=>crtCatOf(r.l)===k).every(r=>dr.tick[r.k]===true)&&open.some(r=>crtCatOf(r.l)===k);
   return `<div class="chips sc-tick"><span class="small muted">Tick by type:</span>${Object.keys(cc).sort((a,b)=>catName(a).localeCompare(catName(b))).map(k=>`<button type="button" class="chip click ${on(k)?'violet':''}" data-act="scTickCat" data-id="${esc(c.id)}" data-v="${esc(k)}">${esc(catName(k))} (${cc[k]})</button>`).join('')}
     <button type="button" class="chip click" data-act="scTickCat" data-id="${esc(c.id)}" data-v="__all">All</button><button type="button" class="chip click" data-act="scTickCat" data-id="${esc(c.id)}" data-v="__none">None</button></div>`}
 A.scTickCat=d=>{const c=S.carts.find(x=>x.id===d.id);if(!c) return;const dr=crtDraft(c);const open=crtRows(c).filter(r=>r.open);
   if(d.v==='__all'||d.v==='__none'){for(const r of open) dr.tick[r.k]=d.v==='__all'}else{const g=open.filter(r=>crtCatOf(r.l)===d.v);const all=g.every(r=>dr.tick[r.k]===true);for(const r of g) dr.tick[r.k]=!all}render()};
-function scList(){const pids=new Set();for(const x of queueLines()) pids.add(x.ind.projectId);for(const c of S.carts||[]) if(c.auto&&c.status!=='closed') pids.add(c.pid);
+function scList(){const pids=new Set();for(const x of allLines()) if(!SC_END.includes(x.info.st)) pids.add(x.ind.projectId);for(const c of S.carts||[]) if(c.auto&&c.status!=='closed') pids.add(c.pid);
   const ps=[...pids].filter(Boolean).sort((a,b)=>projName(a).localeCompare(projName(b)));
   const tile=pid=>{const c=scCart(pid);const rs=c?crtRows(c):[];const n=st=>rs.filter(r=>r.info.st===st).length;const open=n('source');
-    const parts=[[open,'to decide','violet'],[n('rfq'),'getting quotations','violet'],[n('cash'),'cash to enter','amber'],[n('emg'),'emergency to enter','red']].filter(p=>p[0]);
-    const demands=new Set(rs.filter(r=>scShow(r)).map(r=>r.ind&&r.ind.id).filter(Boolean)).size;
-    return `<button type="button" class="sc-tile ${open?'has':''}" ${c?`data-act="go" data-v="carts" data-p="${esc(c.id)}"`:'disabled'}><b>${esc(projName(pid))}</b><small class="muted block">${esc(projCode(pid))}${demands?` · ${demands} demand${demands===1?'':'s'}`:''}</small>
-      <span class="chips">${parts.map(p=>`<span class="chip ${p[2]}">${p[0]} ${p[1]}</span>`).join(' ')||'<span class="small muted">'+(c?'Nothing to decide':'Getting ready…')+'</span>'}</span></button>`};
-  return `<section class="card"><div class="card-h"><h2>${icon('cart')} Site carts</h2><span class="sub">One cart per site with all its demands combined. Open a site to decide how to buy: quotations &amp; PO, one dealer, cash, emergency, or enter the bill of what is already purchased.</span></div>
+    const live=rs.filter(scShow);const g=k=>live.filter(r=>scStOf(r.info.st)===k).length;
+    const parts=[[g('appr'),'awaiting approval','amber'],[open,'to decide','violet'],[g('rfq'),'getting quotations','violet'],[g('cash')+g('emg'),'cash / emergency to enter','amber'],[g('po'),'ordered','blue'],[g('transit'),'on the way','amber']].filter(p=>p[0]);
+    const demands=new Set(live.map(r=>r.ind&&r.ind.id).filter(Boolean)).size;
+    return `<button type="button" class="sc-tile ${open?'has':''}" ${c?`data-act="go" data-v="carts" data-p="${esc(c.id)}"`:'disabled'}><b>${esc(projName(pid))}</b><small class="muted block">${live.length} item${live.length===1?'':'s'} till received${demands?` · ${demands} demand${demands===1?'':'s'}`:''}</small>
+      <span class="chips">${parts.map(p=>`<span class="chip ${p[2]}">${p[0]} ${p[1]}</span>`).join(' ')||'<span class="small muted">'+(c?'Nothing pending':'Getting ready…')+'</span>'}</span></button>`};
+  return `<section class="card"><div class="card-h"><h2>${icon('cart')} Site carts</h2><span class="sub">One cart per site with all its demands combined — every item with its status until it is received in the site store. Open a site to decide how to buy: quotations &amp; PO, one dealer, cash, emergency, or enter the bill of what is already purchased.</span></div>
     <div class="card-b">${ps.length?`<div class="sc-tiles">${ps.map(tile).join('')}</div>`:'<p class="muted">Nothing is waiting to be bought.</p>'}</div></section>`}
 
 // keep each site's cart filled: add newly approved items, drop what is done or gone
 let scBusy=false,scLast='';
-function scPlan(){const idx=crtIndex();const want={};for(const x of queueLines()) if(!idx[x.k])(want[x.ind.projectId]=want[x.ind.projectId]||[]).push(x.k);
+function scPlan(){const idx=crtIndex();const want={};for(const x of allLines()) if(!idx[x.k]&&!SC_END.includes(x.info.st))(want[x.ind.projectId]=want[x.ind.projectId]||[]).push(x.k);
   const ops=[];const pids=new Set(Object.keys(want));for(const c of S.carts||[]) if(c.auto&&c.status!=='closed') pids.add(c.pid);
   for(const pid of pids){if(!pid) continue;const c=scCart(pid);const w=want[pid]||[];
     if(!c){if(w.length) ops.push({pid,add:w,keep:null});continue}
-    const rows=crtRows(c);const keep=rows.filter(r=>r.l&&!idx[r.k]&&!['delivered','rejected','gone'].includes(r.info.st)).map(r=>r.it);
+    const rows=crtRows(c);const keep=rows.filter(r=>r.l&&!idx[r.k]&&!SC_END.includes(r.info.st)).map(r=>r.it);
     const have=new Set(keep.map(it=>it.indentId+'|'+it.lineId));const add=w.filter(k=>!have.has(k));
     if(add.length||keep.length!==(c.items||[]).length) ops.push({pid,c,add,keep})}
   return ops}

@@ -105,6 +105,12 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>New in 9.40.0 — Site carts show every item until received at site</b><ol style="margin:6px 0 0">
+<li>A site cart now holds <b>all</b> the items of the site's demands, each with where it stands: <b>Awaiting approval → To decide → Getting quotations → Cash / Emergency to enter → Ordered → On the way / part received</b>.</li>
+<li>An item leaves the cart only when it is <b>received in the site store</b> (or rejected).</li>
+<li>The site tile shows the count at each stage. Inside, <b>By status</b> is the default view; By type / By demand / Same item are still there.</li>
+<li>Only <b>To decide</b> items can be ticked for buying. Edit / Delete work for items to decide and items awaiting approval.</li>
+</ol></div>
 <div class="card tip"><b>New in 9.39.0 — Site carts: all demands of a site in one place</b><ol style="margin:6px 0 0">
 <li><b>Purchase carts</b> now opens with <b>Site carts</b>: one tile per site. Every approved item of that site still to be bought — from all its demands — comes into its site cart <b>by itself</b>.</li>
 <li>Open a site: tick items, or use <b>Tick by type</b> (e.g. Fittings) to club them for one vendor. Change <b>Buy now</b> to buy part (the rest stays).</li>
