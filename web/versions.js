@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.43.1':'Site cart shows every demand item of the site: items held in another cart appear under In another cart with Bring here; a failed update of the site cart is retried; a second site cart of the same site is closed',
   '9.43.0':'Infrastructure: Needs fuel? Yes / No (with the fuel it uses); fuel slips and site-tank issues list vehicles and the machines that need fuel, in groups',
   '9.42.0':'Cash purchases: the material counts in stock (or consumption, for what is used at once) as soon as it is entered — the person entering it chooses Stored / Consumed per item; approvals book the expenditure only; the demand item shows bought at once',
   '9.41.0':'Print and Excel of a purchase cart: every item with its demand, dates, quantity, received and status, grouped by status',

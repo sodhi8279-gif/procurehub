@@ -105,6 +105,10 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>9.43.1 — Every demand item is in the site cart</b><ol style="margin:6px 0 0">
+<li>Items that sit in another cart (an older site-wise or item-wise cart) now also show in the site cart, under <b>In another cart</b>, with a link to that cart and <b>Bring here</b> to take them out of it and decide them in the site cart.</li>
+<li>If updating a site cart fails once, it is tried again by itself. If two people opened Purchase carts at the same moment and two site carts were made for one site, the second is closed.</li>
+</ol></div>
 <div class="card tip"><b>New in 9.43.0 — Does the machine need fuel?</b><ol style="margin:6px 0 0">
 <li>When adding or editing <b>Infrastructure</b>, choose <b>Needs fuel? Yes / No</b>. With <b>Yes</b> choose the fuel (Diesel, Petrol …) and the meter (hours / km). Generators, excavators, mixers: Yes. Site office, containers, electric items: No.</li>
 <li>The infrastructure list shows ⛽ Diesel or <b>No fuel</b> against each item.</li>

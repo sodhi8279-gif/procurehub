@@ -21,10 +21,11 @@ function crtIndex(){const m={};for(const c of crtOpenList()) if(!c.auto) for(con
 function crtChip(k,idx){const c=(idx||crtIndex())[k];return c?` <button class="chip violet click small" data-act="go" data-v="carts" data-p="${esc(c.id)}" title="In purchase cart ${esc(c.no)}">${icon('cart','xs')} ${esc(crtShort(c))}</button>`:''}
 const crtShort=c=>c.auto?'Site cart':c.name?c.name:String(c.no||'').split('/').pop()?'Cart '+String(c.no||'').split('/').pop():'Cart';
 // the cart's items with their demand and line as they are now
-function crtRows(c){return (c.items||[]).map((it,i)=>{const ind=S.indents.find(x=>x.id===it.indentId);const l=ind&&(ind.lines||[]).find(x=>x.id===it.lineId);
+function crtRows(c){const oi=c.auto?crtIndex():null;return (c.items||[]).map((it,i)=>{const ind=S.indents.find(x=>x.id===it.indentId);const l=ind&&(ind.lines||[]).find(x=>x.id===it.lineId);
   const info=ind&&l&&!ind.cancelled?lineInfo(ind,l):{st:'gone',label:'No longer on the demand',tone:'red',need:0};
   const need=l?needQty(l):0;const q=it.qty==null||it.qty===''?need:Math.min(num(it.qty),need);
-  return {i,it,ind,l,info,need,q,k:it.indentId+'|'+it.lineId,open:info.st==='source',pid:ind&&ind.projectId}})}
+  const k=it.indentId+'|'+it.lineId;const oth=oi&&oi[k]&&oi[k].id!==c.id?oi[k]:null;
+  return {i,it,ind,l,info,need,q,k,oth,open:info.st==='source'&&!oth,pid:ind&&ind.projectId}})}
 const crtItemKey=l=>itemKey(l.desc,l.spec,l.unit);
 
 /* ---------- procurement queue: two more ways to see it, and Add to cart ---------- */
@@ -152,10 +153,10 @@ function vCart(c){const rs=crtRows(c).filter(r=>!c.auto||scShow(r));const dr=crt
     <td class="num mono nowrap">${r.l?fq(r.need)+' '+esc(l.unit):''}</td>
     <td class="num nowrap">${r.open&&ed?`<input class="inp sm qty" style="width:86px" inputmode="decimal" value="${esc(r.it.qty==null||r.it.qty===''?'':r.it.qty)}" placeholder="${esc(fq(r.need))}" data-act-change="crtSet" data-id="${esc(c.id)}" data-i="${r.i}" data-f="qty" aria-label="Quantity to buy now">`:r.l?`<span class="mono">${fq(r.q)}</span>`:''}</td>
     <td>${r.open&&ed?`<input class="inp sm" value="${esc(r.it.note||'')}" placeholder="Note" data-act-change="crtSet" data-id="${esc(c.id)}" data-i="${r.i}" data-f="note" aria-label="Note">`:`<span class="small">${esc(r.it.note||'')}</span>`}</td>
-    <td>${chip(r.info)}</td>
+    <td>${chip(r.info)}${r.oth?`<small class="block">In <button class="linkish" data-act="go" data-v="carts" data-p="${esc(r.oth.id)}">${esc(r.oth.no)}</button>${ed&&r.info.st==='source'?` · <button class="linkish" data-act="scBring" data-id="${esc(r.oth.id)}" data-k="${esc(r.k)}">Bring here</button>`:''}</small>`:''}</td>
     <td class="nowrap">${c.auto?(ed&&(r.open||r.info.st==='review')&&scCanEdit()?`<button class="btn sm ghost" data-act="lineItem" data-ind="${esc(r.ind.id)}" data-line="${esc(r.l.id)}" title="Change the item or quantity">${icon('edit','xs')} Edit</button><button class="btn sm ghost danger" data-act="lineDelete" data-ind="${esc(r.ind.id)}" data-line="${esc(r.l.id)}" title="Delete from the demand">${icon('trash','xs')}</button>`:''):ed&&(r.open||r.info.st==='gone'||r.info.st==='rejected')?`<button class="btn sm ghost" data-act="crtRm" data-id="${esc(c.id)}" data-i="${r.i}" aria-label="Take out of the cart">${icon('trash','xs')}</button>`:''}</td></tr>`};
   const head=`<thead><tr><th style="width:30px"></th><th>Item</th><th>Demand</th>${c.auto?'':'<th>Delivered to</th>'}<th class="num">Needed</th><th class="num">Buy now</th><th>Note</th><th>Where it stands</th><th></th></tr></thead>`;
-  const groups={};if(by==='status') for(const x of SC_ST) groups[x[0]]=[];for(const r of rs){const g=by==='status'?scStOf(r.info.st):by==='type'?(r.l?crtCatOf(r.l):'—'):by==='demand'?(r.ind?r.ind.id:'—'):by==='item'?(r.l?crtItemKey(r.l):'—'):(r.pid||'—');(groups[g]=groups[g]||[]).push(r)}
+  const groups={};if(by==='status') for(const x of SC_ST) groups[x[0]]=[];for(const r of rs){const g=by==='status'?(r.oth&&r.info.st==='source'?'oth':scStOf(r.info.st)):by==='type'?(r.l?crtCatOf(r.l):'—'):by==='demand'?(r.ind?r.ind.id:'—'):by==='item'?(r.l?crtItemKey(r.l):'—'):(r.pid||'—');(groups[g]=groups[g]||[]).push(r)}
   for(const g of Object.keys(groups)) if(!groups[g].length) delete groups[g];
   const gHead=(g,xs)=>{if(by==='status') return `<b>${esc(scStName(g))}</b> <span class="muted small">· ${xs.length} item${xs.length===1?'':'s'} from ${new Set(xs.map(r=>r.ind&&r.ind.id)).size} demand(s)</span>`;if(by==='type') return `<b>${esc(catName(g))}</b> <span class="muted small">· ${xs.length} item${xs.length===1?'':'s'} from ${new Set(xs.map(r=>r.ind&&r.ind.id)).size} demand(s), ${new Set(xs.map(r=>r.pid)).size} site(s)</span>`;if(by==='demand'){const i=xs[0].ind;return i?`<b class="docno">${esc(i.no)}</b> · ${esc(projName(i.projectId))} <span class="muted small">· raised ${fd(i.date)}${i.requestedBy?' by '+esc(i.requestedBy):''}</span>`:'—'}
     if(by==='item'){const l=xs[0].l;return l?`<b>${esc(l.desc)}</b> <span class="spec-block" style="display:inline">${esc(l.spec||'')}</span> <span class="muted small">· in all <b class="mono">${fq(sum(xs.filter(r=>r.l),r=>r.q))} ${esc(l.unit)}</b> for ${new Set(xs.map(r=>r.pid)).size} site(s)</span>`:'—'}
