@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.39.0':'Site carts: one standing purchase cart per site with all its demands combined; tick items or a whole type and buy by quotations & PO, one dealer, cash, emergency, or enter the bill of what is already purchased; edit / delete items there; ordered items drop off',
   '9.38.0':'Club demands of a site: make one demand the running demand — every new demand of the site is added into it by itself (after pre-check); merge older demands by hand; items already ordered, delivered or rejected stay on their own demand and drop out of view on the running demand',
   '9.37.0':'Direct order without rates (rate as per bill): the rate and GST are entered from the dealer\'s bill when the material is received at the HQ store or at site (or later by HQ on the PO); the PO, vendor ledger and stock values update by themselves',
   '9.36.0':'Purchase carts two ways: Site-wise (one site, pick items by type such as DI fittings from all its demands) and Item-wise (the same items from many sites in one order, each delivered to its demand site); Add items to a cart; Order to one dealer from a cart',

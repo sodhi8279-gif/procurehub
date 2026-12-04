@@ -57,7 +57,7 @@ func clubLineFreeLocked(indID string, l map[string]any) bool {
 	lid := str(l, "id")
 	for _, col := range []string{"rfqs", "pos", "dispatches", "carts", "cashbuys", "grns", "mailquotes", "siteissues", "consumption", "jobwork"} {
 		for _, d := range st.Cols[col] {
-			if d != nil && !d.Deleted && d.Data != nil && refersTo(d.Data, indID, lid) {
+			if d != nil && !d.Deleted && d.Data != nil && !(col == "carts" && d.Data["auto"] == true) && refersTo(d.Data, indID, lid) { // a site cart only gathers; it does not hold an item
 				return false
 			}
 		}
