@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.43.0':'Infrastructure: Needs fuel? Yes / No (with the fuel it uses); fuel slips and site-tank issues list vehicles and the machines that need fuel, in groups',
   '9.42.0':'Cash purchases: the material counts in stock (or consumption, for what is used at once) as soon as it is entered — the person entering it chooses Stored / Consumed per item; approvals book the expenditure only; the demand item shows bought at once',
   '9.41.0':'Print and Excel of a purchase cart: every item with its demand, dates, quantity, received and status, grouped by status',
   '9.40.0':'Site carts show every item of the site with its status — awaiting approval, to decide, quotations, cash / emergency, ordered, on the way — until it is received in the site store; grouped By status',
