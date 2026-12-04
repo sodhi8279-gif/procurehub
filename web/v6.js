@@ -576,8 +576,9 @@ function vretDoc(v){const c=S.config;const b='border:1px solid #c9d3d6;padding:6
 /* ================= 10. CASH (COUNTER) PURCHASES =================
    Entered by people with the right to spend (within their limit per bill), approved by the approver
    (right "Approve cash purchases") and finally by the person who grants purchase orders (Director).
-   Consumption from a cash purchase — at once or later — goes through the same two approvals.
-   Stock counts them once finally approved. The server checks every step (cash.go). */
+   9.42.0: the material has already arrived — it counts in stock, and what the person entering
+   it marks "used at once" counts as consumed, as soon as it is entered. The two approvals
+   book the expenditure only. The server checks every step (cash.go). */
 HQ_VIEWS.push('cash');SITE_VIEWS.push('s_cash');
 Object.assign(VIEW_PERM,{cash:['cash_spend','cash_approve','po_approve','rates_view','reports']});
 Object.assign(TITLES,{cash:['Cash purchases','Bought at the counter — approved by the approver and the PO-granting authority'],s_cash:['Cash purchases','Items bought for cash at your site']});
@@ -587,8 +588,10 @@ ROLE_PRESETS[0][2].push('cash_approve');
 Object.assign(ACT_PERM,{cashApprove:'cash_approve',cashFinal:'po_approve',cashNew:['cash_spend','cash_approve','po_approve'],saveCash:['cash_spend','cash_approve','po_approve']});
 const CASH_ST={draft:['Draft — not sent yet','plain'],pending:['Waiting for approver','amber'],approved:['Waiting for final approval','violet'],final:['Approved','green'],returned:['Returned for correction','red'],rejected:['Rejected','red']};
 const cashChip=s=>chip({label:(CASH_ST[s]||[s])[0],tone:(CASH_ST[s]||[0,'plain'])[1]});
-// quantity consumed per line, counting only finally approved consumption
-function cashUsedFinal(c){const u={};if(c.status!=='final') return u;(c.lines||[]).forEach((l,i)=>u[i]=num(l.usedNow));for(const x of c.uses||[]) if(x.status==='final') for(const k in x.qty||{}) u[+k]=(u[+k]||0)+num(x.qty[k]);return u}
+// quantity consumed per line: used at once, plus later consumption (9.42.0: counts as soon as entered)
+// 9.42.0: in stock (and used-at-once consumed) as soon as entered; approvals book the expenditure only
+const cashInStock=c=>!!c&&['pending','approved','final','returned'].includes(c.status);
+function cashUsedFinal(c){const u={};if(!cashInStock(c)) return u;(c.lines||[]).forEach((l,i)=>u[i]=num(l.usedNow));for(const x of c.uses||[]) if(x.status!=='rejected'&&x.status!=='draft') for(const k in x.qty||{}) u[+k]=(u[+k]||0)+num(x.qty[k]);return u}
 function cashUsedAll(c){const u={};(c.lines||[]).forEach((l,i)=>u[i]=num(l.usedNow));for(const x of c.uses||[]) if(x.status!=='rejected') for(const k in x.qty||{}) u[+k]=(u[+k]||0)+num(x.qty[k]);return u}
 const cashMaySpend=()=>ui.role==='site'?!!(ui.me&&ui.me.cashSpend)&&!ui.preview:can('cash_spend');
 function cashCanStep(t,c){if(ui.role!=='hq'||!t||t.by===ui.uid) return '';if(t.status==='pending'&&can('cash_approve')) return 'approve';
@@ -652,13 +655,13 @@ function cashModal(m,busy){const d=m.d;const site=ui.role==='site';const ct=cash
     <label><span>Unit</span><select class="inp sm" id="${fid('modal.d.lines.'+i+'.unit')}" data-bind="modal.d.lines.${i}.unit">${selOpts(UNITS.includes(l.unit)?UNITS:UNITS.concat([l.unit]),l.unit)}</select></label>
     <label class="am-q"><span>Rate (₹)</span>${inp('modal.d.lines.'+i+'.listRate',l.listRate??l.rate,'inputmode="decimal" data-rerender="1"')}</label><label class="am-q"><span>Disc %</span>${inp('modal.d.lines.'+i+'.disc',l.disc??'','inputmode="decimal" data-rerender="1" placeholder="0"')}${num(l.disc)>0?`<small class="t-green">net ₹${fq(l.rate)}</small>`:''}</label>
     <label><span>GST %</span>${d.billType==='nongst'?'<div class="inp sm" style="background:#f4f6f9" title="Non-GST bill">No GST</div>':`<select class="inp sm" id="${fid('modal.d.lines.'+i+'.gst')}" data-bind="modal.d.lines.${i}.gst">${selOpts(GST_SLABS.map(String),l.gst)}</select>`}</label>
-    <label class="am-q"><span>Used at once</span>${inp('modal.d.lines.'+i+'.usedNow',l.usedNow,'inputmode="decimal" data-rerender="1" placeholder="0"')}</label>
+    <label class="am-q"><span>Used at once</span>${inp('modal.d.lines.'+i+'.usedNow',l.usedNow,'inputmode="decimal" data-rerender="1" placeholder="0"')}<span class="cu-pick"><button type="button" class="chip click ${!(num(l.usedNow)>0)?'green':''}" data-act="cashUseSet" data-i="${i}" data-v="store" title="All goes into the store">Stored</button><button type="button" class="chip click ${num(l.qty)>0&&num(l.usedNow)>=num(l.qty)?'amber':''}" data-act="cashUseSet" data-i="${i}" data-v="all" title="All used at once — straight to consumption">Consumed</button></span></label>
     <span class="mono"><b>${cashAmt(l)?money(cashAmt(l)):''}</b>${cashAmt(l)&&num(l.gst)?`<small class="block muted">incl. GST ${money(Math.round(num(l.qty)*num(l.rate)*num(l.gst))/100)}</small>`:''}</span>${typeof cashItemBtns==='function'?cashItemBtns(d,l,i):''}<button type="button" class="btn sm ghost" data-act="cashRm" data-i="${i}">${icon('trash')} Remove</button></div>${typeof cashItemPanel==='function'?cashItemPanel(d,i):''}</div>`).join('')}</div>
    <div class="row"><button type="button" class="btn sm" data-act="cashAdd">${icon('plus')} Add item</button><span class="spacer"></span>${d.scan&&d.scan.total?`<span class="small ${Math.abs(d.scan.total-tot)>Math.max(2,d.scan.total*0.01)?'t-red':'t-green'}">Bill total ${money(d.scan.total)}${Math.abs(d.scan.total-tot)>Math.max(2,d.scan.total*0.01)?' — does not match, check the lines':' ✓ matches'}</span>`:''}<b>${ct.extra?'Bill total':'Total'} ${money(tot)}</b>${lim?`<span class="small ${tot>lim?'t-red':'muted'}">· your limit ${money0(lim)} per bill</span>`:''}</div>
    ${typeof cashChargesBox==='function'?cashChargesBox(d,ct):''}
    ${anyUsed?`<div class="f full"><label for="f-modal-d-useRemarks">Remarks about what was used at once (required)</label>${inp('modal.d.useRemarks',d.useRemarks,'placeholder="e.g. Used in pump repair at SPS-2 on the same day"')}</div>`:''}
    <div class="f full"><label>Bill / cash memo (photo or PDF)</label>${photoPicker('modal.d.photos',d.photos,{doc:true})}</div>
-   <p class="small muted">Goes to the approver, then to the person who grants purchase orders for final approval. Quantities not used at once are added to ${d.location==='hq'?'the HQ store':'site stock'} after final approval.</p>`,
+   <p class="small muted">The material counts as soon as you save: what is not used at once goes into ${d.location==='hq'?'the HQ store':'site stock'}, and what is used at once goes to consumption. The approver, then the person who grants purchase orders, approve the expenditure.</p>`,
    m.review?`<button class="btn" data-act="closeModal">Cancel</button><button class="btn" data-act="saveCash" ${busy}>${icon('check')} Save correction</button>${(()=>{const c=S.cashbuys.find(x=>x.id===m.id);const k=c&&cashCanStep(c,c);return k?`<button class="btn primary" data-act="saveCash" data-then="${k}" ${busy}>${icon('check')} Save &amp; ${k==='approve'?'approve':'give final approval'}</button>`:''})()}`:`<button class="btn" data-act="closeModal">Cancel</button>${!m.id||(S.cashbuys.find(x=>x.id===m.id)||{}).status==='draft'?`<button class="btn" data-act="saveCashDraft" ${busy}>${icon('edit')} Save draft</button>`:''}<button class="btn orange" data-act="saveCash" ${busy}>${icon('ul')} ${m.id&&(S.cashbuys.find(x=>x.id===m.id)||{}).status!=='draft'?(S.cashbuys.find(x=>x.id===m.id)||{}).status==='returned'?'Send again for approval':'Save correction':'Send for approval'}</button>`,'wide')}
 A.saveCash=async x=>{const m=ui.modal,d=m.d;if(d.nv){toast('Save or cancel the new vendor first.','err');return}if(d.ni){toast('Save or cancel the new item first.','err');return}const lines=d.lines.filter(l=>String(l.desc).trim()||num(l.qty)>0);
   if(d.location==='site'&&!d.projectId){toast('Choose the site.','err');return}
@@ -885,3 +888,5 @@ A.cashTerm=d=>{const m=ui.modal.d;m.payTerm=d.val;if(d.val==='credit'){m.payMode
 {const prev=A.cashNew;A.cashNew=function(d){const r=prev.apply(this,arguments);const m=ui.modal;if(m&&m.type==='cashNew'&&m.d){const c=d&&d.id?(S.cashbuys||[]).find(x=>x.id===d.id):null;if(c){m.d.billType=c.billType||'gst';m.d.payTerm=c.payTerm||'cash';m.d.dueDate=c.dueDate||''}else{m.d.billType=m.d.billType||'gst';m.d.payTerm=m.d.payTerm||'cash'}}return r}}
 {const prev=cashCard;cashCard=function(c){let h=prev.apply(this,arguments);const t=[];if(c.billType==='nongst') t.push('<span class="chip plain">Non-GST bill</span>');if(c.payTerm==='credit') t.push(`<span class="chip amber plain">Credit${c.dueDate?' · pay by '+fd(c.dueDate):''}</span>`);return t.length?h.replace('</h2>','</h2>'+t.join(' ')):h}}
 {const prev=v6Modal;v6Modal=function(m){if(m&&m.type==='cashNew'&&m.d&&m.d.billType==='nongst') for(const l of m.d.lines||[]) l.gst='0';return prev.apply(this,arguments)}}
+
+A.cashUseSet=d=>{const l=ui.modal&&ui.modal.d.lines[+d.i];if(!l) return;l.usedNow=d.v==='all'?String(l.qty||''):'';render()};

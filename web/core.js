@@ -271,8 +271,8 @@ function derive(){
   for(const c of S.consumption){if(c.status==='rejected'||c.status==='cancelled'||c.headId) continue;for(const l of c.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);if(c.status==='authenticated') bump(c.projectId,c.storeId,k,l,'cons',num(l.qty),(c.auth&&c.auth.at)||0,c.date);else bump(c.projectId,c.storeId,k,l,'pcons',num(l.qty))}}
   // material returned to vendors (rejected, wrong specification, damaged…)
   d.vretRepl={};for(const v of S.vreturns){if(v.status==='cancelled') continue;for(const l of v.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);if(v.from==='site'&&v.projectId) bump(v.projectId,v.storeId,k,l,'vret',num(l.qty),v.at||0);if(v.replace&&v.poId&&l.poKey) d.vretRepl[v.poId+'|'+l.poKey]=(d.vretRepl[v.poId+'|'+l.poKey]||0)+num(l.qty)}}
-  // cash (counter) purchases count once finally approved, with what was consumed from them
-  for(const c of S.cashbuys){if(c.status!=='final'||c.location!=='site') continue;const ls=c.lines||[];const fu=cashUsedFinal(c);ls.forEach((l,i)=>{const k=itemKey(l.desc,l.spec,l.unit);bump(c.projectId,c.storeId,k,l,'recv',num(l.qty),(c.fin&&c.fin.at)||0,c.date);bump(c.projectId,c.storeId,k,l,'cons',fu[i]||0,(c.fin&&c.fin.at)||0,c.date)})}
+  // cash (counter) purchases count as soon as entered (the material has arrived); approvals book the expense
+  for(const c of S.cashbuys){if(!cashInStock(c)||c.location!=='site') continue;const ls=c.lines||[];const fu=cashUsedFinal(c);ls.forEach((l,i)=>{const k=itemKey(l.desc,l.spec,l.unit);bump(c.projectId,c.storeId,k,l,'recv',num(l.qty),(c.fin&&c.fin.at)||0,c.date);bump(c.projectId,c.storeId,k,l,'cons',fu[i]||0,(c.fin&&c.fin.at)||0,c.date)})}
   d.lvl={};for(const v of S.stocklvl){(d.lvl[v.projectId]=d.lvl[v.projectId]||{})[v.itemKey]=v;const r=d.site[v.projectId]&&d.site[v.projectId][v.itemKey];if(r) r.min=num(v.min)}
   const sbal=r=>Math.round((r.open+r.recv-r.out-r.used-r.cons-r.vret-r.dmg-r.ret+r.adj-r.iss)*1000)/1000;
   for(const p in d.site) for(const k in d.site[p]){const r=d.site[p][k];r.bal=sbal(r);r.free=r.bal-r.pcons-r.piss-((d.reserved[p]||{})[k]||0);r.low=r.min>0&&r.bal<r.min;r.value=r.bal>0?r.bal*d.rateOf(k):0}
@@ -284,7 +284,7 @@ function derive(){
   for(const e of S.jobwork){if(e.status==='cancelled') continue;const out=e.type==='in'&&e.source==='store',back=e.type==='return';if(!out&&!back) continue;
     for(const l of e.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);const s=d.stock[k]||(d.stock[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||'others',inQ:0,outQ:0});if(out) s.outQ+=num(l.qty);else s.inQ+=num(l.qty)}}
   for(const v of S.vreturns){if(v.status==='cancelled'||v.from==='site') continue;for(const l of v.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);const s=d.stock[k]||(d.stock[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||'others',inQ:0,outQ:0});s.outQ+=num(l.qty)}}
-  for(const c of S.cashbuys){if(c.status!=='final'||c.location!=='hq') continue;const fu=cashUsedFinal(c);(c.lines||[]).forEach((l,i)=>{const k=itemKey(l.desc,l.spec,l.unit);const s=d.stock[k]||(d.stock[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||'others',inQ:0,outQ:0});s.inQ+=num(l.qty);s.outQ+=fu[i]||0})}
+  for(const c of S.cashbuys){if(!cashInStock(c)||c.location!=='hq') continue;const fu=cashUsedFinal(c);(c.lines||[]).forEach((l,i)=>{const k=itemKey(l.desc,l.spec,l.unit);const s=d.stock[k]||(d.stock[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||'others',inQ:0,outQ:0});s.inQ+=num(l.qty);s.outQ+=fu[i]||0})}
   for(const k in d.stock) d.stock[k].bal=d.stock[k].inQ-d.stock[k].outQ;
 }
 function needQty(l){return l.approvedQty!=null?num(l.approvedQty):num(l.qty)}
@@ -301,7 +301,7 @@ function lineInfo(ind,l){
   if(l.status!=='approved') return {st:'review',label:'Awaiting HQ review',tone:'amber',del,need};
   if(need>0&&del>=need-1e-9) return {st:'delivered',label:'Delivered',tone:'green',del,need};
   // bought in cash against this demand line, or approved to be bought in cash / in emergency
-  {const c=D.cashSrc&&D.cashSrc[k];if(c){if(c.status==='final') return {st:'delivered',label:'Bought in cash · '+c.no,tone:'green',del:need,need,cash:c};
+  {const c=D.cashSrc&&D.cashSrc[k];if(c){if(cashInStock(c)) return {st:'delivered',label:'Bought in cash · '+c.no+(c.status==='final'?'':c.status==='returned'?' · bill returned for correction':' · expense awaiting approval'),tone:'green',del:need,need,cash:c};
       return {st:'po',label:'Cash purchase '+c.no+(c.status==='returned'?' · returned for correction':' · awaiting approval'),tone:'blue',del,need,cash:c}}}
   if(l.buyVia==='cash'&&!l.poNo&&!l.rfqNo&&!l.transferId) return {st:'cash',label:'Approved for cash purchase',tone:'amber',del,need,via:'cash'};
   if(l.buyVia==='emergency'&&!l.poNo&&!l.rfqNo&&!l.transferId) return {st:'emg',label:'Approved for emergency purchase',tone:'red',del,need,via:'emergency'};

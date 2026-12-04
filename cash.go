@@ -378,17 +378,30 @@ func cashGuard(u *User, ex, patch, nd map[string]any) error {
 	return nil
 }
 
-// cashUsedFinal: quantity consumed per line, counting only finally approved consumption.
+// cashInStock (9.42.0): the material of a cash purchase has already arrived, so it
+// counts in stock — and what the person entering it marked "used at once" counts as
+// consumed — as soon as it is sent (not a draft). The two approvals only book the
+// expenditure. A purchase rejected outright drops out again.
+func cashInStock(d map[string]any) bool {
+	switch str(d, "status") {
+	case "pending", "approved", "final", "returned":
+		return true
+	}
+	return false
+}
+
+// cashUsedFinal: quantity consumed per line — used at once, plus later consumption
+// entered from it (not rejected).
 func cashUsedFinal(d map[string]any) map[int]float64 {
 	u := map[int]float64{}
-	if str(d, "status") != "final" {
+	if !cashInStock(d) {
 		return u
 	}
 	for i, l := range subList(d, "lines") {
 		u[i] = fnum(l["usedNow"])
 	}
 	for _, x := range subList(d, "uses") {
-		if str(x, "status") != "final" {
+		if s := str(x, "status"); s == "rejected" || s == "draft" {
 			continue
 		}
 		q, _ := x["qty"].(map[string]any)

@@ -204,7 +204,7 @@ func siteStockLocked() map[string]map[string]*stockRow {
 		}
 	}
 	for _, x := range liveLocked("cashbuys") {
-		if str(x.D, "status") != "final" || str(x.D, "location") != "site" {
+		if !cashInStock(x.D) || str(x.D, "location") != "site" {
 			continue
 		}
 		used := cashUsedFinal(x.D)
@@ -599,7 +599,7 @@ func buildWorkbookLocked() []xSheet {
 		}
 	}
 	for _, x := range liveLocked("cashbuys") {
-		if str(x.D, "status") != "final" || str(x.D, "location") != "hq" {
+		if !cashInStock(x.D) || str(x.D, "location") != "hq" {
 			continue
 		}
 		used := cashUsedFinal(x.D)

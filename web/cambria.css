@@ -105,3 +105,4 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .sc-tile.has{border-color:#9a86e8;background:#f8f6ff}.sc-tile:hover{box-shadow:0 2px 8px rgba(0,0,0,.08)}.sc-tile[disabled]{cursor:default;opacity:.7}
 .sc-tick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
 .sc-more{margin-top:8px}
+.cu-pick{display:inline-flex;gap:4px;margin-top:4px}.cu-pick .chip{font-size:11px;padding:2px 8px}
