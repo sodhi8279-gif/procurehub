@@ -111,3 +111,7 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .bk-big{display:flex;flex-direction:column;align-items:center;padding:14px 22px;font-size:15px;gap:2px}.bk-big small{font-weight:400;opacity:.85;font-size:11.5px}
 .bk-warn{color:#b45309}.bk-remind{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}.bk-remind span{flex:1;min-width:220px}
 .bk-steps li{margin:4px 0}
+/* similar items in stores */
+.av-strip.sim{align-items:flex-start;background:#f3f7ff;border-color:#c9d8f5}
+.av-sims{display:flex;flex-direction:column;gap:6px;flex:1;min-width:260px}
+.av-sim{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px dashed #d6e0f2;padding-top:6px}.av-sim:first-child{border-top:0;padding-top:0}
