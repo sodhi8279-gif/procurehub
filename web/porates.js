@@ -8,21 +8,29 @@
 const prOpen=po=>((po&&po.lines)||[]).filter(l=>l.rateOpen);
 const prHq=()=>ui.role==='hq'&&(isAdm()||can('po_issue')||can('compare_approve')||can('store'));
 function prLineGst(l){if(ui.role!=='hq') return '';return l.gst!=null&&l.gst!==''?String(l.gst):String(typeof itemGst==='function'?(itemGst(l.desc)??18):18)}
-function prInit(d,lines){if(!d.pr) d.pr={rate:{},gst:{},later:false};for(const l of lines) if(d.pr.gst[l.key]==null) d.pr.gst[l.key]=prLineGst(l);return d.pr}
-// the rate table, used in the receipt windows and on its own
-function prTable(lines,pr,qtyOf,showExp){return `<div class="tw"><table class="t"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Rate as per bill (₹, excl. GST)</th><th class="num">GST %</th><th class="num">Value incl. GST</th></tr></thead><tbody>${lines.map(l=>{const q=qtyOf(l);const v=q*num(pr.rate[l.key])*(1+num(pr.gst[l.key])/100);
+function prInit(d,lines){if(!d.pr) d.pr={rate:{},gst:{},bu:{},bq:{},later:false};d.pr.bu=d.pr.bu||{};d.pr.bq=d.pr.bq||{};for(const l of lines){if(d.pr.gst[l.key]==null) d.pr.gst[l.key]=prLineGst(l);if(!d.pr.bu[l.key]) d.pr.bu[l.key]=l.unit}return d.pr}
+// 9.46.1: the bill may be in another unit (pipe ordered in Mtr, billed in Kg / MT). The rate is entered per
+// bill unit with the billed quantity; the rate per ordered unit = rate × billed qty ÷ ordered qty.
+const PR_UNITS=['Kg','MT','Tonne','Mtr','RMT','Nos','Length','Set','Bag','Cum','Sqm','Ltr','Box','Roll','Pair','Quintal'];
+function prConv(l,pr,q){const bu=String((pr.bu||{})[l.key]||l.unit).trim();if(!bu||bu.toLowerCase()===String(l.unit).toLowerCase()) return {same:true,f:1,bu:l.unit};const bq=num((pr.bq||{})[l.key]);return {same:false,bu,bq,f:q>0&&bq>0?bq/q:0}}
+function prRateUnit(l,pr,q){const c=prConv(l,pr,q);const r=num(pr.rate[l.key]);return c.same?r:(c.f>0?r*c.f:0)}
+function prTable(lines,pr,qtyOf,showExp){return `<datalist id="pr-units">${PR_UNITS.map(u=>`<option value="${u}">`).join('')}</datalist><div class="tw"><table class="t pr-t"><thead><tr><th>Item</th><th class="num">Qty</th><th>Bill unit</th><th class="num">Rate as per bill (₹, excl. GST)</th><th class="num">GST %</th><th class="num">Value incl. GST</th></tr></thead><tbody>${lines.map(l=>{const q=qtyOf(l);const c=prConv(l,pr,q);const ru=prRateUnit(l,pr,q);const v=q*ru*(1+num(pr.gst[l.key])/100);const sk=l.key;
   return `<tr><td><b>${esc(l.desc)}</b> <small>${esc(l.spec||'')}</small>${showExp&&l.expRate?`<small class="block muted">expected ~₹${fq(l.expRate)} / ${esc(l.unit)}</small>`:''}</td><td class="num mono">${fq(q)} ${esc(l.unit)}</td>
-   <td class="num"><input class="inp sm num" style="max-width:130px" inputmode="decimal" data-bind="modal.d.pr.rate.${l.key}" data-rerender="1" value="${esc(pr.rate[l.key]||'')}" aria-label="Rate of ${esc(l.desc)}"></td>
-   <td class="num"><input class="inp sm num" style="max-width:70px" inputmode="decimal" data-bind="modal.d.pr.gst.${l.key}" data-rerender="1" value="${esc(pr.gst[l.key]??'')}" aria-label="GST of ${esc(l.desc)}"></td>
+   <td><input class="inp sm" style="width:92px" list="pr-units" data-bind="modal.d.pr.bu.${sk}" data-rerender="1" value="${esc(c.bu)}" aria-label="Unit on the bill for ${esc(l.desc)}" title="The unit the dealer's bill is in (e.g. Kg, MT)">
+     ${c.same?'':`<div class="pr-conv"><small>Billed qty</small><input class="inp sm num" style="width:92px" inputmode="decimal" data-bind="modal.d.pr.bq.${sk}" data-rerender="1" value="${esc((pr.bq||{})[sk]||'')}" placeholder="${esc(c.bu)}" aria-label="Billed quantity in ${esc(c.bu)}"><small class="muted">${c.f>0?`1 ${esc(l.unit)} = ${fq(Math.round(c.f*10000)/10000)} ${esc(c.bu)}`:`for ${fq(q)} ${esc(l.unit)}`}</small></div>`}</td>
+   <td class="num"><input class="inp sm num" style="max-width:130px" inputmode="decimal" data-bind="modal.d.pr.rate.${sk}" data-rerender="1" value="${esc(pr.rate[sk]||'')}" aria-label="Rate of ${esc(l.desc)}"><small class="block muted">per ${esc(c.bu)}${!c.same&&ru>0?` = ₹${fq(Math.round(ru*100)/100)} / ${esc(l.unit)}`:''}</small></td>
+   <td class="num"><input class="inp sm num" style="max-width:70px" inputmode="decimal" data-bind="modal.d.pr.gst.${sk}" data-rerender="1" value="${esc(pr.gst[sk]??'')}" aria-label="GST of ${esc(l.desc)}"></td>
    <td class="num mono">${v>0?money(Math.round(v*100)/100):'—'}</td></tr>`}).join('')}</tbody></table></div>`}
 function prBlock(po,lines,d,qtyOf){const pr=prInit(d,lines);
   return `<div class="pr-box"><div class="step-h"><span>₹</span><b>Rates from the dealer's bill</b> <span class="req">${pr.later?'later':'required'}</span></div>
    <p class="small muted">${esc(po.no)} was ordered <b>without rates (as per bill)</b>. Enter the rate and GST printed on the dealer's bill. The PO, the vendor ledger and the stock value are updated by themselves.</p>
    ${pr.later?'':prTable(lines,pr,qtyOf,ui.role==='hq')}
    <label class="check small"><input type="checkbox" data-bind="modal.d.pr.later" data-rerender="1" ${pr.later?'checked':''}> The bill has no rate / not with me — HQ will enter the rate later</label></div>`}
-function prCheck(lines,pr,qtyOf){if(pr.later) return true;for(const l of lines){if(!(qtyOf(l)>0)) continue;if(!(num(pr.rate[l.key])>0)){toast('Enter the rate of '+l.desc+' from the bill (or tick "HQ will enter the rate later").','err');return false}
+function prCheck(lines,pr,qtyOf){if(pr.later) return true;for(const l of lines){const q=qtyOf(l);if(!(q>0)) continue;if(!(num(pr.rate[l.key])>0)){toast('Enter the rate of '+l.desc+' from the bill (or tick "HQ will enter the rate later").','err');return false}
+  const c=prConv(l,pr,q);if(!c.same&&!(c.f>0)){toast(`Enter the billed quantity of ${l.desc} in ${c.bu} (as on the bill), or set the bill unit back to ${l.unit}.`,'err');return false}
   const g=num(pr.gst[l.key]);if(String(pr.gst[l.key]??'').trim()===''||!(g>=0&&g<=100)){toast('GST % of '+l.desc+' must be 0 to 100.','err');return false}}return true}
-function prBody(lines,pr,qtyOf){const o={};for(const l of lines) if(qtyOf(l)>0&&num(pr.rate[l.key])>0) o[l.key]={rate:num(pr.rate[l.key]),gst:num(pr.gst[l.key])};return o}
+function prBody(lines,pr,qtyOf){const o={};for(const l of lines){const q=qtyOf(l);if(!(q>0&&num(pr.rate[l.key])>0)) continue;const c=prConv(l,pr,q);const ru=prRateUnit(l,pr,q);if(!(ru>0)) continue;
+  o[l.key]={rate:Math.round(ru*10000)/10000,gst:num(pr.gst[l.key]),...(c.same?{}:{billUnit:c.bu,billRate:num(pr.rate[l.key]),billQty:c.bq,billFactor:Math.round(c.f*1e6)/1e6})}}return o}
 async function prSend(po,rates,from){if(!Object.keys(rates).length) return;try{const r=await api('/api/po/rates',{po:po.id,rates,from});toast(`Rates from the bill set on ${po.no} — ledger and stock values updated.`)}catch(e){toast('Rates not saved: '+(e.message||e)+'. HQ can enter them on the PO.','err')}}
 
 // which lines of a receipt window are rate-open, and their quantity in it

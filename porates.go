@@ -19,7 +19,11 @@ func hPoRates(w http.ResponseWriter, r *http.Request, u *User) {
 	var req struct {
 		Po    string
 		From  string
-		Rates map[string]struct{ Rate, Gst float64 }
+		Rates map[string]struct {
+			Rate, Gst                     float64
+			BillUnit                      string
+			BillRate, BillQty, BillFactor float64
+		}
 	}
 	if !readJSON(w, r, &req, 1<<16) {
 		return
@@ -79,6 +83,11 @@ func hPoRates(w http.ResponseWriter, r *http.Request, u *User) {
 					return errors.New("GST % of " + str(l, "desc") + " must be 0 to 100.")
 				}
 				l["rate"], l["gst"] = x.Rate, x.Gst
+				if bu := clip(strings.TrimSpace(x.BillUnit), 20); bu != "" && x.BillFactor > 0 && x.BillRate > 0 { // 9.46.1: billed in another unit
+					l["bill"] = map[string]any{"unit": bu, "rate": x.BillRate, "qty": x.BillQty, "factor": x.BillFactor}
+				} else {
+					delete(l, "bill")
+				}
 				delete(l, "rateOpen")
 				l["rateSet"] = map[string]any{"at": now, "by": u.ID, "byName": u.Name, "from": from}
 				n++
