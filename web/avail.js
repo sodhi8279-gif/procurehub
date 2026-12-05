@@ -34,6 +34,9 @@ A.avIssue=async d=>{if(await avApprove(d.k)) A.issueStock({k:d.k})};
 Object.assign(ACT_PERM,{avShift:'store',avIssue:'store'});
 
 // demand inbox: how many lines of each demand are lying in some store
+const avInbox={v:-1,m:new Map()};
 {const prev=view;view=function(){let h=prev.apply(this,arguments);if(ui.role!=='hq'||ui.view!=='demands') return h;
-  return h.replace(/(<span class="docno">)([^<]+)(<\/span>)/g,(all,a,no,b)=>{const i=S.indents.find(x=>x.no===no);if(!i||i.cancelled) return all;const n=(i.lines||[]).filter(l=>(!l.status||l.status==='pending'||l.status==='hold'||(l.status==='approved'&&!l.rfqId&&!l.poId&&!l.fromStock&&!l.transferId))&&avOf(i,l).any).length;
+  // 9.45.1: counted once per data change, not on every refresh
+  if(avInbox.v!==dataVer){avInbox.v=dataVer;avInbox.m=new Map();for(const i of S.indents){if(i.cancelled) continue;let n=0,s=0;for(const l of i.lines||[]){if(!(!l.status||l.status==='pending'||l.status==='hold'||(l.status==='approved'&&!l.rfqId&&!l.poId&&!l.fromStock&&!l.transferId))) continue;if(avOf(i,l).any) n++;else if(typeof avSim==='function'&&avSim(i,l).length) s++}avInbox.m.set(i.no,[n,s])}}
+  return h.replace(/(<span class="docno">)([^<]+)(<\/span>)/g,(all,a,no,b)=>{const c=avInbox.m.get(no);if(!c) return all;const n=c[0];
     return n?all+` <span class="chip green plain av-chip" title="${n} line${n===1?'':'s'} of this demand lying in a store — can be shifted instead of bought">${icon('box','xs')} ${n} in stock</span>`:all})}}

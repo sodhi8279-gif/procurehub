@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.45.1':'Speed: stock figures rebuilt only when the data changes (not on every screen refresh), item categories remembered, similar-item search indexed, Demand inbox stock chips cached; the daily full backup with photos is made at night and written straight to disk',
   '9.45.0':'Store availability also finds similar items — same item type, material and size (25 mm = 1\"), ignoring class, ends, IS, make; Use this changes the demand item to the one in stock so it can be shifted or issued',
   '9.44.0':'Data backup page: HQ users given Download data backup (and the administrator) download a full backup (data + photos + Excel) any time; daily automatic full backup; backups now include the user logins so a new server can be restored complete; reminder when no copy was taken for 7 days',
   '9.43.2':'Reopening, holding, rejecting or approving a demand item afresh drops its old cash / emergency decision (unless a purchase was made against it); Cancel cash — choose another way on the demand item and in the site cart',

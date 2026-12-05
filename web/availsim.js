@@ -31,10 +31,17 @@ function simLike(a,b){if(!a.noun||a.noun!==b.noun) return false;
   if(a.sizes.size){if(a.sizes.size!==b.sizes.size) return false;for(const s of a.sizes) if(!b.sizes.has(s)) return false}else if(b.sizes.size) return false;
   return true}
 // similar items lying in stores for this demand line (other than the exact item)
-function avSim(ind,l){const k=itemKey(l.desc,l.spec||'',l.unit);const a=simSig(l.desc,l.spec);if(!a.noun||(!a.sizes.size&&!a.mats.size)) return [];const m={};
+// 9.45.1: stock rows grouped by item type, made once per stock rebuild
+let simIdx=null,simIdxOf=null;
+function simIndex(){if(simIdx&&simIdxOf===D.site) return simIdx;const m=new Map();const put=(ik,row,where,q)=>{if(!(q>1e-9)) return;const b=simSig(row.desc,row.spec);if(!b.noun) return;let a=m.get(b.noun);if(!a) m.set(b.noun,a=[]);a.push({ik,row,where,q,b})};
+  for(const [ik,row] of Object.entries(D.stock||{})){let q=0;try{q=typeof icHq==='function'?icHq(ik):0}catch(e){}if(!q) q=row.bal||0;put(ik,row,'hq',q)}
+  for(const [p,rows] of Object.entries(D.site||{})) for(const [ik,row] of Object.entries(rows)) put(ik,row,p,Math.max(row.bal||0,row.free||0));
+  simIdx=m;simIdxOf=D.site;simRes.clear();return m}
+const simRes=new Map();
+function avSim(ind,l){const rk=ind.id+'|'+l.id+'|'+l.desc+'|'+(l.spec||'')+'|'+l.unit;if(simIdx&&simIdxOf===D.site&&simRes.has(rk)) return simRes.get(rk);const r=avSim0(ind,l);simIndex();simRes.set(rk,r);return r}
+function avSim0(ind,l){const k=itemKey(l.desc,l.spec||'',l.unit);const a=simSig(l.desc,l.spec);if(!a.noun||(!a.sizes.size&&!a.mats.size)) return [];const m={};
   const add=(ik,row,where,q)=>{if(ik===k||!(q>1e-9)) return;const b=simSig(row.desc,row.spec);if(!simLike(a,b)) return;const x=m[ik]||(m[ik]={k:ik,desc:row.desc,spec:row.spec||'',unit:row.unit,hq:0,sites:[],own:0});if(where==='hq') x.hq+=q;else if(where==='own') x.own+=q;else x.sites.push([where,Math.round(q*1000)/1000])};
-  for(const [ik,row] of Object.entries(D.stock||{})){let q=0;try{q=typeof icHq==='function'?icHq(ik):0}catch(e){}if(!q) q=row.bal||0;add(ik,row,'hq',q)}
-  for(const [p,rows] of Object.entries(D.site||{})) for(const [ik,row] of Object.entries(rows)) add(ik,row,p===ind.projectId?'own':p,p===ind.projectId?row.bal:row.free);
+  for(const x of simIndex().get(a.noun)||[]){if(x.where==='hq') add(x.ik,x.row,'hq',x.q);else add(x.ik,x.row,x.where===ind.projectId?'own':x.where,x.where===ind.projectId?x.row.bal:x.row.free)}
   return Object.values(m).map(x=>(x.sites.sort((u,v)=>v[1]-u[1]),x.tot=x.hq+x.sites.reduce((s,y)=>s+y[1],0),x)).filter(x=>x.tot>1e-9||x.own>1e-9).sort((u,v)=>v.tot-u.tot)}
 function simWhere(x){const u=esc(x.unit);const p=[];if(x.hq>0) p.push(`HQ store ${fq(x.hq)} ${u}`);for(const [s,q] of x.sites.slice(0,3)) p.push(`${esc(projCodeOnly(s)||projLabel(s))} ${fq(q)} ${u}`);if(x.sites.length>3) p.push(`+${x.sites.length-3} more`);if(x.own>0) p.push(`own site ${fq(x.own)} ${u}`);return p.join(' · ')}
 function avSimStrip(ind,l){if(ui.role!=='hq'||l.status==='rejected'||l.rfqId||l.poId||l.fromStock||l.transferId||ind.cancelled||(D.cashSrc&&D.cashSrc[ind.id+'|'+l.id])) return '';const xs=avSim(ind,l);if(!xs.length) return '';
@@ -56,5 +63,5 @@ Object.assign(ACT_PERM,{avUseSim:['demands_approve']});
   return h+`<section class="card"><div class="card-h"><h2>${icon('search')} Similar items in stores</h2><span class="sub">Same type, material and size — class, ends, make etc. not compared</span></div><div class="tw"><table class="t"><thead><tr><th>Asked</th><th>Similar item in stock</th><th>Where</th></tr></thead><tbody>
     ${rows.map(({l,s})=>s.slice(0,3).map((x,j)=>`<tr>${j?'<td></td>':`<td rowspan="1"><b>${esc(l.desc)}</b> <small>${esc(l.spec||'')}</small><small class="block muted">${fq(l.qty)} ${esc(l.unit)}</small></td>`}<td><b>${esc(x.desc)}</b> <small>${esc(x.spec)}</small></td><td><small>${simWhere(x)}</small></td></tr>`).join('')).join('')}</tbody></table></div></section>`}}
 {const prev=view;view=function(){let h=prev.apply(this,arguments);if(ui.role!=='hq'||ui.view!=='demands') return h;
-  return h.replace(/(<span class="docno">)([^<]+)(<\/span>)/g,(all,a,no,b)=>{const i=S.indents.find(x=>x.no===no);if(!i||i.cancelled) return all;const n=(i.lines||[]).filter(l=>(!l.status||l.status==='pending'||l.status==='hold'||(l.status==='approved'&&!l.rfqId&&!l.poId&&!l.fromStock&&!l.transferId))&&!avOf(i,l).any&&avSim(i,l).length).length;
+  return h.replace(/(<span class="docno">)([^<]+)(<\/span>)/g,(all,a,no,b)=>{const c=typeof avInbox!=='undefined'&&avInbox.v===dataVer?avInbox.m.get(no):null;if(!c) return all;const n=c[1];
     return n?all+` <span class="chip blue plain av-chip" title="${n} line${n===1?'':'s'}: a similar item is lying in a store">${icon('search','xs')} ${n} similar in stock</span>`:all})}}

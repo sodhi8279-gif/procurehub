@@ -49,10 +49,12 @@ const STD=Object.fromEntries(STD_ITEMS.map(i=>{const id=slug(i.desc);return [id,
 function catalogItems(){const m={};for(const k in STD) m[k]=Object.assign({},STD[k]);for(const c of S.catalogList){m[c.id]=Object.assign({},m[c.id]||{},c,{std:!!STD[c.id]})}return Object.values(m).filter(x=>x.desc).map(x=>x.attrs&&x.attrs.length&&!x.exact&&typeof varTidyAttrs==='function'?Object.assign(x,{attrs:varTidyAttrs(x.attrs)}):x)}
 function classify(desc,spec){
   const c=D.itemMap&&D.itemMap[slug(desc)];if(c&&c.category&&!c.hidden) return {cat:c.category,src:'catalog'};
-  const t=' '+norm(desc+' '+(spec||''))+' ';let best='others',bs=0;
-  for(const cat of CATS){let s=0;for(const k of cat.kw){const nk=norm(k);if(t.includes(' '+nk+' ')||t.includes(' '+nk+'s ')||t.includes(' '+nk+'es ')) s+=nk.split(' ').length+(cat.boost||0)}if(s>bs){bs=s;best=cat.id}}
-  return {cat:best,src:bs?'auto':'none'};
+  const t=' '+norm(desc+' '+(spec||''))+' ';const ck=CATS.length+'|'+t;const hit=_clsMemo.get(ck);if(hit) return hit;let best='others',bs=0;
+  if(_clsKw.n!==CATS.length||_clsKw.v!==CATS.map(c=>c.id+':'+(c.kw||[]).length).join(',')){_clsKw.n=CATS.length;_clsKw.v=CATS.map(c=>c.id+':'+(c.kw||[]).length).join(',');_clsKw.m=CATS.map(c=>({id:c.id,b:c.boost||0,kw:(c.kw||[]).map(k=>{const nk=norm(k);return [' '+nk+' ',' '+nk+'s ',' '+nk+'es ',nk.split(' ').length]})}));_clsMemo.clear()}
+  for(const cat of _clsKw.m){let s=0;for(const [a,b,c,w] of cat.kw){if(t.includes(a)||t.includes(b)||t.includes(c)) s+=w+cat.b}if(s>bs){bs=s;best=cat.id}}
+  const r={cat:best,src:bs?'auto':'none'};if(_clsMemo.size>20000) _clsMemo.clear();_clsMemo.set(ck,r);return r;
 }
+const _clsMemo=new Map(),_clsKw={n:-1,v:'',m:[]};
 function thumb(o,cls=''){const cat=o.category||o.cat||'others';const it=o.desc&&D.itemMap&&D.itemMap[slug(o.desc)];const ph=o.photo||(it&&it.photo);return `<span class="thumb ${cls}">${ph?`<img src="/files/${esc(ph)}" alt="" loading="lazy">`:ART.item(o.desc,cat)}</span>`}
 function lineThumb(l,cls=''){const it=D.itemMap&&D.itemMap[slug(l.desc)];return thumb({category:l.category||l.cat||(it&&it.category),photo:l.photo||(it&&it.photo),desc:l.desc},cls)}
 const schemeKind=s=>({'Sewerage':'sewer','Storm Water':'sewer','STP':'stp','WTP':'stp','Jal Jeevan Mission':'jjm'})[s]||'water';
@@ -151,7 +153,9 @@ async function api(path,body,method){
   return j;
 }
 function applyDoc(d){const c=store.cols[d.col]||(store.cols[d.col]={});if(d.deleted) delete c[d.id];else c[d.id]=d.data}
-function rebuild(){
+// 9.45.1: the stock figures (derive) are rebuilt only when the data changed, not on every screen refresh
+let dataVer=0,_dvDone=-1,_dvAt=0;
+function rebuild(){dataVer++;
   const L=c=>Object.entries(store.cols[c]||{}).map(([id,d])=>Object.assign({},d,{id}));
   for(const k of ['projects','vendors','indents','rfqs','pos','grns','dispatches','sitelog','stocklvl','jobwork','mailquotes','consumption','vreturns','cashbuys','siteissues','corrections','carts']) S[k]=L(k);
   S.catalogList=L('catalog');S.catalog=Object.fromEntries(S.catalogList.map(x=>[x.id,x]));
@@ -425,7 +429,7 @@ function render(){
   const ae=document.activeElement;let fid=ae&&ae.id&&(app.contains(ae)||document.getElementById('modal').contains(ae))?ae.id:null;let ss=null,se=null;
   try{if(fid&&ae.selectionStart!=null){ss=ae.selectionStart;se=ae.selectionEnd}}catch(e){}
   const scrollers=[...document.querySelectorAll('[data-keep-scroll]')].map(el=>[el.dataset.keepScroll,el.scrollTop]);
-  if(ui.loaded.data||ui.view==='login'||ui.view==='setup'||ui.view==='fatal'||ui.view==='loading') derive();
+  if((ui.loaded.data||ui.view==='login'||ui.view==='setup'||ui.view==='fatal'||ui.view==='loading')&&(dataVer!==_dvDone||Date.now()-_dvAt>20000||!D.site)){derive();_dvDone=dataVer;_dvAt=Date.now()}
   app.innerHTML=shell();
   document.getElementById('modal').innerHTML=ui.modal?modalHtml():'';
   document.body.classList.toggle('has-modal',!!ui.modal);

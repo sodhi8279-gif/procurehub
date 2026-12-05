@@ -745,13 +745,13 @@ func runBackup(force bool) error {
 		}
 	}
 	fullPath, madeFull := "", false
-	if now.Sub(time.UnixMilli(conf.LastFull)) > 20*time.Hour && (rev != conf.LastFullRev || now.Sub(time.UnixMilli(conf.LastFull)) > 7*24*time.Hour) { // 9.44.0: daily
+	// 9.44.0 daily full backup with photos; 9.45.1: made at night (8 pm – 6 am) so it never slows
+	// the working day, written straight to disk (not held in memory); any time if none for 3 days
+	night := now.Hour() >= 20 || now.Hour() < 6
+	sinceFull := now.Sub(time.UnixMilli(conf.LastFull))
+	if force || (sinceFull > 20*time.Hour && (night || sinceFull > 72*time.Hour) && (rev != conf.LastFullRev || sinceFull > 7*24*time.Hour)) {
 		fullPath = filepath.Join(bkDir("full"), "procurehub-full-"+day+".zip")
-		var buf bytes.Buffer
-		if err := writeFullZip(&buf); err != nil {
-			errs = append(errs, "full backup: "+err.Error())
-			fullPath = ""
-		} else if err := writeAtomic(fullPath, buf.Bytes()); err != nil {
+		if err := writeFullZipFile(fullPath); err != nil {
 			errs = append(errs, "full backup: "+err.Error())
 			fullPath = ""
 		} else {
@@ -847,6 +847,25 @@ func runBackup(force bool) error {
 		return errors.New(strings.Join(errs, "; "))
 	}
 	return nil
+}
+
+// writeFullZipFile writes the full backup to a temporary file next to the target and renames it
+func writeFullZipFile(path string) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".full-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	err = writeFullZip(f)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	os.Remove(path)
+	return os.Rename(tmp, path)
 }
 
 func backupLoop() {

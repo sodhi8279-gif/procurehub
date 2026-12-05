@@ -57,11 +57,13 @@ async function scSync(){if(scBusy||ui.preview||!crtCan()) return;const ops=scPla
   let bad=false;
   try{for(const o of ops){if(o.close){await updDoc('carts',o.close.id,{status:'closed',items:[],log:(o.close.log||[]).concat({at:now,name:me,t:'Closed — a second site cart of the same site'})});continue}const add=o.add.map(k=>{const [indentId,lineId]=k.split('|');return {indentId,lineId,qty:null,note:''}});
       if(!o.c){const no=await allocNo('CART',S.carts||[]);await setDoc('carts',newId(),{no,name:'Site cart · '+projName(o.pid),status:'open',kind:'site',auto:true,pid:o.pid,items:add,at:now,by:null,byName:'(by itself)',log:[{at:now,name:me,t:'Site cart started'}]})}
-      else await updDoc('carts',o.c.id,{items:o.keep.concat(add)})}}catch(e){bad=true;console.warn('site cart sync',e)}finally{scBusy=false;if(bad) setTimeout(()=>{scLast='';if(ui.view==='carts'||ui.view==='queue') scSync()},4000)}}
+      else await updDoc('carts',o.c.id,{items:o.keep.concat(add)})}}catch(e){bad=true;console.warn('site cart sync',e)}finally{scBusy=false;if(bad&&scTries<3){scTries++;setTimeout(()=>{scLast='';if(ui.view==='carts'||ui.view==='queue') scSync()},4000)}else if(!bad) scTries=0}}
+let scTries=0;
 // take an item out of another cart so it is bought from the site cart
 A.scBring=async d=>{const o=S.carts.find(x=>x.id===d.id);if(!o) return;const items=(o.items||[]).filter(it=>it.indentId+'|'+it.lineId!==d.k);
   await run(()=>updDoc('carts',o.id,{items}),'Brought into the site cart')};
-{const prev=view;view=function(){const h=prev.apply(this,arguments);if(ui.role==='hq'&&(ui.view==='carts'||ui.view==='queue')) setTimeout(scSync,50);return h}}
+// 9.45.1: checked only when the data changed (not on every screen refresh)
+let scVer=-1;{const prev=view;view=function(){const h=prev.apply(this,arguments);if(ui.role==='hq'&&(ui.view==='carts'||ui.view==='queue')&&scVer!==dataVer&&!scBusy){scVer=dataVer;setTimeout(scSync,50)}return h}}
 // open the site cart from a site's group in the procurement queue
 
 Object.assign(ACT_PERM,{scBring:CRT_PERM,scTickCat:CRT_PERM});
