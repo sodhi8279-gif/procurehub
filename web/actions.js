@@ -29,7 +29,7 @@ async function boot(){
 }
 async function loadUsers(){if(!isAdm()) return;try{ui.users=(await api('/api/users')).users||[];schedule()}catch(e){}}
 async function loadAudit(){if(!isAdm()) return;try{ui.audit=(await api('/api/audit')).entries||[];schedule()}catch(e){}}
-async function loadBackup(){if(!can('settings')) return;try{ui.bk=await api('/api/backup/status');const c=ui.bk.conf||{};if(!ui.draft.bk) ui.draft.bk={dir:c.dir||'',email:c.email||'',hour:String(c.email?(c.emailHour??19):19)};schedule()}catch(e){}}
+async function loadBackup(){if(!can('settings')&&!can('backup_download')) return;try{ui.bk=await api('/api/backup/status');const c=ui.bk.conf||{};if(!ui.draft.bk) ui.draft.bk={dir:c.dir||'',email:c.email||'',hour:String(c.email?(c.emailHour??19):19)};schedule()}catch(e){}}
 async function loadSmtp(){if(!can('settings')&&!can('rfq_create')&&!can('po_issue')) return;try{ui.smtp=await api('/api/smtp');schedule()}catch(e){}}
 
 /* ================= HELPERS ================= */
@@ -564,10 +564,12 @@ A.backupNow=async()=>{const r=await run(()=>api('/api/backup/now',{}));if(r){ui.
 A.saveBackupConf=async()=>{const d=ui.draft.bk||{};const r=await run(()=>api('/api/backup/config',{dir:d.dir||'',email:d.email||'',emailHour:+d.hour||0}),'Backup settings saved');if(r){ui.bk=r.status;render();setTimeout(loadBackup,4000)}};
 A.dlBackup=async()=>{toast('Preparing backup…');try{const r=await fetch('/api/backup',{credentials:'same-origin'});if(!r.ok) throw 0;saveFile('procurehub-backup-'+today()+'.zip',await r.blob())}catch(e){toast('Could not download the backup.','err')}};
 CH.restoreFile=el=>{const f=el.files&&el.files[0];el.value='';if(!f) return;const isZip=/\.zip$/i.test(f.name)||f.type.includes('zip');
-  confirmBox({title:'Restore backup',body:`Replace all current projects, vendors, demands, RFQs, POs, dispatches and stock with the contents of <b>${esc(f.name)}</b>? User logins and email settings are kept. A copy of the current data is saved in the backups folder first.`,typed:'RESTORE',yes:'Restore',danger:true,onYes:async()=>{
-    const r=await run(async()=>{if(isZip){const res=await fetch('/api/restore',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/zip'},body:f});const j=await res.json().catch(()=>null);if(!res.ok) throw {message:(j&&j.error)||'Restore failed.'};return j}
-      let data;try{data=JSON.parse(await f.text())}catch(e){throw {message:'That file is not a ProcureHub backup.'}}return api('/api/restore',data)});
-    if(r){closeModal();toast(`${r.records} records restored${r.files?' with '+r.files+' photos':''}`)}}})};
+  confirmBox({title:'Restore backup',body:`<p>Replace all current projects, vendors, demands, RFQs, POs, dispatches and stock with the contents of <b>${esc(f.name)}</b>? A copy of the current data is saved in the backups folder first.</p>
+    <label class="check"><input type="checkbox" id="rst-users"> Also bring back the <b>user logins</b> from the backup (for a new computer after a failure). Otherwise today's logins are kept.</label><p class="small muted">On a new, empty installation the logins come back by themselves.</p>`,typed:'RESTORE',yes:'Restore',danger:true,onYes:async()=>{
+    const ru=!!(document.getElementById('rst-users')||{}).checked;
+    const r=await run(async()=>{if(isZip){const res=await fetch('/api/restore'+(ru?'?users=1':''),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/zip'},body:f});const j=await res.json().catch(()=>null);if(!res.ok) throw {message:(j&&j.error)||'Restore failed.'};return j}
+      let data;try{data=JSON.parse(await f.text())}catch(e){throw {message:'That file is not a ProcureHub backup.'}}if(ru) data.restoreUsers=true;return api('/api/restore',data)});
+    if(r){closeModal();toast(`${r.records} records restored${r.files?' with '+r.files+' photos':''}${r.users?` and ${r.users} logins — sign in again with a login from the backup`:''}`);if(r.users) setTimeout(()=>location.reload(),3500)}}})};
 
 // Software update: upload the release zip / program file; the server checks it, backs up, test-starts it and restarts
 CH.updateFile=el=>{const f=el.files&&el.files[0];el.value='';if(!f) return;

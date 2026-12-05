@@ -786,7 +786,7 @@ function backupCard(){
   <div class="card-b bk-grid"><div class="bk-status">
     ${line(lastX?'green':'amber','grid','Daily Excel backup of every record',lastX?`Last saved ${fdt(lastX)} · kept 120 days`:'Will be created in a few seconds')}
     ${line(c.lastBak?'green':'amber','check','Safety copy of the database every 15 minutes',c.lastBak?`Last ${fdt(c.lastBak)} · if the data file is ever damaged, ProcureHub recovers from it automatically`:'Starts within the hour')}
-    ${line(c.lastFull?'green':'amber','box','Weekly full backup with photos',c.lastFull?`Last ${fdt(c.lastFull)} · kept 6 weeks`:'Will be created shortly')}
+    ${line(c.lastFull?'green':'amber','box','Daily full backup with photos',c.lastFull?`Last ${fdt(c.lastFull)} · kept 7 days`:'Will be created shortly')}
     ${line(c.dir?(c.mirrorErr?'red':'green'):'amber','copy','Second copy in another folder',c.dir?(c.mirrorErr?'Problem: '+esc(c.mirrorErr):`${esc(c.dir)} · last copied ${c.lastMirror?fdt(c.lastMirror):'—'}`):'Not set — strongly recommended (USB drive, second disk, OneDrive or Google Drive folder)')}
     ${line(c.email?(c.emailErr?'red':'green'):'plain','mail','Daily Excel by email',c.email?(c.emailErr?'Problem: '+esc(c.emailErr):`${esc(c.email)} after ${String(c.emailHour??19).padStart(2,'0')}:00 · last sent ${c.lastEmail?fdt(c.lastEmail):'—'}`):(b.smtpOK?'Off — add an address below':'Off — set up email in “Email for RFQs and POs” first'))}
     ${c.lastErr?`<div class="notice warn">${icon('alert')}<span>${esc(c.lastErr)}</span></div>`:''}

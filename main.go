@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.43.2"
+const appVersion = "9.44.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -249,7 +249,15 @@ func exportLocked() map[string]any {
 		}
 		cols[c] = m
 	}
-	return map[string]any{"app": "ProcureHub", "version": appVersion, "exportedAt": time.Now().Format(time.RFC3339), "cols": cols, "counters": st.Counters}
+	// 9.44.0: the logins go with the backup (passwords only as salted hashes) so a new
+	// server can be brought back complete; email settings without their password
+	users := map[string]*User{}
+	for id, u := range st.Users {
+		users[id] = u
+	}
+	smtp := st.SMTP
+	smtp.Pass = ""
+	return map[string]any{"app": "ProcureHub", "version": appVersion, "exportedAt": time.Now().Format(time.RFC3339), "cols": cols, "counters": st.Counters, "users": users, "smtp": smtp}
 }
 
 /* ------------------------------ http helpers ------------------------------ */
@@ -1470,6 +1478,7 @@ func hFile(w http.ResponseWriter, r *http.Request) {
 /* ------------------------------ backup / restore ------------------------------ */
 
 func hBackup(w http.ResponseWriter, r *http.Request, u *User) {
+	noteDownload(u)
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", `attachment; filename="procurehub-backup-`+time.Now().Format("2006-01-02")+`.zip"`)
 	writeFullZip(w)
@@ -1508,9 +1517,12 @@ func writeFullZip(w io.Writer) error {
 }
 
 type restoreReq struct {
-	App      string                               `json:"app"`
-	Cols     map[string]map[string]map[string]any `json:"cols"`
-	Counters map[string]int64                     `json:"counters"`
+	App          string                               `json:"app"`
+	Cols         map[string]map[string]map[string]any `json:"cols"`
+	Counters     map[string]int64                     `json:"counters"`
+	Users        map[string]*User                     `json:"users"`
+	SMTP         *SMTPConf                            `json:"smtp"`
+	RestoreUsers bool                                 `json:"restoreUsers"`
 }
 
 func hRestore(w http.ResponseWriter, r *http.Request, u *User) {
@@ -1594,10 +1606,39 @@ func hRestore(w http.ResponseWriter, r *http.Request, u *User) {
 			st.Counters[k] = v
 		}
 	}
+	// logins from the backup: on a new, empty server (only the setup login), or when asked
+	nu := 0
+	if len(req.Users) > 0 && (len(st.Users) <= 1 || req.RestoreUsers || r.URL.Query().Get("users") == "1") {
+		admins := 0
+		seen := map[string]bool{}
+		clean := map[string]*User{}
+		for id, x := range req.Users {
+			if x == nil || id == "" || x.ID != id || x.Username == "" || x.Hash == "" || seen[strings.ToLower(x.Username)] {
+				continue
+			}
+			seen[strings.ToLower(x.Username)] = true
+			clean[id] = x
+			if x.Active && isAdmin(x) {
+				admins++
+			}
+		}
+		if admins > 0 {
+			st.Users = clean
+			for sid, s := range st.Sessions {
+				if s == nil || st.Users[s.UserID] == nil {
+					delete(st.Sessions, sid)
+				}
+			}
+			nu = len(clean)
+		}
+	}
+	if req.SMTP != nil && st.SMTP.Host == "" && req.SMTP.Host != "" {
+		st.SMTP = *req.SMTP // the password is not in backups: enter it again in Settings
+	}
 	st.Epoch = randHex(8)
 	saveLocked()
 	notifyLocked()
-	writeJSON(w, 200, map[string]any{"ok": true, "records": n, "files": nfiles})
+	writeJSON(w, 200, map[string]any{"ok": true, "records": n, "files": nfiles, "users": nu})
 }
 
 /* ------------------------------ email ------------------------------ */
@@ -2105,11 +2146,11 @@ func main() {
 	mux.HandleFunc("/api/switch", authed(hSwitch))
 	mux.HandleFunc("/api/site/switch", authed(hSiteSwitch))
 	mux.HandleFunc("/api/demands/purge", authed(hPurgeDemand))
-	mux.HandleFunc("/api/backup", permOnly(hBackup, "settings"))
-	mux.HandleFunc("/api/backup/status", permOnly(hBackupStatus, "settings"))
+	mux.HandleFunc("/api/backup", permOnly(hBackup, "settings", "backup_download"))
+	mux.HandleFunc("/api/backup/status", permOnly(hBackupStatus, "settings", "backup_download"))
 	mux.HandleFunc("/api/backup/now", permOnly(hBackupNow, "settings"))
 	mux.HandleFunc("/api/backup/config", permOnly(hBackupConfig, "settings"))
-	mux.HandleFunc("/api/backup/file", permOnly(hBackupFile, "settings"))
+	mux.HandleFunc("/api/backup/file", permOnly(hBackupFile, "settings", "backup_download"))
 	mux.HandleFunc("/api/export.xlsx", permOnly(hExportXLSX, "reports"))
 	mux.HandleFunc("/api/xlsx", authed(hXLSX))
 	mux.HandleFunc("/api/xlsx/read", permOnly(hXLSXRead, "masters_items"))

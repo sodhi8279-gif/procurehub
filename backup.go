@@ -32,6 +32,9 @@ type BackupConf struct {
 	LastBak      int64  `json:"lastBak"`
 	LastBakRev   int64  `json:"lastBakRev"`
 	LastFull     int64  `json:"lastFull"`
+	LastFullRev  int64  `json:"lastFullRev"`
+	LastDl       int64  `json:"lastDl"`
+	LastDlBy     string `json:"lastDlBy"`
 	LastMirror   int64  `json:"lastMirror"`
 	MirrorErr    string `json:"mirrorErr"`
 	LastEmail    int64  `json:"lastEmail"`
@@ -742,7 +745,7 @@ func runBackup(force bool) error {
 		}
 	}
 	fullPath, madeFull := "", false
-	if now.Sub(time.UnixMilli(conf.LastFull)) > 7*24*time.Hour {
+	if now.Sub(time.UnixMilli(conf.LastFull)) > 20*time.Hour && (rev != conf.LastFullRev || now.Sub(time.UnixMilli(conf.LastFull)) > 7*24*time.Hour) { // 9.44.0: daily
 		fullPath = filepath.Join(bkDir("full"), "procurehub-full-"+day+".zip")
 		var buf bytes.Buffer
 		if err := writeFullZip(&buf); err != nil {
@@ -754,7 +757,7 @@ func runBackup(force bool) error {
 		} else {
 			madeFull = true
 		}
-		prune(filepath.Join(bkDir("full"), "procurehub-full-*.zip"), 6)
+		prune(filepath.Join(bkDir("full"), "procurehub-full-*.zip"), 7)
 	}
 	mirrorErr, mirrored := "", false
 	if conf.Dir != "" && (needExcel || fullPath != "" || now.Sub(time.UnixMilli(conf.LastMirror)) > 6*time.Hour) {
@@ -779,7 +782,7 @@ func runBackup(force bool) error {
 				if err := copyFile(fullPath, filepath.Join(target, filepath.Base(fullPath))); err != nil {
 					mirrorErr = err.Error()
 				}
-				prune(filepath.Join(target, "procurehub-full-*.zip"), 6)
+				prune(filepath.Join(target, "procurehub-full-*.zip"), 7)
 			}
 			prune(filepath.Join(target, "excel", "ProcureHub-*.xlsx"), 120)
 			prune(filepath.Join(target, "procurehub-2*.json"), 90)
@@ -822,7 +825,7 @@ func runBackup(force bool) error {
 		b.LastBak, b.LastBakRev = now.UnixMilli(), rev
 	}
 	if madeFull {
-		b.LastFull = now.UnixMilli()
+		b.LastFull, b.LastFullRev = now.UnixMilli(), rev
 	}
 	if conf.Dir != "" && (mirrored || mirrorErr != "") {
 		b.MirrorErr = mirrorErr
@@ -958,6 +961,14 @@ func hBackupConfig(w http.ResponseWriter, r *http.Request, u *User) {
 
 var bkNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,120}$`)
 
+// noteDownload remembers who last took a backup off the server (9.44.0)
+func noteDownload(u *User) {
+	mu.Lock()
+	st.Backup.LastDl, st.Backup.LastDlBy = time.Now().UnixMilli(), u.Name
+	saveLocked()
+	mu.Unlock()
+}
+
 func hBackupFile(w http.ResponseWriter, r *http.Request, u *User) {
 	kind, name := r.URL.Query().Get("kind"), r.URL.Query().Get("name")
 	dir := map[string]string{"excel": bkDir("excel"), "json": bkDir(""), "full": bkDir("full")}[kind]
@@ -971,6 +982,7 @@ func hBackupFile(w http.ResponseWriter, r *http.Request, u *User) {
 		return
 	}
 	defer f.Close()
+	noteDownload(u)
 	ct := map[string]string{"excel": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "json": "application/json", "full": "application/zip"}[kind]
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)

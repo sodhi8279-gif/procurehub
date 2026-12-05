@@ -38,6 +38,7 @@ var permLabels = map[string]string{
 	"masters_items":      "edit the item catalogue",
 	"reports":            "see reports and download data",
 	"settings":           "change company, email and backup settings",
+	"backup_download":    "download the data backup",
 	"po_approve":         "approve purchase orders and site transfer indents",
 	"consume_auth":       "authenticate site consumption reports",
 	"cash_spend":         "make cash (counter) purchases",

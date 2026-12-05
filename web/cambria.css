@@ -106,3 +106,8 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .sc-tick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
 .sc-more{margin-top:8px}
 .cu-pick{display:inline-flex;gap:4px;margin-top:4px}.cu-pick .chip{font-size:11px;padding:2px 8px}
+/* data backup page */
+.bk-top{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.bk-top .grow{flex:1;min-width:260px}.bk-top h2{margin:0 0 6px}
+.bk-big{display:flex;flex-direction:column;align-items:center;padding:14px 22px;font-size:15px;gap:2px}.bk-big small{font-weight:400;opacity:.85;font-size:11.5px}
+.bk-warn{color:#b45309}.bk-remind{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}.bk-remind span{flex:1;min-width:220px}
+.bk-steps li{margin:4px 0}

@@ -105,6 +105,13 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>New in 9.44.0 — Data backup you can download any time</b><ol style="margin:6px 0 0">
+<li><b>Automatic, on the server:</b> a safety copy every 15 minutes, a daily data copy (90 days) and Excel copy (120 days), and now a <b>daily full backup with photos</b> (last 7 days). Optional: second copy to another disk / Google Drive folder and a daily email (Settings → Backup).</li>
+<li><b>Download:</b> the administrator gives the right <b>Download data backup</b> to any HQ user (Settings → HQ team → the user → rights, under Masters, reports &amp; settings). They get a <b>Data backup</b> page: <b>Download full backup now</b> (one .zip with all data, photos and an Excel copy) and the list of automatic backups to download.</li>
+<li>The page and the dashboard remind them when no copy has been taken off the server for 7 days. Keep the downloaded file on another computer, a pen drive or cloud drive.</li>
+<li><b>Backups now include the user logins</b> (passwords only in scrambled form), so after a server failure everything comes back.</li>
+<li><b>Restore after a failure:</b> install ProcureHub on the new computer → the administrator signs in → Settings → Backup → <b>Restore from backup…</b> → choose the latest full backup .zip. On a new installation the logins come back by themselves (or tick <b>Also bring back the user logins</b>). Then everyone signs in with their own login. Re-enter the email password in Settings (it is not stored in backups).</li>
+</ol></div>
 <div class="card tip"><b>9.43.2 — Change your mind after "approved for cash"</b><ol style="margin:6px 0 0">
 <li>An item approved for cash or emergency purchase now shows <b>Cancel cash — choose another way</b> on the demand (and <b>Cancel cash</b> in the site cart). It goes back to <b>To decide</b>, to be bought by quotations &amp; PO, one dealer, cash or emergency.</li>
 <li><b>Reopening</b> an item (back to Awaiting HQ review), holding or rejecting it, or approving it afresh also drops the old cash / emergency decision.</li>
