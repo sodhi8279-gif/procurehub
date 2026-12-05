@@ -426,8 +426,10 @@ const icon=(n,cls='')=>`<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" s
 
 /* ================= SHELL ================= */
 function render(){
-  const ae=document.activeElement;let fid=ae&&ae.id&&(app.contains(ae)||document.getElementById('modal').contains(ae))?ae.id:null;let ss=null,se=null;
-  try{if(fid&&ae.selectionStart!=null){ss=ae.selectionStart;se=ae.selectionEnd}}catch(e){}
+  const ae=document.activeElement;const inUi=ae&&ae!==document.body&&(app.contains(ae)||document.getElementById('modal').contains(ae));let fid=inUi&&ae.id?ae.id:null;let ss=null,se=null;
+  // 9.46.2: a box without an id is found again by its data-… attributes (else typing lost the cursor after each key)
+  let fsel=null;if(inUi&&!fid&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){const at=[...ae.attributes].filter(a=>a.name.startsWith('data-')&&a.name!=='data-rerender');if(at.length) fsel=ae.tagName.toLowerCase()+at.map(a=>`[${a.name}="${CSS.escape(a.value)}"]`).join('')+(ae.name?`[name="${CSS.escape(ae.name)}"]`:'')}
+  try{if((fid||fsel)&&ae.selectionStart!=null){ss=ae.selectionStart;se=ae.selectionEnd}}catch(e){}
   const scrollers=[...document.querySelectorAll('[data-keep-scroll]')].map(el=>[el.dataset.keepScroll,el.scrollTop]);
   if((ui.loaded.data||ui.view==='login'||ui.view==='setup'||ui.view==='fatal'||ui.view==='loading')&&(dataVer!==_dvDone||Date.now()-_dvAt>20000||!D.site)){derive();_dvDone=dataVer;_dvAt=Date.now()}
   app.innerHTML=shell();
@@ -435,7 +437,8 @@ function render(){
   document.body.classList.toggle('has-modal',!!ui.modal);
   applyPerms(app);applyPerms(document.getElementById('modal'));
   for(const [k,t] of scrollers){const el=document.querySelector(`[data-keep-scroll="${k}"]`);if(el) el.scrollTop=t}
-  if(fid){const el=document.getElementById(fid);if(el){el.focus({preventScroll:true});try{if(ss!=null) el.setSelectionRange(ss,se)}catch(e){}}}
+  let fel=fid?document.getElementById(fid):null;if(!fel&&fsel){try{const all=document.querySelectorAll(fsel);if(all.length===1) fel=all[0]}catch(e){}}
+  if(fel){fel.focus({preventScroll:true});try{if(ss!=null) fel.setSelectionRange(ss,se)}catch(e){}}
 }
 function navItems(){
   if(ui.role==='hq'){

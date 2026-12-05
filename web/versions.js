@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.46.2':'Typing in rate, quantity and other boxes no longer drops the cursor after each key',
   '9.46.1':'Rates from the bill: choose the unit on the bill (Kg, MT …) and the billed quantity — the rate per ordered unit is worked out (e.g. 2500 Kg @ ₹7.04 = ₹352 per Bag) and the bill is kept on the PO',
   '9.46.0':'Demand page is approval only — how to buy (quotations & PO, one dealer, cash, emergency, shift from a store, already bought) is decided in the site cart; item list shows similar item names (same type, material, size) and converts them into one name; Tidy item names page; Club demands folded away',
   '9.45.2':'Store availability and similar items show the site name instead of the site code',
