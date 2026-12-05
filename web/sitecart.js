@@ -67,3 +67,16 @@ let scVer=-1;{const prev=view;view=function(){const h=prev.apply(this,arguments)
 // open the site cart from a site's group in the procurement queue
 
 Object.assign(ACT_PERM,{scBring:CRT_PERM,scTickCat:CRT_PERM});
+
+// 9.46.0: all "how to buy" decisions are in the site cart — per item: shift from a site / issue from the
+// HQ store when it is lying in a store, and "already bought in cash" (link a cash purchase)
+function scRowActs(r){const a=avOf(r.ind,r.l);const k=r.ind.id+'|'+r.l.id;const mv=(can('store')||isAdm())&&!(typeof pcPending==='function'&&pcPending(r.ind));let h='';
+  if(mv&&a.sites.length) h+=`<button class="btn sm ghost" data-act="newTransfer" data-k="${esc(k)}" title="${esc(projName(a.sites[0][0]))} has ${fq(a.sites[0][1])} ${esc(r.l.unit)} free">${icon('swap','xs')} Shift from ${esc(projName(a.sites[0][0]))}</button>`;
+  if(mv&&a.hq>0) h+=`<button class="btn sm ghost" data-act="issueStock" data-k="${esc(k)}" title="HQ store has ${fq(a.hq)} ${esc(r.l.unit)}">${icon('box','xs')} Issue from HQ store</button>`;
+  if(typeof clCan==='function'&&clCan(r.ind.projectId)&&typeof clOpen==='function'&&clOpen(r.ind,r.l)) h+=`<button class="btn sm ghost" data-act="clLine" data-i="${esc(r.ind.id)}" data-l="${esc(r.l.id)}" title="It was already bought in cash — choose that cash purchase">${icon('check','xs')} Already bought in cash</button>`;
+  return h}
+// where it is lying, under the item name in the site cart
+function scAvail(r){if(!r.open) return '';const a=avOf(r.ind,r.l);const u=esc(r.l.unit);const p=[];if(a.hq>0) p.push('HQ store '+fq(a.hq)+' '+u);for(const [s,q] of a.sites.slice(0,2)) p.push(esc(projName(s))+' '+fq(q)+' '+u);
+  const sim=p.length?0:(typeof avSim==='function'?avSim(r.ind,r.l).length:0);return p.length?`<small class="block sc-av">${icon('box','xs')} In stores: ${p.join(' · ')}${a.sites.length>2?' …':''}</small>`:sim?`<small class="block sc-av sim">${icon('search','xs')} ${sim} similar item${sim===1?'':'s'} in stores — see the demand</small>`:''}
+A.scOpen=d=>{const c=scCart(d.p);if(c) go('carts',c.id);else{ui.scWant=d.p;go('carts')}};
+{const prev=view;view=function(){const h=prev.apply(this,arguments);if(ui.scWant&&ui.view==='carts'){const c=scCart(ui.scWant);if(c){ui.scWant=null;setTimeout(()=>go('carts',c.id),0)}}return h}}

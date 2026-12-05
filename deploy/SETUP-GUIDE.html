@@ -105,6 +105,13 @@ sudo systemctl restart caddy</pre></li>
 <li><b>Pre-check:</b> new demands appear under <i>Pre-check</i> in the menu. Open one to change item, size, quantity or unit, remove or add items, save changes, then <b>Pre-approve &amp; send to approver</b> with an optional note — or <b>Delete demand</b> with a reason.</li>
 <li><b>Approval:</b> the approver can approve a demand only after it is pre-approved (also enforced on the server).</li>
 <li><b>Site:</b> the site sees "Awaiting pre-check", then every change — what it asked for, what was changed, removed or added, by whom and when, and the note.</li></ol></div>
+<div class="card tip"><b>New in 9.46.0 — Approve on the demand, decide in the cart; one name for each item</b><ol style="margin:6px 0 0">
+<li><b>Demand page = approval only:</b> Approve, Change item, Hold, Reject, Delete. Store availability is shown for information. Approved items go to the site cart; a note on the demand has <b>Open site cart</b>.</li>
+<li><b>Site cart = how to buy:</b> tick items <b>To decide</b> → Quotations &amp; PO, Order to one dealer, Cash, Emergency, or Already purchased — enter bill. Per item: <b>Shift from &lt;site&gt;</b> / <b>Issue from HQ store</b> when it is lying in a store (shown under the item), <b>Already bought in cash</b>, Edit, Delete.</li>
+<li><b>Similar item names:</b> in <b>Stores → Items</b> an item written differently from others of the same type, material and size shows <b>“N similar”</b>. Open it, tick the name to <b>keep</b> (the most used is ticked) and <b>Convert</b> — the other names are changed everywhere (demands, POs, receipts, stock, consumption) and their stock comes together. A different unit needs the conversion (e.g. 1 Nos = 6 Mtr). <b>Not the same items</b> hides a group.</li>
+<li><b>Tidy item names</b> (button on the Items page) lists every group of similar names to clean up the whole list in one sitting.</li>
+<li><b>Club demands</b> is folded into a small line on the demand page — not needed for buying, since the site cart already shows all demands of a site together.</li>
+</ol></div>
 <div class="card tip"><b>9.45.1 — Faster</b><ol style="margin:6px 0 0">
 <li>Screens refresh much faster with many sites, demands and stock items: the stock figures are worked out only when something changes, not on every refresh (from about 3 seconds to a few hundredths of a second on a large data set).</li>
 <li>The daily full backup with photos is now made at night (8 pm – 6 am) and written straight to disk, so it no longer slows the server during the day. <b>Back up now</b> in Settings still makes it at once.</li>

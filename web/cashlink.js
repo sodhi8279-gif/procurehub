@@ -15,7 +15,7 @@ function clMatch(l,cl){if(itemKey(l.desc,l.spec||'',l.unit)===itemKey(cl.desc,cl
 const clCashFor=pid=>(S.cashbuys||[]).filter(c=>c.status!=='rejected'&&c.status!=='draft'&&(c.location==='hq'||c.projectId===pid));
 
 // demand line: "Bought in cash"
-{const prev=lineCard;lineCard=function(i,l){const h=prev.apply(this,arguments);if(!clOpen(i,l)||!clCan(i.projectId)) return h;
+{const prev=lineCard;lineCard=function(i,l){const h=prev.apply(this,arguments);if(!clOpen(i,l)||!clCan(i.projectId)||(ui.role==='hq'&&ui.view==='indent')) return h;
   const buy=ui.role==='hq'&&!l.buyVia&&typeof bvLineOpen==='function'&&bvLineOpen(i,l)&&(can('demands_approve')||isAdm())&&!(typeof pcPending==='function'&&pcPending(i));
   return h+`<div class="cl-strip">${icon('cash','xs')} <span class="muted small">Cash:</span><span class="cl-btns"><button class="btn sm" data-act="clLine" data-i="${esc(i.id)}" data-l="${esc(l.id)}" title="It was already bought in cash — choose that cash purchase">${icon('check','xs')} Already bought in cash</button>${buy?`<button class="btn sm primary" data-act="clBuyNow" data-i="${esc(i.id)}" data-l="${esc(l.id)}" title="Approve it for cash purchase and go to the cash purchase">${icon('cash','xs')} Buy it in cash now</button>`:''}</span></div>`}}
 // "Buy it in cash now": approve this item for cash purchase (the demand's Buy-in-cash step) and go on to the cash purchase

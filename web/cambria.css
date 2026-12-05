@@ -115,3 +115,13 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .av-strip.sim{align-items:flex-start;background:#f3f7ff;border-color:#c9d8f5}
 .av-sims{display:flex;flex-direction:column;gap:6px;flex:1;min-width:260px}
 .av-sim{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px dashed #d6e0f2;padding-top:6px}.av-sim:first-child{border-top:0;padding-top:0}
+/* 9.46.0 approval only on the demand page */
+.bv-next .card-b{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.bv-next{border:1px dashed #9a86e8;background:#faf8ff}
+.club-fold{margin:0 0 12px;padding:8px 14px;border:1px solid var(--line,#e3e7ee);border-radius:10px;background:#fff}.club-fold summary{cursor:pointer;font-size:13px}.club-fold .club-h{margin-top:8px}
+.sc-av{color:#2f6f3e;margin-top:2px}.sc-av.sim{color:#3a5fa8}
+/* similar item names */
+.sim-btn{color:#3a5fa8;border-color:#c9d8f5;background:#f3f7ff;margin-right:4px}
+.sim-note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.sim-note span{flex:1;min-width:240px}
+.sim-t tr.keep td{background:#f0faf3}.sim-card{margin-bottom:12px}
+.crt-t td.sc-acts{white-space:normal;min-width:150px;width:160px}.crt-t td.sc-acts .btn{display:flex;width:100%;justify-content:flex-start;margin:2px 0;white-space:normal;height:auto;min-height:28px;line-height:1.25;text-align:left;padding:4px 8px}
+.crt-t td input[data-f="note"]{min-width:80px;width:90px}.crt-t td input.qty{width:66px!important}.crt-t td .chip{white-space:normal}
