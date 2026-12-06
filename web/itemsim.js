@@ -65,3 +65,8 @@ A.simConvG=d=>{const g=simGroups().groups.find(x=>x.id===d.g);if(!g) return;cons
   openModal({type:'simConv',d:{gid:g.id,keep:dr.keep,f}});setTimeout(()=>A.simConvSave(),0)};
 {const prev=view;view=function(){if(ui.role==='hq'&&ui.view==='simnames') return vSimNames();return prev.apply(this,arguments)}}
 Object.assign(ACT_PERM,{simItem:['masters_items'],simConvSave:['masters_items'],simConvG:['masters_items'],simNotSame:['masters_items']});
+
+// 9.46.3: always reachable — a menu entry under Masters (with the count) and a button on Find items
+{const prev=navItems;navItems=function(){const n=prev();if(ui.role==='hq'&&viewAllowed('simnames')){const i=n.findIndex(x=>x.v==='finditems');let c=0;try{c=simLive().length}catch(e){}n.splice(i>=0?i+1:n.length,0,{v:'simnames',l:'Tidy item names',i:'layers',b:c})}return n}}
+{const prev=vFind;vFind=function(){const h=prev.apply(this,arguments);if(ui.role!=='hq'||!can('masters_items')) return h;let c=0;try{c=simLive().length}catch(e){}
+  return h.replace('</div>',`</div>`).replace(/(<div class="toolbar"><div class="search-inp grow">[\s\S]*?<\/div>)/,`$1<button class="btn" data-act="go" data-v="simnames">${icon('layers')} Tidy item names${c?` <span class="badge">${c}</span>`:''}</button>`)}}
