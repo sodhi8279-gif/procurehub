@@ -20,7 +20,9 @@ function simGroups(){if(simG.v===dataVer) return simG;const rows=itemIndex();con
 const simUse=o=>(o.hq||0)+(o.sites||[]).reduce((s,x)=>s+x[1],0)+(o.dem||0)+(o.pos||[]).length*10+(o.demN||0);
 const simIgnored=()=>{try{return JSON.parse(localStorage.getItem('ph-sim-ignore')||'[]')}catch(e){return []}};
 const simLive=()=>simGroups().groups.filter(g=>!simIgnored().includes(g.id));
-function simUseTxt(o){const p=[];if(o.hq) p.push('HQ '+fq(o.hq));const st=(o.sites||[]).reduce((s,x)=>s+x[1],0);if(st) p.push((o.sites.length)+' site'+(o.sites.length===1?'':'s')+' '+fq(st));if(o.dem) p.push('demand '+fq(o.dem));if((o.pos||[]).length) p.push(o.pos.length+' PO');return p.join(' · ')||'no stock'}
+// 9.46.7: which store holds how much, by name
+function simUseTxt(o){const u=esc(o.unit||'');const p=[];if(o.hq) p.push(`<span class="sim-st">HQ store <b>${fq(o.hq)}</b> ${u}</span>`);for(const [s,q] of (o.sites||[]).slice().sort((a,b)=>b[1]-a[1])) p.push(`<span class="sim-st">${esc(projName(s))} <b>${fq(q)}</b> ${u}</span>`);
+  const ex=[];if(o.dem) ex.push('open demand '+fq(o.dem)+' '+u);if((o.pos||[]).length) ex.push(o.pos.length+' PO');return (p.join('')||'<span class="muted">no stock</span>')+(ex.length?`<small class="block muted">${ex.join(' · ')}</small>`:'')}
 
 // item list: "N similar" against each item, and a tidy-up button
 {const prev=vFind;vFind=function(){let h=prev.apply(this,arguments);if(ui.role!=='hq') return h;const G=simGroups();const n=simLive().length;
