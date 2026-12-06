@@ -129,3 +129,4 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .toolbar .search-inp.grow{flex:1 1 320px!important;min-width:220px;max-width:none!important;width:auto!important}
 .toolbar .search-inp.grow .inp{width:100%}
 .sim-name{margin-top:12px;padding:12px;border:1px solid #c9d8f5;background:#f6f9ff;border-radius:10px}.sim-name h4{margin:0 0 8px}
+.sim-attrs{margin:4px 0 6px}
