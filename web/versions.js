@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.46.6':'Similar item names: when the common name is a catalogue item (e.g. Pipe) its drop-downs (material, class, ends, IS code, size) come up by themselves, filled from the specification; fixed a screen error when a box changed while the screen was redrawn',
   '9.46.5':'Similar item names: a catalogue item picked for the common name shows all its choices (material, class, ends, IS code, size …) as in a demand, filled from the ticked items; they write the specification',
   '9.46.4':'Similar item names: tick the items that are really the same and give them one common name — typed, taken from one of them, or picked from the item catalogue (with its size); the rest of the group stays for its own name',
   '9.46.3':'Tidy item names is always reachable: Masters → Tidy item names (with the number of groups) and a button on Find items',

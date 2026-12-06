@@ -425,7 +425,11 @@ const IC={
 const icon=(n,cls='')=>`<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||''}</svg>`;
 
 /* ================= SHELL ================= */
-function render(){
+// 9.46.6: a render asked for while one is running (e.g. a box's change event firing as the old screen is
+// removed) is not run inside it — it runs once more right after (else "node to be removed is no longer a child")
+let _rIn=false,_rAgain=false;
+function render(){if(_rIn){_rAgain=true;return}_rIn=true;try{render0()}finally{_rIn=false;if(_rAgain){_rAgain=false;setTimeout(render,0)}}}
+function render0(){
   const ae=document.activeElement;const inUi=ae&&ae!==document.body&&(app.contains(ae)||document.getElementById('modal').contains(ae));let fid=inUi&&ae.id?ae.id:null;let ss=null,se=null;
   // 9.46.2: a box without an id is found again by its data-… attributes (else typing lost the cursor after each key)
   let fsel=null;if(inUi&&!fid&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){const at=[...ae.attributes].filter(a=>a.name.startsWith('data-')&&a.name!=='data-rerender');if(at.length) fsel=ae.tagName.toLowerCase()+at.map(a=>`[${a.name}="${CSS.escape(a.value)}"]`).join('')+(ae.name?`[name="${CSS.escape(ae.name)}"]`:'')}

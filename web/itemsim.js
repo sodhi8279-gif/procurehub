@@ -38,7 +38,14 @@ const simFk=k=>k.replace(/[^a-z0-9]/gi,'_');
 function simCatList(g){const a=simSig(g.items[0].desc,g.items[0].spec);const all=(D.items||[]).filter(x=>!x.hidden);const nounOk=x=>simSig(x.desc,x.spec||'').noun===a.noun;
   const matOk=x=>{const m=simSig(x.desc,x.spec||'').mats;return !a.mats.size||!m.size||[...a.mats].some(z=>m.has(z))};
   const near=all.filter(x=>nounOk(x)&&matOk(x)).sort((u,v)=>(simSig(v.desc,v.spec||'').mats.size?1:0)-(simSig(u.desc,u.spec||'').mats.size?1:0)||String(u.desc).localeCompare(v.desc));return {near,rest:all.filter(x=>!near.includes(x))}}
-function simConvBody(g,d){const nm=d.nm;const ticked=g.items.filter(o=>d.sel[o.key]);const cl=simCatList(g);const ci=d.cat&&(D.itemMap||{})[d.cat];
+// 9.46.6: when the item name is a catalogue item, its choices come up by themselves (filled from the specification)
+// the size written in the text, matched to the catalogue's sizes (25 mm → 25 mm NB, 1" → 25 mm NB)
+function simSizePick(it,d,src){const zs=varSizesFor(it,d);const want=simSizes(src);if(!want.size) return '';return zs.find(z=>{const h=simSizes(z);return h.size&&[...h].every(x=>want.has(x))})||''}
+function simAutoCat(g,d){if(d.cat||d.catNo===d.nm.desc||!d.nm.desc) return;const it=typeof itemOf==='function'?itemOf(d.nm.desc):(D.itemMap||{})[slug(d.nm.desc)];
+  if(!it||!((it.attrs||[]).length||(it.sizes||[]).length)){d.catNo=d.nm.desc;return}
+  d.cat=it.id;d.av={};d.avo={};d.size='';d.otherSize='';const src=String(d.nm.spec||'').trim()||g.items.filter(o=>d.sel[o.key]).map(o=>o.desc+' '+(o.spec||'')).join(' , ');const gv=varGuess(it,src);
+  for(const a of it.attrs||[]) if(gv.vals[a.name]) d.av[a.name]=gv.vals[a.name];if(gv.size&&varSizesFor(it,d).includes(gv.size)) d.size=gv.size;else d.size=simSizePick(it,d,src);if(!d.nm.unit&&it.unit) d.nm.unit=it.unit;if(!d.nm.cat&&it.category) d.nm.cat=it.category}
+function simConvBody(g,d){simAutoCat(g,d);const nm=d.nm;const ticked=g.items.filter(o=>d.sel[o.key]);const cl=simCatList(g);const ci=d.cat&&(D.itemMap||{})[d.cat];
   return `<p class="small muted">Tick the items that are <b>really the same</b> (e.g. only the Light class ones), give them one name and convert. Items not ticked stay as they are — do them next with their own name.</p>
    <div class="tw"><table class="t sim-t"><thead><tr><th>Same</th><th>Item as written</th><th>Unit</th><th>In use</th><th></th></tr></thead><tbody>${g.items.map(o=>{const on=!!d.sel[o.key];const du=on&&nm.unit&&o.unit!==nm.unit;const fk=simFk(o.key);const same=o.desc===nm.desc&&(o.spec||'')===nm.spec&&o.unit===nm.unit;
      return `<tr class="${on?'keep':''}"><td><input type="checkbox" data-act="simTick" data-k="${esc(o.key)}" ${on?'checked':''} aria-label="Same item"></td><td><b>${esc(o.desc)}</b> <small>${esc(o.spec||'')}</small><div><button type="button" class="linkish small" data-act="simUseName" data-k="${esc(o.key)}">use this name</button></div></td><td>${esc(o.unit)}</td><td class="small">${simUseTxt(o)}</td>
@@ -46,14 +53,14 @@ function simConvBody(g,d){const nm=d.nm;const ticked=g.items.filter(o=>d.sel[o.k
    <div class="sim-name"><h4>Common name for the ${ticked.length||''} ticked item${ticked.length===1?'':'s'}</h4>
     <div class="fields"><div class="f span2"><label for="sim-cat">Pick from the item catalogue <span class="muted small">(optional)</span></label><select class="inp" id="sim-cat" data-act-change="simCat"><option value="">— type it below, or choose a catalogue item —</option>${cl.near.length?`<optgroup label="Matching items">${cl.near.map(x=>`<option value="${esc(x.id)}" ${d.cat===x.id?'selected':''}>${esc(x.desc)} (${esc(x.unit||'')})</option>`).join('')}</optgroup>`:''}<optgroup label="All catalogue items">${cl.rest.map(x=>`<option value="${esc(x.id)}" ${d.cat===x.id?'selected':''}>${esc(x.desc)} (${esc(x.unit||'')})</option>`).join('')}</optgroup></select></div>
 </div>${ci?simAttrBox(ci,d):''}
-    <div class="fields"><div class="f"><label for="sim-desc">Item name *</label><input class="inp" id="sim-desc" data-bind="modal.d.nm.desc" data-rerender="1" value="${esc(nm.desc)}" placeholder="e.g. GI Pipe"></div>
+    <div class="fields"><div class="f"><label for="sim-desc">Item name *</label><input class="inp" id="sim-desc" data-bind="modal.d.nm.desc" data-act-change="simDescTyped" data-rerender="1" value="${esc(nm.desc)}" placeholder="e.g. GI Pipe"></div>
      <div class="f span2"><label for="sim-spec">Specification</label><input class="inp" id="sim-spec" data-bind="modal.d.nm.spec" data-rerender="1" value="${esc(nm.spec)}" placeholder="e.g. 40 mm, Class Light, IS 1239, Screwed & socketed"></div>
      <div class="f"><label for="sim-unit">Unit *</label><input class="inp" id="sim-unit" list="pr-units-sim" data-bind="modal.d.nm.unit" data-rerender="1" value="${esc(nm.unit)}"><datalist id="pr-units-sim">${['Mtr','Nos','Kg','MT','Bag','Set','Length','Cum','Sqm','Ltr'].map(u=>`<option value="${u}">`).join('')}</datalist></div></div></div>`}
 {const prev=v6Modal;v6Modal=function(m,busy){if(!m||m.type!=='simConv') return prev.apply(this,arguments);const g=simGroups().groups.find(x=>x.id===m.d.gid);if(!g) return wrap('Similar items','<p class="muted">Already tidied.</p>','<button class="btn" data-act="closeModal">Close</button>');
   const n=g.items.filter(o=>m.d.sel[o.key]).length;
   return wrap(`${icon('search')} Similar items — one name`,simConvBody(g,m.d),`<button class="btn" data-act="simNotSame" data-g="${esc(g.id)}">Not the same items</button><button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="simConvSave" ${busy} ${n?'':'disabled'}>${icon('check')} Convert ${n||''} into this name</button>`,'wide')}}
 A.simTick=d=>{const m=ui.modal.d;m.sel[d.k]=!m.sel[d.k];if(m.sel[d.k]&&!m.nm.desc){const g=simGroups().groups.find(x=>x.id===m.gid);const o=g&&g.items.find(x=>x.key===d.k);if(o) Object.assign(m.nm,{desc:o.desc,spec:o.spec||'',unit:o.unit,cat:o.cat||''})}render()};
-A.simUseName=d=>{const m=ui.modal.d;const g=simGroups().groups.find(x=>x.id===m.gid);const o=g&&g.items.find(x=>x.key===d.k);if(!o) return;Object.assign(m.nm,{desc:o.desc,spec:o.spec||'',unit:o.unit,cat:o.cat||''});m.sel[o.key]=true;m.cat='';m.size='';render()};
+A.simUseName=d=>{const m=ui.modal.d;const g=simGroups().groups.find(x=>x.id===m.gid);const o=g&&g.items.find(x=>x.key===d.k);if(!o) return;Object.assign(m.nm,{desc:o.desc,spec:o.spec||'',unit:o.unit,cat:o.cat||''});m.sel[o.key]=true;m.cat='';m.catNo='';m.size='';render()};
 // 9.46.5: all the choices of the catalogue item (material, class, ends, IS, dia …) as in a demand; they write the specification
 function simAttrBox(it,d){const sizes=varSizesFor(it,d);const sel=(id,act,data,opts,v)=>`<select class="inp sm" id="${id}" data-act-change="${act}" ${data}><option value="">— choose —</option>${opts.map(o=>`<option value="${esc(o)}" ${v===o?'selected':''}>${esc(o)}</option>`).join('')}<option value="__other" ${v==='__other'?'selected':''}>Others…</option></select>`;
   const cols=(it.attrs||[]).map((a,k)=>{if(!varShowAttr(it,d,a)) return '';const v=(d.av||{})[a.name]||'';const os=varOptsFor(it,d,a);const list=v&&v!=='__other'&&!os.includes(v)?os.concat([v]):os;
@@ -65,7 +72,7 @@ CH.simCat=el=>{const m=ui.modal.d;m.cat=el.value;m.size='';m.av={};m.avo={};m.ot
   if(it){m.nm.desc=it.desc;m.nm.unit=it.unit||m.nm.unit;m.nm.cat=it.category||'';
     // start from what the ticked items say (e.g. GI, Class Light, 40 mm)
     const g=simGroups().groups.find(x=>x.id===m.gid);const src=[m.nm.spec].concat(g?g.items.filter(o=>m.sel[o.key]).map(o=>o.desc+' '+(o.spec||'')):[]).join(' , ');const gv=varGuess(it,src);
-    for(const a of it.attrs||[]) if(gv.vals[a.name]) m.av[a.name]=gv.vals[a.name];if(gv.size&&varSizesFor(it,m).includes(gv.size)) m.size=gv.size;
+    for(const a of it.attrs||[]) if(gv.vals[a.name]) m.av[a.name]=gv.vals[a.name];if(gv.size&&varSizesFor(it,m).includes(gv.size)) m.size=gv.size;else m.size=simSizePick(it,m,src);
     if((it.attrs||[]).length||(it.sizes||[]).length) simSpecSync(it,m);else if(it.spec) m.nm.spec=it.spec}render()};
 CH.simAv=el=>{const m=ui.modal.d;const it=(D.itemMap||{})[m.cat];const a=it&&it.attrs[+el.dataset.a];if(!a) return;m.av=m.av||{};m.av[a.name]=el.value;
   if(it.rel&&it.rel.by===a.name){for(const b of it.attrs){if(b===a) continue;const v=m.av[b.name];if(v&&(!varShowAttr(it,m,b)||v!=='__other'&&!varOptsFor(it,m,b).includes(v))) m.av[b.name]=''}if(m.size&&m.size!=='__other'&&!varSizesFor(it,m).includes(m.size)) m.size=''}
@@ -101,3 +108,5 @@ Object.assign(ACT_PERM,{simItem:['masters_items'],simConvSave:['masters_items'],
 {const prev=navItems;navItems=function(){const n=prev();if(ui.role==='hq'&&viewAllowed('simnames')){const i=n.findIndex(x=>x.v==='finditems');let c=0;try{c=simLive().length}catch(e){}n.splice(i>=0?i+1:n.length,0,{v:'simnames',l:'Tidy item names',i:'layers',b:c})}return n}}
 {const prev=vFind;vFind=function(){const h=prev.apply(this,arguments);if(ui.role!=='hq'||!can('masters_items')) return h;let c=0;try{c=simLive().length}catch(e){}
   return h.replace('</div>',`</div>`).replace(/(<div class="toolbar"><div class="search-inp grow">[\s\S]*?<\/div>)/,`$1<button class="btn" data-act="go" data-v="simnames">${icon('layers')} Tidy item names${c?` <span class="badge">${c}</span>`:''}</button>`)}}
+
+CH.simDescTyped=el=>{const m=ui.modal&&ui.modal.d;if(!m) return;const it=m.cat&&(D.itemMap||{})[m.cat];if(!it||norm(it.desc)!==norm(m.nm.desc)){m.cat='';m.catNo=''}render()};
