@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.46.4':'Similar item names: tick the items that are really the same and give them one common name — typed, taken from one of them, or picked from the item catalogue (with its size); the rest of the group stays for its own name',
   '9.46.3':'Tidy item names is always reachable: Masters → Tidy item names (with the number of groups) and a button on Find items',
   '9.46.2':'Typing in rate, quantity and other boxes no longer drops the cursor after each key',
   '9.46.1':'Rates from the bill: choose the unit on the bill (Kg, MT …) and the billed quantity — the rate per ordered unit is worked out (e.g. 2500 Kg @ ₹7.04 = ₹352 per Bag) and the bill is kept on the PO',
