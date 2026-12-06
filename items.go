@@ -108,6 +108,7 @@ func hItemRename(w http.ResponseWriter, r *http.Request, u *User) {
 		From, To itemName
 		Dry      bool
 		Factor   float64
+		Project  string // 9.46.8: only this site's records (its stock, receipts, issues, consumption, demands)
 	}
 	if !readJSON(w, r, &req, 1<<14) {
 		return
@@ -167,6 +168,20 @@ func hItemRename(w http.ResponseWriter, r *http.Request, u *User) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
+	// a site's records: those of the site, and transfers going out of it (else its stock would split)
+	inSite := func(m map[string]any) bool {
+		return req.Project == "" || str(m, "projectId") == req.Project || str(m, "fromProjectId") == req.Project
+	}
+	if req.Project != "" {
+		if st.Cols["projects"][req.Project] == nil {
+			fail(w, 400, "Unknown site.")
+			return
+		}
+		if !inScope(u, req.Project) {
+			fail(w, 403, "That site is not yours.")
+			return
+		}
+	}
 	type change struct {
 		col, id string
 		data    map[string]any
@@ -175,7 +190,7 @@ func hItemRename(w http.ResponseWriter, r *http.Request, u *User) {
 	lines := 0
 	for _, col := range renameLineCols {
 		for id, d := range st.Cols[col] {
-			if d == nil || d.Deleted || d.Data == nil {
+			if d == nil || d.Deleted || d.Data == nil || !inSite(d.Data) {
 				continue
 			}
 			ls := anyList(d.Data["lines"])
@@ -208,7 +223,7 @@ func hItemRename(w http.ResponseWriter, r *http.Request, u *User) {
 	}
 	for _, col := range renameDocCols {
 		for id, d := range st.Cols[col] {
-			if d == nil || d.Deleted || !match(d.Data) {
+			if d == nil || d.Deleted || !match(d.Data) || !inSite(d.Data) {
 				continue
 			}
 			nd := fix(d.Data)
@@ -232,7 +247,7 @@ func hItemRename(w http.ResponseWriter, r *http.Request, u *User) {
 		st.Cols[c.col][c.id] = &Doc{Rev: st.Rev, Data: c.data}
 	}
 	st.Audit = append(st.Audit, AuditEntry{At: time.Now().UnixMilli(), User: u.Username, Name: u.Name, Col: "items", ID: "", Op: "update", Ref: clip(req.From.Desc+" "+req.From.Spec+" ("+req.From.Unit+")", 120),
-		Keys: clip("corrected to "+req.To.Desc+" "+req.To.Spec+" ("+req.To.Unit+")"+map[bool]string{true: " · category " + req.To.Cat}[req.To.Cat != ""]+map[bool]string{true: " · converted 1 " + req.From.Unit + " = " + strconv.FormatFloat(req.Factor, 'f', -1, 64) + " " + req.To.Unit}[conv], 200)})
+		Keys: clip(map[bool]string{true: "at " + str(docData("projects", req.Project), "name") + " only: "}[req.Project != ""]+"corrected to "+req.To.Desc+" "+req.To.Spec+" ("+req.To.Unit+")"+map[bool]string{true: " · category " + req.To.Cat}[req.To.Cat != ""]+map[bool]string{true: " · converted 1 " + req.From.Unit + " = " + strconv.FormatFloat(req.Factor, 'f', -1, 64) + " " + req.To.Unit}[conv], 200)})
 	if err := saveLocked(); err != nil {
 		fail(w, 500, "The server could not save to disk: "+err.Error())
 		return
