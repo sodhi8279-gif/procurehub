@@ -24,8 +24,8 @@ function poApprovalCard(po){const a=poAppr(po);if(!a||po.status==='cancelled') r
 
 // signature block at the foot of the PO document
 function poSignBlock(po){const a=poAppr(po);
-  if(a&&a.status==='approved'&&a.sign) return `<td style="text-align:right;vertical-align:bottom">For ${esc(company())}<br><img src="/files/${esc(a.sign)}" alt="" style="height:78px;max-width:220px;object-fit:contain;margin:4px 0"><br><b>${esc(a.byName||'')}</b><br>${esc(a.designation||'Authorised signatory')}<br><span style="color:#465A6D">Approved ${fd(msDate(a.at))}</span></td>`;
-  return `<td style="text-align:right">For ${esc(company())}<br><br><br>Authorised signatory</td>`}
+  if(a&&a.status==='approved'&&a.sign) return `<td style="text-align:right;vertical-align:bottom">For ${esc(coOfPo(po).name)}<br><img src="/files/${esc(a.sign)}" alt="" style="height:78px;max-width:220px;object-fit:contain;margin:4px 0"><br><b>${esc(a.byName||'')}</b><br>${esc(a.designation||'Authorised signatory')}<br><span style="color:#465A6D">Approved ${fd(msDate(a.at))}</span></td>`;
+  return `<td style="text-align:right">For ${esc(coOfPo(po).name)}<br><br><br>Authorised signatory</td>`}
 function poDraftMark(po){const a=poAppr(po);if(!a||a.status==='approved'||po.status==='cancelled') return '';
   return `<div style="border:2px solid #C0392B;color:#C0392B;font-weight:800;text-align:center;padding:8px;margin-bottom:12px;letter-spacing:.06em">DRAFT — NOT APPROVED — NOT VALID FOR SUPPLY</div>`}
 

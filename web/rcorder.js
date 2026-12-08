@@ -51,7 +51,7 @@ A.rcSave=async()=>{const m=ui.modal,d=m.d;const v=vend(d.vendorId);if(!v) return
   const quote={rates,gstRates,gst:18,freight:0,charges:[],deliveryDays:d.deliveryDays?num(d.deliveryDays):'',payment:d.payment||v.payment||'',remarks:bill?'Direct order — rate as per bill':'Direct order at agreed / last rates'+(d.why?' — '+d.why:''),at:Date.now()};
   let created=null;const ok=await run(async()=>{const r=await createRfq({lines:d.lines,vendorIds:[v.id],dueDate:today(),deliveryMode:d.deliveryMode,notes:'Direct order — '+from},
       {direct:true,directNote:d.why||'',quotes:{[v.id]:quote},award,status:'approved',approvedAt:Date.now(),approvedBy:ui.uid||null,approvalNote:bill?'Direct order — rate as per bill at receipt':'Direct order at agreed / last rates'+(d.why?' — '+d.why:'')});
-    created=await generatePOs({id:r.id,no:r.no,lines:d.lines,quotes:{[v.id]:quote},award,deliveryMode:d.deliveryMode,...(bill?{rateOpen:true,expRates}:{})});return created},'Purchase order made');
+    created=await generatePOs({id:r.id,no:r.no,companyId:d.companyId||'',lines:d.lines,quotes:{[v.id]:quote},award,deliveryMode:d.deliveryMode,...(bill?{rateOpen:true,expRates}:{})});return created},'Purchase order made');
   if(ok){closeModal();ui.sel={};const po=created&&created[0];if(po){const p=S.pos.find(x=>x.no===po.no);toast(po.no+' to '+v.name+' made — send it to the dealer.');if(p) go('po',p.id);else render()}}};
 
 // vendor page: agreed rates

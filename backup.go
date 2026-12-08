@@ -393,7 +393,7 @@ func buildWorkbookLocked() []xSheet {
 	}
 	sheets = append(sheets, xSheet{"Quotations", rows})
 	// POs
-	rows = [][]any{{"PO no", "Date", "Vendor", "RFQ", "Delivery", "Item", "Specification", "HSN", "Category", "Qty", "Unit", "Rate", "GST %", "GST amount", "Amount excl GST", "Amount incl GST", "Received", "Balance", "PO status"}}
+	rows = [][]any{{"PO no", "Company", "Date", "Vendor", "RFQ", "Delivery", "Item", "Specification", "HSN", "Category", "Qty", "Unit", "Rate", "GST %", "GST amount", "Amount excl GST", "Amount incl GST", "Received", "Balance", "PO status"}}
 	for _, x := range liveLocked("pos") {
 		p := x.D
 		recvd, _ := p["received"].(map[string]any)
@@ -413,7 +413,7 @@ func buildWorkbookLocked() []xSheet {
 			if str(p, "status") == "cancelled" {
 				ps = "Cancelled"
 			}
-			rows = append(rows, []any{str(p, "no"), str(p, "date"), str(p, "vendorName"), str(p, "rfqNo"), mode, str(l, "desc"), str(l, "spec"), str(l, "hsn"), catName(str(l, "cat")), q, str(l, "unit"), rate, gst, q * rate * gst / 100, q * rate, q * rate * (1 + gst/100), rc, q - rc, ps})
+			rows = append(rows, []any{str(p, "no"), companyName(str(p, "companyId")), str(p, "date"), str(p, "vendorName"), str(p, "rfqNo"), mode, str(l, "desc"), str(l, "spec"), str(l, "hsn"), catName(str(l, "cat")), q, str(l, "unit"), rate, gst, q * rate * gst / 100, q * rate, q * rate * (1 + gst/100), rc, q - rc, ps})
 		}
 	}
 	sheets = append(sheets, xSheet{"Purchase orders", rows})

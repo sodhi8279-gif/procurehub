@@ -143,7 +143,7 @@ A.emgSave=async()=>{const m=ui.modal;const d=m.d;
   let co;try{co=chargesOut(d)}catch(e){toast(errMsg(e),'err');return}
   const dd=String(d.deliveryDays).trim()===''?null:num(d.deliveryDays);
   const body=Object.assign({projectId:d.projectId,vendorId:d.vendorId,date:d.date||today(),requestedBy:d.requestedBy,reason:d.reason,quoteRef:d.quoteRef,quoteDate:d.quoteDate,files:d.files||[],
-    deliveryDays:dd||0,expectedDate:addDays(d.date||today(),dd||0),payment:d.payment,payMode:d.payMode||'',payRef:d.payMode&&!['Cash','Credit'].includes(d.payMode)?String(d.payRef||'').trim():'',freight:num(d.freight),terms:S.config.poTerms||DEFAULT_TERMS,lines,shipped:!!d.shipped,vehicle:d.vehicle,driver:d.driver,lrNo:d.lrNo,indentId:d.fromIndent||''},co);
+    deliveryDays:dd||0,expectedDate:addDays(d.date||today(),dd||0),payment:d.payment,payMode:d.payMode||'',payRef:d.payMode&&!['Cash','Credit'].includes(d.payMode)?String(d.payRef||'').trim():'',freight:num(d.freight),terms:(d.companyId&&d.companyId!=='main'&&coById(d.companyId).terms)||S.config.poTerms||DEFAULT_TERMS,companyId:d.companyId&&d.companyId!=='main'?d.companyId:'',lines,shipped:!!d.shipped,vehicle:d.vehicle,driver:d.driver,lrNo:d.lrNo,indentId:d.fromIndent||''},co);
   const res=await run(()=>api('/api/emergency',body));if(!res||!res.poId) return;
   closeModal();toast(`Emergency purchase saved: ${d.fromIndent?'against '+res.mrNo:res.mrNo} for ${projCode(d.projectId)}, ${res.poNo}${res.approval==='pending'?' (waiting for approval by the Director (Procurement))':''} and delivery ${res.ddNo} to site.`);
   for(let i=0;i<30&&!S.pos.some(p=>p.id===res.poId);i++) await sleep(150);go('po',res.poId)};

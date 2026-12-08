@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.47.0"
+const appVersion = "9.48.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -131,6 +131,7 @@ var (
 	idRe       = regexp.MustCompile(`^[A-Za-z0-9_.:@+~-]{1,200}$`)
 	usernameRe = regexp.MustCompile(`^[a-z0-9._-]{3,40}$`)
 	prefixRe   = regexp.MustCompile(`^[A-Z]{1,6}$`)
+	seriesRe   = regexp.MustCompile(`^[A-Z]{1,6}(-[A-Z0-9]{1,6})?$`) // PO-RGI: a PO series of another company
 	fyRe       = regexp.MustCompile(`^\d{2}-\d{2}$`)
 	fileIDRe   = regexp.MustCompile(`^[a-f0-9]{24}\.(jpg|png|webp|pdf|xlsx|docx)$`)
 )
@@ -1382,7 +1383,7 @@ func hCounter(w http.ResponseWriter, r *http.Request, u *User) {
 	if !readJSON(w, r, &req, 1<<12) {
 		return
 	}
-	if !prefixRe.MatchString(req.Prefix) || !fyRe.MatchString(req.FY) {
+	if !seriesRe.MatchString(req.Prefix) || !fyRe.MatchString(req.FY) {
 		fail(w, 400, "Invalid number series.")
 		return
 	}
@@ -1391,7 +1392,7 @@ func hCounter(w http.ResponseWriter, r *http.Request, u *User) {
 		return
 	}
 	if u.Role == "hq" {
-		perm := map[string][]string{"MR": {"raise_demand"}, "RFQ": {"rfq_create"}, "PO": {"po_issue"}, "DD": {"po_issue"}, "GRN": {"store"}, "DC": {"store"}, "TR": {"store"}, "JW": {"store", "po_issue"}, "JC": {"store", "po_issue"}, "STI": {"store", "po_issue"}, "CR": {"sitestock_edit"}, "OS": {"store", "sitestock_edit"}, "RTV": {"store", "sitestock_edit", "po_issue"}, "CP": {"cash_spend"}}[req.Prefix]
+		perm := map[string][]string{"MR": {"raise_demand"}, "RFQ": {"rfq_create"}, "PO": {"po_issue"}, "DD": {"po_issue"}, "GRN": {"store"}, "DC": {"store"}, "TR": {"store"}, "JW": {"store", "po_issue"}, "JC": {"store", "po_issue"}, "STI": {"store", "po_issue"}, "CR": {"sitestock_edit"}, "OS": {"store", "sitestock_edit"}, "RTV": {"store", "sitestock_edit", "po_issue"}, "CP": {"cash_spend"}}[strings.SplitN(req.Prefix, "-", 2)[0]]
 		if perm != nil {
 			if err := need(u, perm...); err != nil {
 				fail(w, 403, err.Error())

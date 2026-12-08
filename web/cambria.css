@@ -132,3 +132,15 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .sim-attrs{margin:4px 0 6px}
 .sim-st{display:block;white-space:nowrap}.sim-st b{font-weight:600}
 .sf-scope{margin:0 0 12px;padding:10px 12px;border:1px solid #c9d8f5;background:#f6f9ff;border-radius:10px}
+/* companies (9.48.0) */
+.co-tag{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:6px;font-size:10.5px;font-weight:700;letter-spacing:.03em;background:#e9eef2;color:#3b5266;vertical-align:middle}
+.co-tag.alt{background:#EDE7F6;color:#5B3A9A}
+.co-from{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;padding:3px 10px;border-radius:999px;background:#F3F0FA;color:#3f2f66;margin-right:4px}
+.co-from .link{font-size:12px}
+.co-bar{flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.co-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:10px}
+.co-opt{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px 14px;border:1.5px solid var(--line,#d9dfe7);border-radius:12px;background:#fff;cursor:pointer;font:inherit}
+.co-opt img{height:30px;max-width:110px;object-fit:contain;margin-bottom:4px}
+.co-opt small{color:#6a7b8c;font-size:11.5px}
+.co-opt.on{border-color:#1172C4;background:#EEF6FD;box-shadow:0 0 0 2px #1172C433}
+.co-f{margin-bottom:10px}

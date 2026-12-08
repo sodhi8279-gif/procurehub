@@ -78,6 +78,7 @@ type emgReq struct {
 	IndentID     string           `json:"indentId"` // bought against an existing demand
 	PayMode      string           `json:"payMode"`  // NEFT, RTGS, UPI, cheque, cash or credit (9.27.0)
 	PayRef       string           `json:"payRef"`   // UTR / cheque / transaction no.
+	CompanyID    string           `json:"companyId"` // the company the PO is issued from (9.48.0)
 }
 
 var emgDateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
@@ -302,7 +303,14 @@ func hEmergency(w http.ResponseWriter, r *http.Request, u *User) {
 	} else {
 		mrNo = nextNo("MR")
 	}
-	poNo, ddNo := nextNo("PO"), nextNo("DD")
+	if q.CompanyID == "main" {
+		q.CompanyID = ""
+	}
+	if q.CompanyID != "" && companyDoc(q.CompanyID) == nil {
+		fail(w, 400, "Choose the company the PO is issued from.")
+		return
+	}
+	poNo, ddNo := nextNo(poPrefix(q.CompanyID)), nextNo("DD")
 	payment := firstNonEmpty(q.Payment, str(v, "payment"))
 
 	var indLines, poLines, ddLines []any
@@ -415,6 +423,9 @@ func hEmergency(w http.ResponseWriter, r *http.Request, u *User) {
 		"deliveryDays": "", "payment": payment, "freight": r2(q.Freight), "charges": charges, "roundOff": r2(q.RoundOff), "roundAuto": q.RoundAuto,
 		"terms": q.Terms, "lines": poLines, "received": map[string]any{}, "status": "issued", "at": now, "createdBy": u.ID, "createdByName": u.Name,
 		"payMode": payModeOf(q.PayMode), "payRef": trimTo(q.PayRef, 60)}
+	if q.CompanyID != "" {
+		po["companyId"] = q.CompanyID
+	}
 	if q.DeliveryDays > 0 {
 		po["deliveryDays"] = q.DeliveryDays
 	}
