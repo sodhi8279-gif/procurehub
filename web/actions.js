@@ -315,6 +315,9 @@ async function generatePOs(r){
   }
   await updDoc('rfqs',r.id,{status:'ordered',poIds,orderedAt:Date.now()});return created;
 }
+A.poRemarks=()=>{const po=poOf();if(!po) return;const appr=typeof poIsApproved==='function'&&poIsApproved(po)&&poApprovalOn();
+  confirmBox({title:'Remarks · '+po.no,body:`<p class="small muted">These remarks are printed on the purchase order, above the terms &amp; conditions, and go to the vendor with the email / print.${appr?' <b>This PO is already approved — changing the remarks sends it for approval again.</b>':''}</p>`,note:'Remarks',noteArea:true,noteVal:po.remarks||'',notePh:'e.g. Supply with MTC. Unload at site gate 2. Contact Mr. Sharma before dispatch.',yes:'Save remarks',
+  onYes:async m=>{const t=String(m.noteVal||'').trim().slice(0,2000);if(t===String(po.remarks||'').trim()){closeModal();return}if(await run(()=>updDoc('pos',po.id,{remarks:t}),t?'Remarks saved on '+po.no:'Remarks removed from '+po.no)) closeModal()}})};
 A.editPoGst=()=>{const po=poOf();if(!po) return;const gst={},hsn={};for(const l of po.lines){gst[l.key]=String(num(l.gst));hsn[l.key]=l.hsn||itemHsn(l.desc)||''}openModal({type:'poGst',poId:po.id,d:{gst,hsn,learn:true}})};
 A.savePoGst=async()=>{const m=ui.modal;const po=S.pos.find(p=>p.id===m.poId);if(!po) return;const d=m.d;
   for(const l of po.lines){const g=num(d.gst[l.key]);if(String(d.gst[l.key]??'').trim()===''||!(g>=0&&g<=100)){toast(`GST % for ${l.desc} must be between 0 and 100.`,'err');return}}

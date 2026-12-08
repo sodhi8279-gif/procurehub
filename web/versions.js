@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.47.0':'Purchase orders: Add remarks — printed on the PO above the terms, and sent with the email / print',
   '9.46.8':'Convert on a site\'s stock: change the item only at that site (its stock, receipts, issues, consumption, demands) or everywhere',
   '9.46.7':'Similar items and Find items name the store (HQ store or the site) holding each item and the quantity there',
   '9.46.6':'Similar item names: when the common name is a catalogue item (e.g. Pipe) its drop-downs (material, class, ends, IS code, size) come up by themselves, filled from the specification; fixed a screen error when a box changed while the screen was redrawn',
