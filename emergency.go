@@ -75,9 +75,9 @@ type emgReq struct {
 	Vehicle      string           `json:"vehicle"`
 	Driver       string           `json:"driver"`
 	LrNo         string           `json:"lrNo"`
-	IndentID     string           `json:"indentId"` // bought against an existing demand
-	PayMode      string           `json:"payMode"`  // NEFT, RTGS, UPI, cheque, cash or credit (9.27.0)
-	PayRef       string           `json:"payRef"`   // UTR / cheque / transaction no.
+	IndentID     string           `json:"indentId"`  // bought against an existing demand
+	PayMode      string           `json:"payMode"`   // NEFT, RTGS, UPI, cheque, cash or credit (9.27.0)
+	PayRef       string           `json:"payRef"`    // UTR / cheque / transaction no.
 	CompanyID    string           `json:"companyId"` // the company the PO is issued from (9.48.0)
 }
 
