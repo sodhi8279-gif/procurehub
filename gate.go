@@ -30,7 +30,7 @@ func gateHqCheck(u *User, op string, ex, patch, merged map[string]any) error {
 				return err
 			}
 			if gs := userGates(u); len(gs) > 0 && !containsStr(gs, str(merged, "gate")) {
-				return errors.New("You record entries only at " + strings.Join(gs, ", ") + ".")
+				return errors.New("You record entries only at " + gateNamesOf(gs) + ".")
 			}
 		} else if !can(u, "gate") {
 			// the store only acknowledges an entry (taken into store / returned)
@@ -121,4 +121,34 @@ func cleanGates(gs, perms []string) []string {
 		}
 	}
 	return out
+}
+
+// gateVisible: a gate executive limited to some sites still sees every site's name, and at the HQ
+// gate the store challans to all sites (what goes out of the HQ gate) (9.49.2)
+func gateVisible(u *User, col string, d *Doc) (bool, bool) {
+	if !can(u, "gate") {
+		return false, false
+	}
+	switch col {
+	case "projects":
+		return true, true
+	case "dispatches":
+		gs := userGates(u)
+		if (len(gs) == 0 || containsStr(gs, "HQ")) && str(d.Data, "type") == "store" {
+			return true, true
+		}
+	}
+	return false, false
+}
+
+// gateNames: "HQ, RGS LALRU FACTORY" for the gate ids of a gate executive
+func gateNamesOf(gs []string) string {
+	var out []string
+	for _, g := range gs {
+		if p := docData("projects", g); p != nil {
+			g = firstNonEmpty(str(p, "name"), str(p, "code"), g)
+		}
+		out = append(out, g)
+	}
+	return strings.Join(out, ", ")
 }

@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.49.1"
+const appVersion = "9.49.2"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -813,6 +813,9 @@ func visible(u *User, col, id string, d *Doc) bool {
 	if u.Role == "hq" {
 		if isAdmin(u) || d.Deleted || d.Data == nil {
 			return true
+		}
+		if ok, handled := gateVisible(u, col, d); handled {
+			return ok
 		}
 		switch col {
 		case "projects":
