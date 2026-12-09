@@ -47,7 +47,14 @@ Object.assign(VIEW_PERM,{infra:['fleet_view','fleet_edit','fuel','fleet_pay'],ve
 
 /* ---------- helpers ---------- */
 const FL_FUELS=['Diesel','Petrol','CNG','Other'];
-const FL_INFRA=['Batching plant','Concrete mixer','Excavator / JCB','Crane / Hydra','DG set','Dewatering pump','Compactor / roller','Welding set','Pipe cutting machine','Testing equipment','Site office / container','Labour camp','Shuttering','Scaffolding','Generator','Other'];
+const FL_INFRA_G=[['Plant & machinery',['Batching plant','Concrete mixer','Excavator / JCB','Crane / Hydra','DG set','Generator','Dewatering pump','Compactor / roller','Welding set','Pipe cutting machine','Testing equipment']],
+  ['Site set-up',['Containers','Sheds / Camps','IT','Site office / container','Labour camp']],['Formwork & access',['Shuttering','Scaffolding']]];
+const FL_INFRA=FL_INFRA_G.flatMap(g=>g[1]).concat(['Other']);
+// infrastructure type: a drop-down; "Other" lets one type a new type (9.48.1)
+function flInfraType(d){const known=FL_INFRA.filter(t=>t!=='Other');const custom=d.type&&!known.includes(d.type);const other=custom||d.typeOther;
+  return `<select class="inp" id="${fid('modal.d.type')}" data-act-change="flTypeSel"><option value="">— choose —</option>${FL_INFRA_G.map(g=>`<optgroup label="${esc(g[0])}">${g[1].map(t=>`<option value="${esc(t)}" ${d.type===t&&!other?'selected':''}>${esc(t==='IT'?'IT (computers, printers, CCTV, network)':t)}</option>`).join('')}</optgroup>`).join('')}<option value="__other" ${other?'selected':''}>Other — type it…</option></select>
+   ${other?`<input class="inp" style="margin-top:6px" id="f-modal-d-typeTxt" data-bind="modal.d.type" value="${esc(d.type||'')}" placeholder="type the infrastructure type">`:''}`}
+CH.flTypeSel=el=>{const v=el&&el.value;const m=ui.modal.d;if(v==='__other'){m.typeOther=true;if(FL_INFRA.includes(m.type)) m.type=''}else{m.typeOther=false;m.type=v||'';if(['IT','Containers','Sheds / Camps','Site office / container','Labour camp','Shuttering','Scaffolding'].includes(m.type)) m.fuelNeed='no';else if(['DG set','Generator','Excavator / JCB','Batching plant','Concrete mixer','Crane / Hydra','Compactor / roller'].includes(m.type)&&!m.fuelNeed) m.fuelNeed='yes'}render()};
 const FL_VEH=['Truck','Tipper / dumper','Tractor','Water tanker','Transit mixer','Pickup / tempo','Car / jeep','Motorcycle','Bus','JCB / backhoe','Crane','Other'];
 const FL_PAY=[['NEFT','NEFT'],['RTGS','RTGS'],['UPI','UPI'],['Cheque','Cheque'],['Cash','Cash']];
 const flPid=()=>ui.role==='site'?siteProject():(ui.f.flSite==='__hq'?'':(ui.f.flSite||''));
@@ -193,7 +200,7 @@ function mFlAsset(m,busy){const d=m.d,veh=d.kind==='vehicle';const types=veh?FL_
    ${ui.role==='hq'?flF('Site',flSel('modal.d.projectId',[{v:'',l:'HQ / common'}].concat(S.projects.filter(p=>p.active!==false).map(p=>({v:p.id,l:projLabel(p.id)}))),d.projectId||'')):''}
    ${veh?field('Registration no. *','modal.d.regNo',d.regNo,'placeholder="e.g. PB10 AB 1234" style="text-transform:uppercase"'):''}
    ${field(veh?'Name / description':'Name *','modal.d.name',d.name,`placeholder="${veh?'e.g. Tata 1613 tipper':'e.g. 30 cum batching plant'}"`)}
-   ${flF('Type',`<input class="inp" id="${fid('modal.d.type')}" data-bind="modal.d.type" list="fl-types" value="${esc(d.type||'')}" placeholder="choose or type"><datalist id="fl-types">${types.map(t=>`<option value="${esc(t)}">`).join('')}</datalist>`)}
+   ${flF('Type',veh?`<input class="inp" id="${fid('modal.d.type')}" data-bind="modal.d.type" list="fl-types" value="${esc(d.type||'')}" placeholder="choose or type"><datalist id="fl-types">${types.map(t=>`<option value="${esc(t)}">`).join('')}</datalist>`:flInfraType(d))}
    ${!veh?field('Serial / ID no.','modal.d.regNo',d.regNo,''):''}
    ${field('Make / model','modal.d.make',d.make,'')}${field('Capacity','modal.d.capacity',d.capacity,`placeholder="${veh?'e.g. 16 T, 10 cum':'e.g. 30 cum/hr, 125 kVA'}"`)}
    ${veh?'':`<div class="f full"><label>Needs fuel? <small class="muted">(e.g. generator, excavator, mixer — Yes; site office, container, electric motor — No)</small></label>${seg('flfneed',[['yes','Yes — fuel is issued for it'],['no','No fuel']],d.fuelNeed||'no','flFuelNeed')}</div>`}
@@ -211,7 +218,7 @@ function mFlAsset(m,busy){const d=m.d,veh=d.kind==='vehicle';const types=veh?FL_
    <div class="f full"><label>Status</label>${seg('flstat',[['working','Working'],['idle','Idle'],['repair','Under repair'],['off',d.own==='hired'?'Off hire':'Sold / scrapped']],d.status||'working','flStat')}</div>
    <div class="f full"><label for="${fid('modal.d.notes')}">Notes</label><textarea class="inp" id="${fid('modal.d.notes')}" data-bind="modal.d.notes" rows="2">${esc(d.notes||'')}</textarea></div></div>`,
    `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="flSaveAsset" ${busy}>${icon('check')} Save</button>`,'wide')}
-A.flSaveAsset=async()=>{const m=ui.modal,d=Object.assign({},m.d);const veh=d.kind==='vehicle';d.regNo=String(d.regNo||'').trim().toUpperCase();d.name=String(d.name||'').trim();
+A.flSaveAsset=async()=>{const m=ui.modal,d=Object.assign({},m.d);delete d.typeOther;d.type=String(d.type||'').trim();const veh=d.kind==='vehicle';d.regNo=String(d.regNo||'').trim().toUpperCase();d.name=String(d.name||'').trim();
   if(veh&&!d.regNo) return toast('Enter the registration number.','err');if(!veh&&!d.name) return toast('Enter the name.','err');
   if(veh) d.fuelNeed='yes';else if(d.fuelNeed==='yes'){if(!d.fuelType) return toast('Choose the fuel it uses.','err')}else{d.fuelNeed='no';d.fuelType='';d.meterType='none'}
   if(d.own==='hired'){if(!String(d.ownerName||'').trim()) return toast('Enter whom it is hired from.','err');if(!d.hireFrom) return toast('Enter the date of hire.','err');if(!(num(d.rent)>0)) return toast('Enter the monthly rent.','err');if(d.hireTo&&d.hireTo<d.hireFrom) return toast('The off-hire date is before the date of hire.','err')}
