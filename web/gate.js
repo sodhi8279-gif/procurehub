@@ -1,6 +1,6 @@
 'use strict';
 /* ================= GATE REGISTER AT HEADQUARTERS (9.49.0) =================
-   A Gate keeper post (HQ right "gate") records every consignment that comes in or goes out
+   A Gate executive post (HQ right "gate"; 9.49.1: the gates — HQ, factory, warehouse … — are set in his profile) records every consignment that comes in or goes out
    of the headquarters gate:
    - Inward  GI/26-27/0001: from a vendor against a PO (items still due are filled in), a return
      from a site, or anything else; vehicle, driver, challan / invoice no. and the items.
@@ -11,16 +11,23 @@
    The register can be filtered, printed and downloaded; each entry prints a gate slip. */
 S.gate=S.gate||[];
 {const prev=rebuild;rebuild=function(){S.gate=Object.entries(store.cols.gate||{}).map(([id,d])=>Object.assign({},d,{id}));return prev.apply(this,arguments)}}
-PERM_GROUPS.find(g=>/^Store/.test(g[0]))[1].push(['gate','Gate entries at HQ','Record inward and outward entries of material at the headquarters gate (the gate register)']);
-PERM_LABEL.gate='Gate entries at HQ';
-ROLE_PRESETS.push(['Gate keeper','Records every item coming in and going out at the headquarters gate: party, vehicle, driver, challan / invoice and quantities',['gate']]);
+PERM_GROUPS.find(g=>/^Store/.test(g[0]))[1].push(['gate','Gate entries','Record inward and outward entries of material at the gates given in the profile (HQ, factory, warehouse …)']);
+PERM_LABEL.gate='Gate entries';
+ROLE_PRESETS.push(['Gate executive','Headquarters staff at a gate (HQ, factory, warehouse …): records every item coming in and going out — party, vehicle, driver, challan / invoice and quantities',['gate']]);
+// 9.49.1: the gates; a gate executive's profile names the gate(s) he records at
+const GATE_STD=['HQ','Factory','Warehouse'];
+const myGates=()=>(ui.me&&ui.me.access&&ui.me.access.gates)||[];
+function gateNames(){const s=new Set(GATE_STD);for(const u of ui.users||[]) for(const g of (u.access&&u.access.gates)||[]) s.add(g);for(const g of S.gate) if(g.gate) s.add(g.gate);for(const g of myGates()) s.add(g);return [...s]}
+function gateCode(name){const w=String(name||'').toUpperCase().replace(/[^A-Z ]/g,'').trim();if(!w) return 'G';const parts=w.split(/\s+/);return (parts.length>1?parts.map(x=>x[0]).join(''):w).slice(0,parts.length>1?4:3)}
+const gateScope=()=>{const g=myGates();return (!isAdm()&&can('gate')&&g.length)?g:null};
 HQ_VIEWS.push('gate');VIEW_PERM.gate=['gate','store','reports'];
 TITLES.gate=['Gate register','Material coming in and going out at the headquarters gate'];
 Object.assign(ACT_PERM,{gateNew:'gate',gateSave:'gate',gateCancel:'gate',gateCancelGo:'gate',gateStoreIn:['store','gate'],gateReturned:['gate','store']});
 const gateOnly=()=>{const me=ui.me;if(!me||me.role!=='hq'||me.admin) return false;const ps=((me.access&&me.access.perms)||[]).filter(p=>p!=='gate');return can('gate')&&!ps.length};
 
 const GATE_DOCS=['Delivery challan','Tax invoice','Store challan (DC)','E-way bill','Gate pass','Returnable challan','Without document'];
-const gateLive=()=>S.gate.filter(g=>g.status!=='cancelled');
+const gateMine=()=>{const sc=gateScope();return sc?S.gate.filter(g=>sc.includes(g.gate)):S.gate};
+const gateLive=()=>gateMine().filter(g=>g.status!=='cancelled');
 // inward: in store yet? a GRN against the same PO made after the entry, or marked by the store
 function gateStore(g){if(g.dir!=='in') return null;if(g.storeAt) return {ok:true,ref:g.storeRef||'',by:g.storeByName||''};
   if(g.poId){const gr=S.grns.filter(x=>x.poId===g.poId&&(x.at||0)>=(g.at||0)-6*36e5).sort((a,b)=>(a.at||0)-(b.at||0))[0];if(gr) return {ok:true,ref:gr.no||'',grn:true}}
@@ -34,10 +41,11 @@ function nowHM(){const d=new Date();return String(d.getHours()).padStart(2,'0')+
 
 /* ---------- the register ---------- */
 function vGate(){const f=ui.f.gt||'today';const q=norm(ui.f.gq||'');const td=today();
-  let rows=S.gate.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.time||'').localeCompare(a.time||'')||(b.at||0)-(a.at||0));
+  let rows=gateMine().slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.time||'').localeCompare(a.time||'')||(b.at||0)-(a.at||0));
   const cnt={today:rows.filter(g=>g.date===td).length,in:rows.filter(g=>g.dir==='in').length,out:rows.filter(g=>g.dir==='out').length,
     atgate:rows.filter(g=>g.dir==='in'&&g.status!=='cancelled'&&!gateStore(g).ok).length,ret:rows.filter(g=>g.dir==='out'&&g.returnable&&!g.returnedAt&&g.status!=='cancelled').length};
   rows=rows.filter(g=>f==='today'?g.date===td:f==='in'?g.dir==='in':f==='out'?g.dir==='out':f==='atgate'?(g.dir==='in'&&g.status!=='cancelled'&&!gateStore(g).ok):f==='ret'?(g.dir==='out'&&g.returnable&&!g.returnedAt&&g.status!=='cancelled'):true);
+  const gts=[...new Set(gateMine().map(g=>g.gate).filter(Boolean))];if(ui.f.gg) rows=rows.filter(g=>g.gate===ui.f.gg);
   if(ui.f.gfrom) rows=rows.filter(g=>g.date>=ui.f.gfrom);if(ui.f.gto) rows=rows.filter(g=>g.date<=ui.f.gto);
   if(q) rows=rows.filter(g=>norm([g.no,g.party,g.vehicle,g.driver,g.docNo,g.poNo,g.dcNo,(g.lines||[]).map(l=>l.desc+' '+(l.spec||'')).join(' ')].join(' ')).includes(q));
   const ing=gateLive().filter(g=>g.date===td&&g.dir==='in').length,outg=gateLive().filter(g=>g.date===td&&g.dir==='out').length;
@@ -48,25 +56,25 @@ function vGate(){const f=ui.f.gt||'today';const q=norm(ui.f.gq||'');const td=tod
     <div class="kpi" data-tone="amber"><span class="k">At gate, not in store</span><span class="v ${cnt.atgate?'t-amber':''}">${cnt.atgate}</span><span class="d">inward not yet taken in</span></div>
     <div class="kpi"><span class="k">Returnable out</span><span class="v">${cnt.ret}</span><span class="d">to come back</span></div></div>
    <div class="toolbar">${seg('gt',[['today',`Today (${cnt.today})`],['in',`Inward (${cnt.in})`],['out',`Outward (${cnt.out})`],['atgate',`At gate (${cnt.atgate})`],['ret',`Returnable (${cnt.ret})`],['all','All']],f)}
-    <span class="small muted">From</span><input type="date" class="inp sm" style="max-width:150px" data-bind="f.gfrom" data-rerender="1" value="${esc(ui.f.gfrom||'')}" aria-label="From date"><span class="small muted">to</span><input type="date" class="inp sm" style="max-width:150px" data-bind="f.gto" data-rerender="1" value="${esc(ui.f.gto||'')}" aria-label="To date"></div>
+    <span class="small muted">From</span><input type="date" class="inp sm" style="max-width:150px" data-bind="f.gfrom" data-rerender="1" value="${esc(ui.f.gfrom||'')}" aria-label="From date"><span class="small muted">to</span><input type="date" class="inp sm" style="max-width:150px" data-bind="f.gto" data-rerender="1" value="${esc(ui.f.gto||'')}" aria-label="To date">${gts.length>1?`<span class="small muted">Gate</span>${seg('gg',[['','All gates'],...gts.map(g=>[g,g])],ui.f.gg||'')}`:''}</div>
    <section class="card">${rows.length?`<div class="tw"><table class="t gate-t"><thead><tr><th>Entry</th><th>Time</th><th>From / to</th><th>Vehicle · driver</th><th>Document</th><th>Items</th><th>Status</th></tr></thead><tbody>
-    ${rows.slice(0,300).map(g=>{const s=gateState(g);const ls=g.lines||[];return `<tr class="click" data-act="gateView" data-id="${g.id}"><td class="nowrap"><span class="gate-dir ${g.dir}">${g.dir==='in'?'IN':'OUT'}</span> <b class="mono">${esc(g.no||'')}</b></td><td class="nowrap small">${esc(gateTime(g))}</td>
+    ${rows.slice(0,300).map(g=>{const s=gateState(g);const ls=g.lines||[];return `<tr class="click" data-act="gateView" data-id="${g.id}"><td class="nowrap"><span class="gate-dir ${g.dir}">${g.dir==='in'?'IN':'OUT'}</span> <b class="mono">${esc(g.no||'')}</b>${g.gate?`<small class="muted block">${esc(g.gate)} gate</small>`:''}</td><td class="nowrap small">${esc(gateTime(g))}</td>
       <td><b>${esc(g.party||'')}</b>${g.poNo?`<small class="muted block">PO ${esc(g.poNo)}</small>`:g.dcNo?`<small class="muted block">${esc(g.dcNo)}</small>`:''}</td><td class="small">${esc(g.vehicle||'—')}${g.driver?`<small class="muted block">${esc(g.driver)}${g.phone?' · '+esc(g.phone):''}</small>`:''}</td>
       <td class="small">${esc(g.docType||'')}${g.docNo?` <span class="mono">${esc(g.docNo)}</span>`:''}</td><td class="small">${ls.slice(0,2).map(l=>`${esc(l.desc)}${l.spec?' '+esc(l.spec):''} — <b>${fq(num(l.qty))} ${esc(l.unit||'')}</b>`).join('<br>')}${ls.length>2?`<small class="muted block">+ ${ls.length-2} more</small>`:''}</td>
       <td><span class="chip ${s.t}">${esc(s.l)}</span>${g.returnable&&g.dir==='out'&&!g.returnedAt&&g.retDate?`<small class="muted block">by ${fd(g.retDate)}</small>`:''}</td></tr>`}).join('')}</tbody></table></div>${rows.length>300?`<p class="small muted" style="padding:8px 14px">Showing the latest 300 — use the dates or search to narrow.</p>`:''}`
     :`<div class="card-b">${emptyBox('','No gate entries here',can('gate')?'Record material coming in with <b>Inward entry</b> and going out with <b>Outward entry</b>.':'Entries made by the gate keeper appear here.')}</div>`}</section>`}
-A.gateXlsx=()=>{const rows=[['Entry no','In / out','Date','Time','From / to','Vehicle','Driver','Phone','Document','Doc no','Doc date','PO / challan','Item','Specification','Unit','Qty','Returnable','Return by','Status','Recorded by','Remarks']];
-  for(const g of S.gate.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.time||'').localeCompare(b.time||''))) for(const l of g.lines||[]) rows.push([g.no,g.dir==='in'?'Inward':'Outward',g.date,g.time||'',g.party,g.vehicle||'',g.driver||'',g.phone||'',g.docType||'',g.docNo||'',g.docDate||'',g.poNo||g.dcNo||'',l.desc,l.spec||'',l.unit||'',num(l.qty),g.returnable?'Yes':'',g.retDate||'',gateState(g).l,g.byName||'',g.remarks||'']);
+A.gateXlsx=()=>{const rows=[['Entry no','Gate','In / out','Date','Time','From / to','Vehicle','Driver','Phone','Document','Doc no','Doc date','PO / challan','Item','Specification','Unit','Qty','Returnable','Return by','Status','Recorded by','Remarks']];
+  for(const g of gateMine().slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.time||'').localeCompare(b.time||''))) for(const l of g.lines||[]) rows.push([g.no,g.gate||'',g.dir==='in'?'Inward':'Outward',g.date,g.time||'',g.party,g.vehicle||'',g.driver||'',g.phone||'',g.docType||'',g.docNo||'',g.docDate||'',g.poNo||g.dcNo||'',l.desc,l.spec||'',l.unit||'',num(l.qty),g.returnable?'Yes':'',g.retDate||'',gateState(g).l,g.byName||'',g.remarks||'']);
   saveXlsx('gate-register-'+today()+'.xlsx',[{name:'Gate register',rows}])};
-A.gatePrintReg=()=>{const f=ui.f.gt||'today';const td=today();let rows=S.gate.filter(g=>f==='today'?g.date===td:f==='in'?g.dir==='in':f==='out'?g.dir==='out':true);if(ui.f.gfrom) rows=rows.filter(g=>g.date>=ui.f.gfrom);if(ui.f.gto) rows=rows.filter(g=>g.date<=ui.f.gto);
+A.gatePrintReg=()=>{const f=ui.f.gt||'today';const td=today();let rows=gateMine().filter(g=>(!ui.f.gg||g.gate===ui.f.gg)).filter(g=>f==='today'?g.date===td:f==='in'?g.dir==='in':f==='out'?g.dir==='out':true);if(ui.f.gfrom) rows=rows.filter(g=>g.date>=ui.f.gfrom);if(ui.f.gto) rows=rows.filter(g=>g.date<=ui.f.gto);
   rows.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.time||'').localeCompare(b.time||''));const b='border:1px solid #bbb;padding:4px 6px;font-size:11.5px;vertical-align:top';
-  printHtml('Gate register',`<h2 style="margin:0">${esc(company())} — Gate register</h2><p style="margin:4px 0 10px;font-size:12px">${f==='today'?'Today, '+fd(td):[ui.f.gfrom&&'From '+fd(ui.f.gfrom),ui.f.gto&&'to '+fd(ui.f.gto)].filter(Boolean).join(' ')||'All entries'} · ${rows.length} entries</p>
+  printHtml('Gate register',`<h2 style="margin:0">${esc(company())} — Gate register${ui.f.gg?' · '+esc(ui.f.gg)+' gate':(gateScope()?' · '+esc(gateScope().join(', '))+' gate':'')}</h2><p style="margin:4px 0 10px;font-size:12px">${f==='today'?'Today, '+fd(td):[ui.f.gfrom&&'From '+fd(ui.f.gfrom),ui.f.gto&&'to '+fd(ui.f.gto)].filter(Boolean).join(' ')||'All entries'} · ${rows.length} entries</p>
    <table style="border-collapse:collapse;width:100%"><tr>${['Entry','Date · time','From / to','Vehicle · driver','Document','Items','Status'].map(h=>`<th style="${b};background:#eee;text-align:left">${h}</th>`).join('')}</tr>
    ${rows.map(g=>`<tr><td style="${b}"><b>${g.dir==='in'?'IN':'OUT'}</b> ${esc(g.no)}</td><td style="${b}">${esc(gateTime(g))}</td><td style="${b}">${esc(g.party)}${g.poNo?'<br>PO '+esc(g.poNo):g.dcNo?'<br>'+esc(g.dcNo):''}</td><td style="${b}">${esc(g.vehicle||'')}${g.driver?'<br>'+esc(g.driver):''}</td><td style="${b}">${esc(g.docType||'')} ${esc(g.docNo||'')}</td><td style="${b}">${(g.lines||[]).map(l=>`${esc(l.desc)}${l.spec?' '+esc(l.spec):''} — ${fq(num(l.qty))} ${esc(l.unit||'')}`).join('<br>')}</td><td style="${b}">${esc(gateState(g).l)}</td></tr>`).join('')}</table>`)};
 
 /* ---------- new entry ---------- */
 const gateBlank=()=>({desc:'',spec:'',unit:'Nos',qty:''});
-A.gateNew=d=>{const dir=d&&d.dir==='out'?'out':'in';openModal({type:'gateNew',d:{dir,date:today(),time:nowHM(),src:'',poId:'',dcId:'',party:'',vehicle:'',driver:'',phone:'',docType:dir==='in'?'Delivery challan':'Gate pass',docNo:'',docDate:'',returnable:false,retDate:'',purpose:'',remarks:'',photos:[],lines:[gateBlank()]}})};
+A.gateNew=d=>{const dir=d&&d.dir==='out'?'out':'in';const gs=gateScope()||gateNames();openModal({type:'gateNew',d:{gate:(ui.f.gg&&gs.includes(ui.f.gg))?ui.f.gg:gs[0],dir,date:today(),time:nowHM(),src:'',poId:'',dcId:'',party:'',vehicle:'',driver:'',phone:'',docType:dir==='in'?'Delivery challan':'Gate pass',docNo:'',docDate:'',returnable:false,retDate:'',purpose:'',remarks:'',photos:[],lines:[gateBlank()]}})};
 // open POs to the central store, and store challans not yet out of the gate
 function gatePoOpts(){return S.pos.filter(p=>p.status!=='cancelled'&&!p.closed&&toStore(p)&&poProgress(p).pct<1-1e-9&&!(p.approval&&p.approval.status&&p.approval.status!=='approved')).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,200)}
 function gateDcOpts(){const out=new Set(S.gate.filter(g=>g.dcId&&g.status!=='cancelled').map(g=>g.dcId));const since=addDays(today(),-45);
@@ -78,6 +86,7 @@ CH.gateSrc=el=>{const m=ui.modal.d;const v=el.value;
 A.gateDir=d=>{const m=ui.modal.d;if(m.dir===d.val) return;Object.assign(m,{dir:d.val,poId:'',dcId:'',docType:d.val==='in'?'Delivery challan':'Gate pass',docNo:'',lines:[gateBlank()],returnable:false});render()};
 A.gateLineAdd=()=>{ui.modal.d.lines.push(gateBlank());render();setTimeout(()=>{const el=document.getElementById('gt-d-'+(ui.modal.d.lines.length-1));el&&el.focus()},30)};
 A.gateLineDel=d=>{const ls=ui.modal.d.lines;ls.splice(+d.i,1);if(!ls.length) ls.push(gateBlank());render()};
+A.gateGate=d=>{ui.modal.d.gate=d.val;render()};
 A.gateRet=d=>{ui.modal.d.returnable=d.val==='1';render()};
 CH.gateItem=el=>{const i=+el.dataset.i;const l=ui.modal.d.lines[i];const it=D.itemMap&&D.itemMap[slug(l.desc)];if(it&&!l.unitSet) l.unit=it.unit||l.unit;render()};
 function gateModal(m){const d=m.d;const busy=ui.busy?'disabled':'';const inw=d.dir==='in';
@@ -85,6 +94,7 @@ function gateModal(m){const d=m.d;const busy=ui.busy?'disabled':'';const inw=d.d
     :`<select class="inp" id="gt-src" data-act-change="gateSrc"><option value="">— not against a store challan (repair, return to vendor, scrap, other) —</option>${gateDcOpts().map(x=>`<option value="${x.id}" ${d.dcId===x.id?'selected':''}>${esc(x.no)} · to ${esc(projName(x.projectId))} · ${fd(x.date)}</option>`).join('')}</select>`;
   const items=catalogItems().slice(0,3000);
   return wrap(inw?'Inward entry at the gate':'Outward entry at the gate',`<div class="row" style="margin-bottom:10px">${seg('gdir',[['in','Inward — coming in'],['out','Outward — going out']],d.dir,'gateDir')}</div>
+   ${(()=>{const gs=gateScope()||gateNames();return gs.length>1?`<div class="f full" style="margin-bottom:8px"><label>Gate</label>${seg('ggate',gs.map(g=>[g,g]),d.gate,'gateGate')}</div>`:`<p class="small muted" style="margin:0 0 8px">Gate: <b>${esc(d.gate||gs[0])}</b></p>`})()}
    <div class="fields"><div class="f full"><label for="gt-src">${inw?'Against purchase order':'Against store challan'}</label>${srcSel}<small class="muted">${inw?'Choosing a PO fills in the vendor and the items still due; change the quantities to what actually came.':'Choosing a challan fills in the site, vehicle and items.'}</small></div>
     ${field('Date','modal.d.date',d.date,'type="date"')}${field('Time','modal.d.time',d.time,'type="time"')}
     ${field(inw?'Received from (vendor / site / person) *':'Sent to (site / vendor / person) *','modal.d.party',d.party,'list="gt-parties" placeholder="'+(inw?'e.g. Sharma Traders':'e.g. AFD-Manali site')+'"')}
@@ -108,8 +118,9 @@ A.gateSave=async()=>{const d=ui.modal.d;const lines=d.lines.map(l=>({desc:String
   if(!lines.length) return toast('Add the items.','err');const bad=lines.find(l=>!l.desc||!(l.qty>0));if(bad) return toast(bad.desc?'Enter the quantity of '+bad.desc+'.':'Every item needs a name.','err');
   if(d.dir==='out'&&d.returnable&&!d.retDate) return toast('Enter by when the material will come back.','err');
   const po=d.dir==='in'&&d.poId?S.pos.find(p=>p.id===d.poId):null;const dc=d.dir==='out'&&d.dcId?S.dispatches.find(x=>x.id===d.dcId):null;
-  let no='';const ok=await run(async()=>{no=await allocNo(d.dir==='in'?'GI':'GO',S.gate);
-    await setDoc('gate',newId(),{no,dir:d.dir,date:d.date||today(),time:d.time||'',party:String(d.party).trim(),vendorId:po?po.vendorId:(d.vendorId||''),projectId:dc?dc.projectId:(d.projectId||''),
+  if(!d.gate) return toast('Choose the gate.','err');
+  let no='';const ok=await run(async()=>{no=await allocNo((d.dir==='in'?'GI':'GO')+'-'+gateCode(d.gate),S.gate);
+    await setDoc('gate',newId(),{no,gate:d.gate,dir:d.dir,date:d.date||today(),time:d.time||'',party:String(d.party).trim(),vendorId:po?po.vendorId:(d.vendorId||''),projectId:dc?dc.projectId:(d.projectId||''),
       poId:po?po.id:'',poNo:po?po.no:'',dcId:dc?dc.id:'',dcNo:dc?dc.no:'',vehicle:String(d.vehicle||'').toUpperCase().trim(),driver:String(d.driver||'').trim(),phone:String(d.phone||'').trim(),
       docType:d.docType||'',docNo:d.docType==='Without document'?'':String(d.docNo||'').trim(),docDate:d.docType==='Without document'?'':(d.docDate||''),
       returnable:d.dir==='out'&&!!d.returnable,retDate:d.dir==='out'&&d.returnable?d.retDate:'',purpose:d.dir==='out'&&d.returnable?String(d.purpose||'').trim():'',
@@ -120,7 +131,7 @@ A.gateSave=async()=>{const d=ui.modal.d;const lines=d.lines.map(l=>({desc:String
 A.gateView=d=>openModal({type:'gateView',id:d.id});
 function gateViewModal(m){const g=S.gate.find(x=>x.id===m.id);if(!g) return wrap('Gate entry','<p>Not found.</p>','<button class="btn" data-act="closeModal">Close</button>');const s=gateState(g);const st=gateStore(g);const live=g.status!=='cancelled';
   const kv=(k,v)=>v?`<div><span class="small muted">${k}</span><div>${v}</div></div>`:'';
-  return wrap(`${g.dir==='in'?'Inward':'Outward'} ${esc(g.no)}`,`<div class="row" style="gap:8px;margin-bottom:10px"><span class="gate-dir ${g.dir}">${g.dir==='in'?'IN':'OUT'}</span><span class="chip ${s.t}">${esc(s.l)}</span><span class="small muted">${esc(gateTime(g))} · recorded by ${esc(g.byName||'')}</span></div>
+  return wrap(`${g.dir==='in'?'Inward':'Outward'} ${esc(g.no)}`,`<div class="row" style="gap:8px;margin-bottom:10px"><span class="gate-dir ${g.dir}">${g.dir==='in'?'IN':'OUT'}</span><span class="chip ${s.t}">${esc(s.l)}</span><span class="small muted">${g.gate?esc(g.gate)+' gate · ':''}${esc(gateTime(g))} · recorded by ${esc(g.byName||'')}</span></div>
    <div class="gate-kv">${kv(g.dir==='in'?'Received from':'Sent to','<b>'+esc(g.party)+'</b>')}${kv('Purchase order',g.poNo?`<button class="link" data-act="go" data-v="po" data-p="${g.poId}">${esc(g.poNo)}</button>`:'')}${kv('Store challan',esc(g.dcNo||''))}
     ${kv('Vehicle',esc(g.vehicle||''))}${kv('Driver',esc([g.driver,g.phone].filter(Boolean).join(' · ')))}${kv('Document',esc([g.docType,g.docNo,g.docDate&&fd(g.docDate)].filter(Boolean).join(' · ')))}
     ${g.returnable?kv('Returnable',`back by ${fd(g.retDate)}${g.purpose?' · '+esc(g.purpose):''}${g.returnedAt?` · <b>returned ${fd(new Date(g.returnedAt).toISOString().slice(0,10))}</b>${g.returnRef?' ('+esc(g.returnRef)+')':''}`:''}`):''}
@@ -139,23 +150,37 @@ A.gateCancel=d=>{const g=S.gate.find(x=>x.id===d.id);if(!g) return;confirmBox({t
   onYes:async m=>{const r=String(m.noteVal||'').trim();if(!r) return toast('Give the reason.','err');if(await run(()=>updDoc('gate',g.id,{status:'cancelled',cancelNote:r,cancelBy:ui.uid,cancelAt:Date.now()}),g.no+' cancelled')) closeModal()}})};
 A.gateSlip=d=>{const g=S.gate.find(x=>x.id===d.id);if(!g) return;const c=S.config||{};const b='border:1px solid #999;padding:5px 7px;font-size:12.5px';
   printHtml('Gate slip '+g.no,`<div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #333;padding-bottom:6px">${c.logo?`<img src="/files/${esc(c.logo)}" style="height:44px">`:''}<div style="text-align:right"><div style="font-size:18px;font-weight:800">${esc(company())}</div><div style="font-size:11.5px;white-space:pre-line">${esc(c.hqAddress||'')}</div></div></div>
-   <h2 style="text-align:center;margin:10px 0">${g.dir==='in'?'GATE INWARD SLIP':(g.returnable?'RETURNABLE GATE PASS':'GATE OUTWARD SLIP')}</h2>
+   <h2 style="text-align:center;margin:10px 0 2px">${g.dir==='in'?'GATE INWARD SLIP':(g.returnable?'RETURNABLE GATE PASS':'GATE OUTWARD SLIP')}</h2>${g.gate?`<p style="text-align:center;margin:0 0 10px;font-size:13px"><b>${esc(g.gate)} gate</b></p>`:''}
    <table style="border-collapse:collapse;width:100%;margin-bottom:8px"><tr><td style="${b}"><b>No.</b> ${esc(g.no)}</td><td style="${b}"><b>Date · time</b> ${esc(gateTime(g))}</td></tr>
     <tr><td style="${b}"><b>${g.dir==='in'?'Received from':'Sent to'}</b> ${esc(g.party)}</td><td style="${b}"><b>${g.poNo?'PO':g.dcNo?'Challan':'Ref.'}</b> ${esc(g.poNo||g.dcNo||'—')}</td></tr>
     <tr><td style="${b}"><b>Vehicle</b> ${esc(g.vehicle||'—')}</td><td style="${b}"><b>Driver</b> ${esc([g.driver,g.phone].filter(Boolean).join(' · ')||'—')}</td></tr>
     <tr><td style="${b}" colspan="2"><b>Document</b> ${esc([g.docType,g.docNo,g.docDate&&fd(g.docDate)].filter(Boolean).join(' · '))}${g.returnable?` &nbsp; <b>Returnable — back by ${fd(g.retDate)}</b>${g.purpose?' ('+esc(g.purpose)+')':''}`:''}</td></tr></table>
    <table style="border-collapse:collapse;width:100%"><tr>${['#','Item','Specification','Qty','Unit'].map(h=>`<th style="${b};background:#eee;text-align:left">${h}</th>`).join('')}</tr>${(g.lines||[]).map((l,i)=>`<tr><td style="${b}">${i+1}</td><td style="${b}">${esc(l.desc)}</td><td style="${b}">${esc(l.spec||'')}</td><td style="${b};text-align:right"><b>${fq(num(l.qty))}</b></td><td style="${b}">${esc(l.unit||'')}</td></tr>`).join('')}</table>
    ${g.remarks?`<p style="font-size:12.5px"><b>Remarks:</b> ${esc(g.remarks)}</p>`:''}
-   <table style="width:100%;margin-top:50px;font-size:12px"><tr><td>Gate keeper<br><b>${esc(g.byName||'')}</b></td><td style="text-align:center">Driver / carrier</td><td style="text-align:right">${g.dir==='in'?'Store in-charge':'Authorised by'}</td></tr></table>`)};
+   <table style="width:100%;margin-top:50px;font-size:12px"><tr><td>Gate executive<br><b>${esc(g.byName||'')}</b></td><td style="text-align:center">Driver / carrier</td><td style="text-align:right">${g.dir==='in'?'Store in-charge':'Authorised by'}</td></tr></table>`)};
 
 {const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(m&&m.type==='gateNew') return gateModal(m);if(m&&m.type==='gateView') return gateViewModal(m);return prev.apply(this,arguments)}}
 {const prev=view;view=function(){if(ui.role==='hq'&&ui.view==='gate') return vGate();if(ui.role==='hq'&&ui.view==='dashboard'&&gateOnly()) return vGate();return prev.apply(this,arguments)}}
-{const prev=navItems;navItems=function(){const n=prev();if(ui.role==='hq'&&viewAllowed('gate')){const atg=can('store')||isAdm()?S.gate.filter(g=>g.dir==='in'&&g.status!=='cancelled'&&!gateStore(g).ok).length:0;
+{const prev=navItems;navItems=function(){const n=prev();if(ui.role==='hq'&&!isAdm()&&viewAllowed('gate')){const atg=can('store')?gateMine().filter(g=>g.dir==='in'&&g.status!=='cancelled'&&!gateStore(g).ok).length:0;
   const i=n.findIndex(x=>x.v==='store');const it={v:'gate',l:'Gate register',i:'truck',b:atg};if(gateOnly()) return [{g:'Gate'},it];n.splice(i>=0?i+1:Math.min(2,n.length),0,it)}return n}}
-// the store is told what is waiting at the gate; the gate keeper what has not come back
-{const prev=alerts;alerts=function(){const o=prev();if(ui.role!=='hq') return o;
-  const wait=S.gate.filter(g=>g.dir==='in'&&g.status!=='cancelled'&&!gateStore(g).ok&&Date.now()-(g.at||0)>2*36e5);
-  if(wait.length&&(can('store')||isAdm())) o.push({tone:'amber',i:'truck',t:`${wait.length} inward consignment${wait.length>1?'s':''} at the gate not taken into store`,s:wait.slice(0,3).map(g=>g.no+' '+g.party).join(' · '),v:'gate'});
-  const od=S.gate.filter(g=>g.dir==='out'&&g.returnable&&!g.returnedAt&&g.status!=='cancelled'&&g.retDate&&g.retDate<today());
+// the store is told what is waiting at the gate; the gate executive what has not come back
+{const prev=alerts;alerts=function(){const o=prev();if(ui.role!=='hq'||isAdm()) return o;
+  const wait=gateMine().filter(g=>g.dir==='in'&&g.status!=='cancelled'&&!gateStore(g).ok&&Date.now()-(g.at||0)>2*36e5);
+  if(wait.length&&can('store')) o.push({tone:'amber',i:'truck',t:`${wait.length} inward consignment${wait.length>1?'s':''} at the gate not taken into store`,s:wait.slice(0,3).map(g=>g.no+' '+g.party).join(' · '),v:'gate'});
+  const od=gateMine().filter(g=>g.dir==='out'&&g.returnable&&!g.returnedAt&&g.status!=='cancelled'&&g.retDate&&g.retDate<today());
   if(od.length&&(can('gate')||can('store'))) o.push({tone:'red',i:'clock',t:`${od.length} returnable item${od.length>1?'s':''} not back`,s:od.slice(0,3).map(g=>g.no+' '+g.party).join(' · '),v:'gate'});
   return o}}
+
+/* ---------- the profile of a gate executive: which gate(s) (9.49.1) ---------- */
+{const prev=modalHtml;modalHtml=function(){let h=prev.apply(this,arguments);const m=ui.modal;if(!m||m.type!=='user'||!m.d||m.d.role!=='hq') return h;const a=m.d.acc;if(!a||a.admin||!(a.perms||[]).includes('gate')) return h;
+  a.gates=a.gates||[];const opts=[...new Set(gateNames().concat(a.gates))];
+  const box=`<div class="f full gate-prof"><label>Gate${a.gates.length>1?'s':''} this person records at *</label><div class="row" style="gap:6px;flex-wrap:wrap">${opts.map(g=>`<button type="button" class="chip-btn ${a.gates.includes(g)?'on':''}" data-act="userGateTick" data-g="${esc(g)}" aria-pressed="${a.gates.includes(g)}">${a.gates.includes(g)?icon('check')+' ':''}${esc(g)}</button>`).join('')}
+    <input class="inp sm" style="max-width:190px" id="ug-new" placeholder="Another gate, e.g. Baddi plant" aria-label="Add another gate"><button class="btn sm" data-act="userGateAdd">${icon('plus')} Add</button></div><small class="muted">He sees and records the register of these gates only. Entries are numbered per gate (e.g. GI-FAC/26-27/0001 at the factory).</small></div>`;
+  const k='<div class="f full"><label>Permissions';const i=h.indexOf(k);return i>=0?h.slice(0,i)+box+h.slice(i):h}}
+A.userGateTick=d=>{const a=ui.modal.d.acc;a.gates=a.gates||[];const i=a.gates.indexOf(d.g);i>=0?a.gates.splice(i,1):a.gates.push(d.g);render()};
+A.userGateAdd=()=>{const el=document.getElementById('ug-new');const v=String(el&&el.value||'').trim().slice(0,40);if(!v) return toast('Type the name of the gate.','err');const a=ui.modal.d.acc;a.gates=a.gates||[];if(!a.gates.some(g=>g.toLowerCase()===v.toLowerCase())) a.gates.push(v);render()};
+{const prev=A.saveUser;A.saveUser=async function(){const u=ui.modal&&ui.modal.d;if(u&&u.role==='hq'&&u.acc&&!u.acc.admin&&(u.acc.perms||[]).includes('gate')&&!(u.acc.gates||[]).length) return toast('Choose the gate this person records at (HQ, Factory, Warehouse …).','err');return prev.apply(this,arguments)}}
+// the gates go with the login's access when it is saved from the user window
+{const prev=api;api=function(url,body,method){const m=ui.modal;if(url==='/api/users'&&body&&body.access&&!body.access.admin&&m&&m.type==='user'&&m.d&&m.d.acc){const a=m.d.acc;body=Object.assign({},body,{access:Object.assign({},body.access,{gates:(a.perms||[]).includes('gate')?(a.gates||[]):[]})})}return prev.call(this,url,body,method)}}
+// "Gate executive · Factory gate" instead of "· all sites"
+{const prev=accessSummary;accessSummary=function(u){const a=u&&u.access;if(u&&u.role==='hq'&&!u.admin&&a&&(a.gates||[]).length&&(a.perms||[]).includes('gate')) return (a.role||'Gate executive')+' · '+a.gates.join(', ')+' gate';return prev.apply(this,arguments)}}

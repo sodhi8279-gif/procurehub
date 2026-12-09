@@ -16,7 +16,8 @@ type Access struct {
 	Admin    bool     `json:"admin"`
 	Role     string   `json:"role,omitempty"` // preset name shown in the UI
 	Perms    []string `json:"perms"`
-	Projects []string `json:"projects"` // empty = all sites
+	Projects []string `json:"projects"`        // empty = all sites
+	Gates    []string `json:"gates,omitempty"` // gate executive: the gates he records (HQ, Factory, Warehouse …) (9.49.1)
 }
 
 var permLabels = map[string]string{

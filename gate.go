@@ -29,6 +29,9 @@ func gateHqCheck(u *User, op string, ex, patch, merged map[string]any) error {
 			if err := need(u, "gate"); err != nil {
 				return err
 			}
+			if gs := userGates(u); len(gs) > 0 && !containsStr(gs, str(merged, "gate")) {
+				return errors.New("You record entries only at " + strings.Join(gs, ", ") + ".")
+			}
 		} else if !can(u, "gate") {
 			// the store only acknowledges an entry (taken into store / returned)
 			for k := range patch {
@@ -58,6 +61,9 @@ func gateValid(m map[string]any) error {
 	if d := str(m, "dir"); d != "in" && d != "out" {
 		return errors.New("Choose inward or outward.")
 	}
+	if strings.TrimSpace(str(m, "gate")) == "" {
+		return errors.New("Choose the gate.")
+	}
 	if str(m, "date") == "" {
 		return errors.New("Enter the date.")
 	}
@@ -83,4 +89,36 @@ func gateValid(m map[string]any) error {
 		return errors.New("Unknown status.")
 	}
 	return nil
+}
+
+// userGates: the gates a gate executive records at (empty = any)
+func userGates(u *User) []string {
+	if u == nil || u.Access == nil {
+		return nil
+	}
+	return u.Access.Gates
+}
+
+func containsStr(xs []string, s string) bool {
+	for _, x := range xs {
+		if strings.EqualFold(x, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// cleanGates keeps the gates of a gate executive: trimmed, unique, at most 10, only with the "gate" right
+func cleanGates(gs, perms []string) []string {
+	if !containsStr(perms, "gate") {
+		return nil
+	}
+	var out []string
+	for _, g := range gs {
+		g = clip(strings.TrimSpace(g), 40)
+		if g != "" && !containsStr(out, g) && len(out) < 10 {
+			out = append(out, g)
+		}
+	}
+	return out
 }

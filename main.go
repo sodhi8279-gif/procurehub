@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.49.0"
+const appVersion = "9.49.1"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -649,6 +649,7 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 						}
 					}
 					a.Projects = pj
+					a.Gates = cleanGates(a.Gates, a.Perms)
 				}
 				acc = &a
 			} else if req.ID == "" || target.Role != "hq" {

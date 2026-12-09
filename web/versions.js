@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.49.1':'Gate executive (was Gate keeper): choose the gate(s) — HQ, Factory, Warehouse or your own — in the person\'s profile; he records and sees only those gates, numbered per gate (GI-FAC/…). The Gate register is no longer in the administrator\'s menu',
   '9.49.0':'Gate keeper post at HQ: Gate register for inward (GI/…) and outward (GO/…) entries — against a PO or a store challan or free, with vehicle, driver, document, items, photos; returnable gate passes; gate slips; the store sees what is waiting at the gate',
   '9.48.2':'Notifications (bell): tick a message to mark it as seen and remove it, or Mark all as seen; it comes back only if it changes. Show again brings back the seen ones. Kept per login, on every device',
   '9.48.1':'Infrastructure: Type is now a drop-down, with IT, Containers and Sheds / Camps added (Other lets you type a new type)',
