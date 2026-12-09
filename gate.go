@@ -1,0 +1,86 @@
+package main
+
+import (
+	"errors"
+	"strings"
+)
+
+// Gate register at headquarters (9.49.0). The gate keeper records every vehicle / consignment
+// coming in (inward, GI/26-27/0001) and going out (outward, GO/26-27/0001): party, vehicle,
+// driver, document (challan / invoice / DC), items and quantities, returnable or not.
+// HQ right "gate". The store marks an inward entry as taken into store; a returnable outward
+// entry is closed when the material comes back.
+
+func init() {
+	collections["gate"] = true
+	permLabels["gate"] = "record inward and outward entries at the HQ gate"
+}
+
+// gateHqCheck: who may write gate entries and what they hold.
+func gateHqCheck(u *User, op string, ex, patch, merged map[string]any) error {
+	if op == "delete" {
+		if isAdmin(u) {
+			return nil
+		}
+		return errors.New("A gate entry is not deleted; mark it cancelled with a reason instead.")
+	}
+	if !isAdmin(u) {
+		if ex == nil {
+			if err := need(u, "gate"); err != nil {
+				return err
+			}
+		} else if !can(u, "gate") {
+			// the store only acknowledges an entry (taken into store / returned)
+			for k := range patch {
+				switch k {
+				case "storeAt", "storeBy", "storeByName", "storeRef", "storeNote", "returnedAt", "returnedBy", "returnedByName", "returnRef":
+				default:
+					return errNoPerm("gate")
+				}
+			}
+			if err := need(u, "store"); err != nil {
+				return err
+			}
+		}
+	}
+	if ex != nil && str(ex, "status") == "cancelled" && str(merged, "status") == "cancelled" && len(patch) > 0 {
+		if _, onlyAt := patch["at"]; !onlyAt || len(patch) > 1 {
+			return errors.New("This gate entry was cancelled.")
+		}
+	}
+	return gateValid(merged)
+}
+
+func gateValid(m map[string]any) error {
+	if m == nil {
+		return nil
+	}
+	if d := str(m, "dir"); d != "in" && d != "out" {
+		return errors.New("Choose inward or outward.")
+	}
+	if str(m, "date") == "" {
+		return errors.New("Enter the date.")
+	}
+	if strings.TrimSpace(str(m, "party")) == "" {
+		return errors.New("Enter from whom the material came / to whom it goes.")
+	}
+	ls := subList(m, "lines")
+	if len(ls) == 0 {
+		return errors.New("Add at least one item.")
+	}
+	if len(ls) > 300 {
+		return errors.New("Too many items in one entry.")
+	}
+	for _, l := range ls {
+		if strings.TrimSpace(str(l, "desc")) == "" {
+			return errors.New("Every item needs a name.")
+		}
+		if q, ok := l["qty"].(float64); !ok || q <= 0 || q > 1e9 {
+			return errors.New("Enter the quantity of " + str(l, "desc") + ".")
+		}
+	}
+	if s := str(m, "status"); s != "" && s != "cancelled" {
+		return errors.New("Unknown status.")
+	}
+	return nil
+}

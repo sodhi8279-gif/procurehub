@@ -133,6 +133,9 @@ func adminOnly(h handler) http.HandlerFunc {
 
 // hqCheck decides whether a non-administrator HQ user may make this write.
 func hqCheck(u *User, op, col string, ex, patch, merged map[string]any) error {
+	if col == "gate" {
+		return gateHqCheck(u, op, ex, patch, merged)
+	}
 	if fleetCols[col] {
 		if isAdmin(u) {
 			if op != "delete" {
