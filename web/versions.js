@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.50.1':'Gate inward entry now lists, for the chosen gate, purchase orders, emergency purchases, direct orders with rates on bill and cash purchases (last 30 days); choosing one fills in the vendor and items. At a site gate the vendor deliveries to that site are shown',
   '9.50.0':'Special gate keeper (right: Gate pass for material not in stock): on an outward gate pass, material lying in the store but never entered in stock is added to the store (OS/…) and sent out at once — to a site (DC from HQ, STI from a site, received under Receive material) or outside from a site',
   '9.49.2':'Gate executive: his gates are HQ and the sites ticked under Sites this person can see (HQ now listed there); entries numbered per gate (GI-HQ/…, GI-RGS001/…). The administrator has the Gate register of all sites and HQ, with a gate filter',
   '9.49.1':'Gate executive (was Gate keeper): choose the gate(s) — HQ, Factory, Warehouse or your own — in the person\'s profile; he records and sees only those gates, numbered per gate (GI-FAC/…). The Gate register is no longer in the administrator\'s menu',
