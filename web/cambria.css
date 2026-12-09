@@ -168,3 +168,7 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .gate-prof .chip-btn svg{width:14px;height:14px}
 .gate-prof .chip-btn.on{border-color:#1172C4;background:#EEF6FD;color:#0b5797}
 .gate-prof .chip-btn:focus-visible{outline:2px solid #1172C4;outline-offset:2px}
+.gate-add{border:1.5px dashed #d9b36a;border-radius:12px;padding:10px 12px;background:#FFFBF2}
+.gate-add.on{border-style:solid;border-color:#C98A0B;background:#FFF6E3}
+.gate-add .check{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.gate-add .check input{margin-top:3px;width:18px;height:18px}

@@ -13,6 +13,8 @@ S.gate=S.gate||[];
 {const prev=rebuild;rebuild=function(){S.gate=Object.entries(store.cols.gate||{}).map(([id,d])=>Object.assign({},d,{id}));return prev.apply(this,arguments)}}
 PERM_GROUPS.find(g=>/^Store/.test(g[0]))[1].push(['gate','Gate entries','Record inward and outward entries of material at the gates given in the profile (HQ, factory, warehouse …)']);
 PERM_LABEL.gate='Gate entries';
+PERM_GROUPS.find(g=>/^Store/.test(g[0]))[1].push(['gate_addstock','Gate pass for material not in stock','Special gate keeper: material lying in the store but never entered in its stock is added to the store and sent out in one step with the gate pass']);
+PERM_LABEL.gate_addstock='Gate pass for material not in stock';
 ROLE_PRESETS.push(['Gate executive','Headquarters staff at a gate (HQ, factory, warehouse …): records every item coming in and going out — party, vehicle, driver, challan / invoice and quantities',['gate']]);
 // 9.49.2: the gates are HQ and the sites (factory, warehouse … are sites). A gate executive's profile
 // ticks HQ and/or sites under "Sites this person can see"; he records only there. The admin sees all gates.
@@ -24,7 +26,7 @@ const gateScope=()=>{const g=myGates();return (!isAdm()&&can('gate')&&g.length)?
 HQ_VIEWS.push('gate');VIEW_PERM.gate=['gate','store','reports'];
 TITLES.gate=['Gate register','Material coming in and going out at the headquarters gate'];
 Object.assign(ACT_PERM,{gateNew:'gate',gateSave:'gate',gateCancel:'gate',gateCancelGo:'gate',gateStoreIn:['store','gate'],gateReturned:['gate','store']});
-const gateOnly=()=>{const me=ui.me;if(!me||me.role!=='hq'||me.admin) return false;const ps=((me.access&&me.access.perms)||[]).filter(p=>p!=='gate');return can('gate')&&!ps.length};
+const gateOnly=()=>{const me=ui.me;if(!me||me.role!=='hq'||me.admin) return false;const ps=((me.access&&me.access.perms)||[]).filter(p=>p!=='gate'&&p!=='gate_addstock');return can('gate')&&!ps.length};
 
 const GATE_DOCS=['Delivery challan','Tax invoice','Store challan (DC)','E-way bill','Gate pass','Returnable challan','Without document'];
 const gateMine=()=>{const sc=gateScope();return sc?S.gate.filter(g=>sc.includes(g.gate)):S.gate};
@@ -87,7 +89,14 @@ CH.gateSrc=el=>{const m=ui.modal.d;const v=el.value;
 A.gateDir=d=>{const m=ui.modal.d;if(m.dir===d.val) return;Object.assign(m,{dir:d.val,poId:'',dcId:'',docType:d.val==='in'?'Delivery challan':'Gate pass',docNo:'',lines:[gateBlank()],returnable:false});render()};
 A.gateLineAdd=()=>{ui.modal.d.lines.push(gateBlank());render();setTimeout(()=>{const el=document.getElementById('gt-d-'+(ui.modal.d.lines.length-1));el&&el.focus()},30)};
 A.gateLineDel=d=>{const ls=ui.modal.d.lines;ls.splice(+d.i,1);if(!ls.length) ls.push(gateBlank());render()};
-A.gateGate=d=>{ui.modal.d.gate=d.val;render()};
+A.gateGate=d=>{const m=ui.modal.d;m.gate=d.val;if(m.add&&m.gate==='HQ') m.dest='site';if(m.toProjectId===m.gate) m.toProjectId='';render()};
+/* 9.50.0: material lying in the store but never entered in its stock — add it and send it out in one step */
+function gateAddBox(d){const hq=d.gate==='HQ';const sites=S.projects.filter(p=>p.active!==false&&p.id!==d.gate);
+  return `<div class="f full gate-add ${d.add?'on':''}"><label class="check"><input type="checkbox" data-act="gateAddTick" ${d.add?'checked':''}><span><b>Material is in the ${esc(hq?'HQ store':gateLabel(d.gate)+' store')} but not entered in its stock</b><small class="muted block">It is first added to the store (existing stock) and sent out at once with this gate pass.</small></span></label>
+   ${d.add?`<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">${seg('gdest',hq?[['site','To a site']]:[['site','To another site / store'],['outside','Outside — repair, contractor, vendor']],d.dest||'site','gateDest')}</div>
+    ${(d.dest||'site')==='site'?`<div class="f" style="margin-top:8px"><label for="gt-to">Goes to *</label><select class="inp" id="gt-to" data-bind="modal.d.toProjectId"><option value="">— choose the site —</option>${sites.map(p=>`<option value="${p.id}" ${d.toProjectId===p.id?'selected':''}>${esc(p.name||p.code)} · ${esc(p.code||'')}</option>`).join('')}</select><small class="muted">${hq?'A store challan (DC) is made; the site receives it under Receive material.':'A site transfer (STI) in transit is made; the site receives it under Receive material.'}</small></div>`:''}`:''}</div>`}
+A.gateAddTick=()=>{const m=ui.modal.d;m.add=!m.add;if(m.add){m.dest=m.dest||'site';m.docType='Gate pass'}render()};
+A.gateDest=d=>{const m=ui.modal.d;m.dest=d.val;if(d.val==='site') m.returnable=false;render()};
 A.gateRet=d=>{ui.modal.d.returnable=d.val==='1';render()};
 CH.gateItem=el=>{const i=+el.dataset.i;const l=ui.modal.d.lines[i];const it=D.itemMap&&D.itemMap[slug(l.desc)];if(it&&!l.unitSet) l.unit=it.unit||l.unit;render()};
 function gateModal(m){const d=m.d;const busy=ui.busy?'disabled':'';const inw=d.dir==='in';
@@ -98,12 +107,13 @@ function gateModal(m){const d=m.d;const busy=ui.busy?'disabled':'';const inw=d.d
    ${(()=>{const gs=gateScope()||gateNames();return gs.length>1?(gs.length>6?`<div class="f full" style="margin-bottom:8px"><label for="gt-gate">Gate</label><select class="inp" id="gt-gate" data-bind="modal.d.gate">${gs.map(g=>`<option value="${esc(g)}" ${d.gate===g?'selected':''}>${esc(gateLabel(g))}</option>`).join('')}</select></div>`:`<div class="f full" style="margin-bottom:8px"><label>Gate</label>${seg('ggate',gs.map(g=>[g,gateLabel(g)]),d.gate,'gateGate')}</div>`):`<p class="small muted" style="margin:0 0 8px">Gate: <b>${esc(gateLabel(d.gate||gs[0]))}</b></p>`})()}
    <div class="fields"><div class="f full"><label for="gt-src">${inw?'Against purchase order':'Against store challan'}</label>${srcSel}<small class="muted">${inw?'Choosing a PO fills in the vendor and the items still due; change the quantities to what actually came.':'Choosing a challan fills in the site, vehicle and items.'}</small></div>
     ${field('Date','modal.d.date',d.date,'type="date"')}${field('Time','modal.d.time',d.time,'type="time"')}
-    ${field(inw?'Received from (vendor / site / person) *':'Sent to (site / vendor / person) *','modal.d.party',d.party,'list="gt-parties" placeholder="'+(inw?'e.g. Sharma Traders':'e.g. AFD-Manali site')+'"')}
+    ${!inw&&d.add&&d.dest==='site'?'':field(inw?'Received from (vendor / site / person) *':'Sent to (site / vendor / person) *','modal.d.party',d.party,'list="gt-parties" placeholder="'+(inw?'e.g. Sharma Traders':'e.g. AFD-Manali site')+'"')}
     <datalist id="gt-parties">${S.vendors.map(v=>`<option value="${esc(v.name)}">`).join('')}${S.projects.filter(p=>p.active!==false).map(p=>`<option value="${esc((p.name||p.code)+' (site)')}">`).join('')}</datalist>
     ${field('Vehicle no.','modal.d.vehicle',d.vehicle,'placeholder="HP 01 A 1234" style="text-transform:uppercase"')}${field('Driver / carrier','modal.d.driver',d.driver)}${field('Driver phone','modal.d.phone',d.phone,'inputmode="tel"')}
     <div class="f"><label for="${fid('modal.d.docType')}">Document</label><select class="inp" id="${fid('modal.d.docType')}" data-bind="modal.d.docType">${GATE_DOCS.map(t=>`<option ${d.docType===t?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
     ${d.docType!=='Without document'?field('Document no.','modal.d.docNo',d.docNo)+field('Document date','modal.d.docDate',d.docDate,'type="date"'):''}
-    ${inw?'':`<div class="f full"><label>Returnable?</label>${seg('gret',[['0','No — goes out for good'],['1','Yes — will come back (repair, hire, testing)']],d.returnable?'1':'0','gateRet')}</div>${d.returnable?field('Expected back by','modal.d.retDate',d.retDate,'type="date"')+field('Purpose','modal.d.purpose',d.purpose,'placeholder="e.g. pump for repair"'):''}`}</div>
+    ${!inw&&!d.dcId&&can('gate_addstock')&&!isAdm()?gateAddBox(d):''}
+    ${inw||(d.add&&d.dest==='site')?'':`<div class="f full"><label>Returnable?</label>${seg('gret',[['0','No — goes out for good'],['1','Yes — will come back (repair, hire, testing)']],d.returnable?'1':'0','gateRet')}</div>${d.returnable?field('Expected back by','modal.d.retDate',d.retDate,'type="date"')+field('Purpose','modal.d.purpose',d.purpose,'placeholder="e.g. pump for repair"'):''}`}</div>
    <h3 class="h3" style="margin:14px 0 6px">Items ${inw?'that came in':'going out'}</h3>
    <datalist id="gt-items">${items.map(i=>`<option value="${esc(i.desc)}">`).join('')}</datalist>
    <div class="tw"><table class="t gate-lines"><thead><tr><th>Item</th><th>Specification / size</th><th>Unit</th><th class="num">Qty</th><th></th></tr></thead><tbody>
@@ -115,9 +125,16 @@ function gateModal(m){const d=m.d;const busy=ui.busy?'disabled':'';const inw=d.d
     <div class="f full"><label>Photos (challan, vehicle, material)</label>${photoPicker('modal.d.photos',d.photos,{multi:true,label:'Add photo'})}</div></div>`,
    `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="gateSave" ${busy}>${icon('check')} Save ${inw?'inward':'outward'} entry</button>`)}
 A.gateSave=async()=>{const d=ui.modal.d;const lines=d.lines.map(l=>({desc:String(l.desc||'').trim(),spec:String(l.spec||'').trim(),unit:String(l.unit||'').trim(),qty:num(l.qty),...(l.poKey?{poKey:l.poKey}:{})})).filter(l=>l.desc||l.qty);
-  if(!String(d.party||'').trim()) return toast(d.dir==='in'?'Enter from whom the material came.':'Enter to whom the material goes.','err');
+  if(!String(d.party||'').trim()&&!(d.dir==='out'&&d.add&&(d.gate==='HQ'||(d.dest||'site')==='site'))) return toast(d.dir==='in'?'Enter from whom the material came.':'Enter to whom the material goes.','err');
   if(!lines.length) return toast('Add the items.','err');const bad=lines.find(l=>!l.desc||!(l.qty>0));if(bad) return toast(bad.desc?'Enter the quantity of '+bad.desc+'.':'Every item needs a name.','err');
   if(d.dir==='out'&&d.returnable&&!d.retDate) return toast('Enter by when the material will come back.','err');
+  if(d.dir==='out'&&d.add&&!d.dcId){if(!d.gate) return toast('Choose the gate.','err');const dest=d.gate==='HQ'?'site':(d.dest||'site');if(dest==='site'&&!d.toProjectId) return toast('Choose the site the material goes to.','err');
+    const store=d.gate==='HQ'?'the HQ store':gateLabel(d.gate)+' store';const to=dest==='site'?projName(d.toProjectId):String(d.party||'').trim();
+    return confirmBox({title:'Add to the store and send out',body:`<p>${lines.length} item${lines.length>1?'s':''} will be <b>added to ${esc(store)}</b> as existing stock and <b>sent out to ${esc(to)}</b> at once:</p><ul class="small">${lines.map(l=>`<li>${fq(l.qty)} ${esc(l.unit)} ${esc(l.desc)}${l.spec?' '+esc(l.spec):''}</li>`).join('')}</ul><p class="small muted">The store's stock does not change in the end; the record shows the material came from the store.</p>`,yes:'Add and send out',
+      onYes:async()=>{const r=await run(()=>api('/api/gate/addout',{series:'GO-'+gateCode(d.gate),gate:d.gate,date:d.date||today(),time:d.time||'',dest,toProjectId:dest==='site'?d.toProjectId:'',party:d.party||'',vehicle:d.vehicle||'',driver:d.driver||'',phone:d.phone||'',
+        docType:d.docType||'Gate pass',docNo:d.docType==='Without document'?'':(d.docNo||''),docDate:d.docType==='Without document'?'':(d.docDate||''),returnable:dest==='outside'&&!!d.returnable,retDate:d.retDate||'',purpose:d.purpose||'',remarks:d.remarks||'',photos:d.photos||[],
+        lines:lines.map(l=>({desc:l.desc,spec:l.spec,unit:l.unit||'Nos',qty:l.qty,itemKey:itemKey(l.desc,l.spec,l.unit||'Nos'),cat:classify(l.desc,l.spec).cat}))}),null);
+        if(r&&r.ok){closeModal();toast(`${r.no}: added to the store (${r.osNo}) and sent out${r.outNo?' with '+r.outNo:''}`)}}})}
   const po=d.dir==='in'&&d.poId?S.pos.find(p=>p.id===d.poId):null;const dc=d.dir==='out'&&d.dcId?S.dispatches.find(x=>x.id===d.dcId):null;
   if(!d.gate) return toast('Choose the gate.','err');
   let no='';const ok=await run(async()=>{no=await allocNo((d.dir==='in'?'GI':'GO')+'-'+gateCode(d.gate),S.gate);
@@ -136,7 +153,7 @@ function gateViewModal(m){const g=S.gate.find(x=>x.id===m.id);if(!g) return wrap
    <div class="gate-kv">${kv(g.dir==='in'?'Received from':'Sent to','<b>'+esc(g.party)+'</b>')}${kv('Purchase order',g.poNo?`<button class="link" data-act="go" data-v="po" data-p="${g.poId}">${esc(g.poNo)}</button>`:'')}${kv('Store challan',esc(g.dcNo||''))}
     ${kv('Vehicle',esc(g.vehicle||''))}${kv('Driver',esc([g.driver,g.phone].filter(Boolean).join(' · ')))}${kv('Document',esc([g.docType,g.docNo,g.docDate&&fd(g.docDate)].filter(Boolean).join(' · ')))}
     ${g.returnable?kv('Returnable',`back by ${fd(g.retDate)}${g.purpose?' · '+esc(g.purpose):''}${g.returnedAt?` · <b>returned ${fd(new Date(g.returnedAt).toISOString().slice(0,10))}</b>${g.returnRef?' ('+esc(g.returnRef)+')':''}`:''}`):''}
-    ${g.dir==='in'&&st.ok?kv('Store',`taken in${st.ref?' · '+esc(st.ref):''}${st.by?' by '+esc(st.by):''}`):''}${g.status==='cancelled'?kv('Cancelled',esc(g.cancelNote||'')):''}</div>
+    ${g.addedToStore?kv('Added to store',`${esc(g.osNo||'')} — found in the store, not in stock before; ${g.dcNo?'sent with store challan '+esc(g.dcNo):g.stiNo?'sent with site transfer '+esc(g.stiNo):'sent out'}`):''}${g.dir==='in'&&st.ok?kv('Store',`taken in${st.ref?' · '+esc(st.ref):''}${st.by?' by '+esc(st.by):''}`):''}${g.status==='cancelled'?kv('Cancelled',esc(g.cancelNote||'')):''}</div>
    <div class="tw" style="margin-top:10px"><table class="t"><thead><tr><th>#</th><th>Item</th><th>Specification</th><th class="num">Qty</th><th>Unit</th></tr></thead><tbody>${(g.lines||[]).map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.desc)}</td><td>${esc(l.spec||'')}</td><td class="num"><b>${fq(num(l.qty))}</b></td><td>${esc(l.unit||'')}</td></tr>`).join('')}</tbody></table></div>
    ${g.remarks?`<p style="margin-top:8px"><b>Remarks:</b> ${esc(g.remarks)}</p>`:''}${(g.photos||[]).length?`<div class="row" style="gap:6px;margin-top:8px">${g.photos.map(p=>`<a href="/files/${esc(p)}" target="_blank" rel="noopener"><img src="/files/${esc(p)}" alt="Photo" style="height:64px;border-radius:6px"></a>`).join('')}</div>`:''}`,
    `<button class="btn" data-act="closeModal">Close</button><button class="btn" data-act="gateSlip" data-id="${g.id}">${icon('doc')} Print gate slip</button>
