@@ -490,7 +490,7 @@ function shell(){
   const nav=navItems().map(n=>n.g?`<div class="navg">${n.g}</div>`:`<button data-act="go" data-v="${n.v}" title="${esc(n.l)}" ${isActive(n.v)?'aria-current="page"':''}>${icon(n.i)}<span>${n.l}</span>${n.b?`<span class="badge">${n.b}</span>`:''}</button>`).join('');
   const [title,crumb]=ready?header():['Loading',''];
   const body=ready?view():`<div class="loading in"><div class="spin"></div></div>`;
-  const me=ui.me||{};const al=ready?alerts():[];
+  const me=ui.me||{};const alAll=ready?alerts():[];const al=alAll.filter(a=>!alSeenHas(a));ui._al=al;ui._alSeenN=alAll.length-al.length;
   const themeIc=ui.theme==='dark'?'moon':ui.theme==='light'?'sun':'auto';
   return `<div class="app ${ui.role==='site'?'is-site':'is-hq'}">
   <aside class="side ${ui.drawer?'open':''}" aria-label="Main menu">
@@ -566,7 +566,12 @@ function alerts(){
   }
   return o;
 }
-function bellPanel(al){return `<div class="pop wide"><div class="pop-t">Needs attention</div>${al.length?al.slice(0,12).map(a=>`<button class="pop-n" ${a.act?`data-act="${a.act}" data-id="${a.id}"`:`data-act="go" data-v="${a.v}" ${a.p?`data-p="${a.p}"`:''}`}><span class="n-ic ${a.tone}">${icon(a.i)}</span><span><b>${esc(a.t)}</b><small>${esc(a.s||'')}</small></span></button>`).join(''):`<div class="pop-empty">${ART.x('ok','sm-art')}<span>All caught up.</span></div>`}</div>`}
+// notifications marked as seen (9.48.2): kept on the server for the login, by message text
+const alKey=a=>String(a.t||'')+'|'+String(a.s||'');
+const alSeenHas=a=>!!(ui.alertSeen&&ui.alertSeen[alKey(a)]);
+function bellPanel(al){const seenN=ui._alSeenN||0;
+  return `<div class="pop wide"><div class="pop-t bell-h"><span>Needs attention</span>${al.length>1?`<button class="link" data-act="alSeenAll">Mark all as seen</button>`:''}</div>${al.length?al.slice(0,12).map((a,i)=>`<div class="pop-row"><button class="pop-n" ${a.act?`data-act="${a.act}" data-id="${a.id}"`:`data-act="go" data-v="${a.v}" ${a.p?`data-p="${a.p}"`:''}`}><span class="n-ic ${a.tone}">${icon(a.i)}</span><span><b>${esc(a.t)}</b><small>${esc(a.s||'')}</small></span></button><button class="pop-x" data-act="alSeen" data-i="${i}" title="Seen — remove this message" aria-label="Mark as seen: ${esc(a.t)}">${icon('check')}</button></div>`).join('')+(al.length>12?`<div class="pop-more small muted">${al.length-12} more — mark these as seen to see the rest</div>`:''):`<div class="pop-empty">${ART.x('ok','sm-art')}<span>All caught up.</span></div>`}
+   ${seenN?`<div class="pop-f small muted">${seenN} message${seenN>1?'s':''} marked as seen · <button class="link" data-act="alSeenReset">Show again</button></div>`:''}</div>`}
 function searchPanel(){
   const q=norm(ui.q);const res=[];
   const add=(g,t,s,act)=>{if(res.length<14) res.push({g,t,s,act})};

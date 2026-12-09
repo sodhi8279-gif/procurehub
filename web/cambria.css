@@ -144,3 +144,16 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .co-opt small{color:#6a7b8c;font-size:11.5px}
 .co-opt.on{border-color:#1172C4;background:#EEF6FD;box-shadow:0 0 0 2px #1172C433}
 .co-f{margin-bottom:10px}
+/* bell: mark messages as seen (9.48.2) */
+.bell-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.bell-h .link{font-size:12px;text-transform:none;letter-spacing:0;font-weight:600}
+.pop-row{display:flex;align-items:center;gap:2px}
+.pop-row .pop-n{flex:1;min-width:0}
+.pop-x{all:unset;cursor:pointer;flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;color:#6a7b8c}
+.pop-x:hover,.pop-x:focus-visible{background:#E8F5EE;color:#137a4a}
+.pop-x svg{width:16px;height:16px}
+.pop-f{border-top:1px solid var(--line,#e3e8ee);margin-top:6px;padding:8px 10px 2px}
+.pop-more{padding:6px 10px}
+.bell-h .link,.pop-f .link{all:unset;cursor:pointer;text-transform:none;letter-spacing:0;color:#1172C4;font-weight:600;font-size:12px}
+.bell-h .link:hover,.pop-f .link:hover{text-decoration:underline}
+.bell-h .link:focus-visible,.pop-f .link:focus-visible{outline:2px solid #1172C4;outline-offset:2px;border-radius:3px}

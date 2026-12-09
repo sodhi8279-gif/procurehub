@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.48.2':'Notifications (bell): tick a message to mark it as seen and remove it, or Mark all as seen; it comes back only if it changes. Show again brings back the seen ones. Kept per login, on every device',
   '9.48.1':'Infrastructure: Type is now a drop-down, with IT, Containers and Sheds / Camps added (Other lets you type a new type)',
   '9.48.0':'Companies: add another company (e.g. RG Industries) in Settings; choose the company while issuing a PO — its name, GSTIN, logo and own PO number series (PO-RGI/…) on the PO; Company accounts and the vendor page keep each company\'s purchases apart',
   '9.47.0':'Purchase orders: Add remarks — printed on the PO above the terms, and sent with the email / print',

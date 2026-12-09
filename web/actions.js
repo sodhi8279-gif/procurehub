@@ -20,7 +20,7 @@ async function boot(){
   if(j){ui.company=j.company;ui.logo=j.logo;ui.heroSlot=j.heroPhoto||null;ui.version=j.version||'';ui.dataNotes=j.dataNotes||null}
   if(r.status===401){ui.view=j&&j.setup?'setup':'login';render();setTimeout(()=>{const el=document.getElementById(ui.view==='setup'?'a-name':'a-user');el&&el.focus()},50);return}
   if(!r.ok||!j||!j.user){ui.view='fatal';ui.fatal='The server returned an error. Try reloading the page.';render();return}
-  ui.me=j.user;ui.charges=j.charges||[];ui.sites=j.sites||[];ui.me.hasSK=!!j.siteHasStorekeeper;ui.net=j.net||null;ui.uid=j.user.id;ui.isHQ=j.user.role==='hq';ui.role=ui.isHQ?'hq':'site';
+  ui.me=j.user;ui.alertSeen=j.alertSeen||{};ui.charges=j.charges||[];ui.sites=j.sites||[];ui.me.hasSK=!!j.siteHasStorekeeper;ui.net=j.net||null;ui.uid=j.user.id;ui.isHQ=j.user.role==='hq';ui.role=ui.isHQ?'hq':'site';
   if(j.user.mustChange){ui.view='pwchange';render();setTimeout(()=>{const el=document.getElementById('pw-old');el&&el.focus()},50);return}
   ui.view=ui.isHQ?'dashboard':'s_home';
   if(ui.isHQ){loadUsers();loadSmtp();loadMailIn()}
@@ -54,6 +54,11 @@ A.bgClose=(d,el,e)=>{if(e.target===el) closeModal()};
 A.openIndent=d=>{if(!d.id) return;go(ui.role==='hq'?'indent':'s_indent',d.id)};
 A.openRfq=d=>go('rfq',d.id);A.openPo=d=>go('po',d.id);
 A.pop=d=>{ui.pop=ui.pop===d.p?null:d.p;render()};
+async function alSeenSend(keys,reset){const prev=Object.assign({},ui.alertSeen||{});ui.alertSeen=Object.assign({},prev);if(reset) ui.alertSeen={};else for(const k of keys) ui.alertSeen[k]=Date.now();render();
+  try{const j=await api('/api/me/seen',reset?{reset:true}:{keys});ui.alertSeen=j.alertSeen||{}}catch(e){ui.alertSeen=prev;toast(e.message||'Could not save. Try again.','err')}render()}
+A.alSeen=d=>{const a=(ui._al||[])[+d.i];if(a){ui.pop='bell';alSeenSend([alKey(a)])}};
+A.alSeenAll=()=>{ui.pop='bell';alSeenSend((ui._al||[]).slice(0,100).map(alKey))};
+A.alSeenReset=()=>{ui.pop='bell';alSeenSend([],true)};
 A.drawer=()=>{ui.drawer=!ui.drawer;render()};
 A.theme=()=>{const n={'':'light',light:'dark',dark:''}[ui.theme||''];ui.theme=n;try{if(n) localStorage.setItem('ph-theme',n);else localStorage.removeItem('ph-theme')}catch(e){}applyTheme();toast('Theme: '+(n||'same as device'));render()};
 A.endPreview=()=>{ui.preview='';ui.role='hq';go('dashboard')};

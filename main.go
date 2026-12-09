@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.48.1"
+const appVersion = "9.48.2"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -79,6 +79,8 @@ type User struct {
 	Stores   []string `json:"stores,omitempty"`
 	Charges  string   `json:"charges,omitempty"` // logins held by the same person share this (charges.go)
 	Sites    []string `json:"sites,omitempty"`   // more sites one site login manages, besides ProjectID (multisite.go)
+	// notifications marked as seen (9.48.2): message key → when; a message shows again if its text changes
+	AlertSeen map[string]int64 `json:"alertSeen,omitempty"`
 	// fields written by other versions are kept as they are
 	Extra map[string]json.RawMessage `json:"-"`
 }
@@ -392,6 +394,9 @@ func hMe(w http.ResponseWriter, r *http.Request) {
 		h, _ := os.Hostname()
 		out["net"] = map[string]any{"host": strings.ToLower(h), "ips": lanIPs(), "port": listenPort}
 	}
+	mu.Lock()
+	out["alertSeen"] = u.AlertSeen
+	mu.Unlock()
 	writeJSON(w, 200, out)
 }
 
@@ -2129,6 +2134,7 @@ func main() {
 	mux.HandleFunc("/api/logout", hLogout)
 	mux.HandleFunc("/api/password", authed(hPassword))
 	mux.HandleFunc("/api/me/sign", authed(hMySign))
+	mux.HandleFunc("/api/me/seen", authed(hMySeen))
 	mux.HandleFunc("/api/items/rename", permOnly(hItemRename, "masters_items"))
 	mux.HandleFunc("/api/items/delete", adminOnly(hItemDelete))
 	mux.HandleFunc("/api/cash/scan", authed(hCashScan))
