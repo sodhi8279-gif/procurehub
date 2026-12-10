@@ -491,7 +491,7 @@ function shell(){
   const [title,crumb]=ready?header():['Loading',''];
   const body=ready?view():`<div class="loading in"><div class="spin"></div></div>`;
   const me=ui.me||{};const alAll=ready?alerts():[];const al=alAll.filter(a=>!alSeenHas(a));ui._al=al;ui._alSeenN=alAll.length-al.length;
-  const themeIc=ui.theme==='dark'?'moon':ui.theme==='light'?'sun':'auto';
+  const themeIc=ui.theme==='dark'?'moon':ui.theme==='light'?'sun':ui.theme==='spatial'?'layers':'auto';const themeNm=({spatial:'Spatial (glass)',light:'Classic light',dark:'Classic dark',auto:'Classic, same as device'})[ui.theme]||'Spatial';
   return `<div class="app ${ui.role==='site'?'is-site':'is-hq'}">
   <aside class="side ${ui.drawer?'open':''}" aria-label="Main menu">
     ${brandBlock()}
@@ -508,7 +508,7 @@ function shell(){
       <div class="top-tools">
         <div class="search ${ui.pop==='search'?'open':''}">${icon('search')}<input id="f-search" placeholder="${ui.role==='hq'?'Search MR, PO, item, vendor…':'Search demands or items…'}" data-bind="q" data-rerender="1" data-focus-pop="search" value="${esc(ui.q)}" autocomplete="off"><kbd>/</kbd>${ui.pop==='search'&&ui.q.trim().length>=2?searchPanel():''}</div>
         <div class="pop-wrap"><button class="icon-btn" data-act="pop" data-p="bell" aria-label="Notifications">${icon('bell')}${al.length?`<span class="dot">${al.length>9?'9+':al.length}</span>`:''}</button>${ui.pop==='bell'?bellPanel(al):''}</div>
-        <button class="icon-btn" data-act="theme" aria-label="Theme: ${ui.theme||'auto'}" title="Theme: ${ui.theme||'auto'}">${icon(themeIc)}</button>
+        <button class="icon-btn" data-act="theme" aria-label="Look: ${themeNm} — change" title="Look: ${themeNm} (click to change)">${icon(themeIc)}</button>
         <div class="pop-wrap"><button class="avatar-btn" data-act="pop" data-p="user" aria-label="Account"><span class="avatar" style="--h:${hash(me.id)%360}">${esc(initials(me.name))}</span></button>${ui.pop==='user'?userPanel():''}</div>
       </div>
     </header>
