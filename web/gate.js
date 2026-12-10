@@ -136,14 +136,16 @@ function gateModal(m){const d=m.d;const busy=ui.busy?'disabled':'';const inw=d.d
    <h3 class="h3" style="margin:14px 0 6px">Items ${inw?'that came in':'going out'}</h3>
    <datalist id="gt-items">${items.map(i=>`<option value="${esc(i.desc)}">`).join('')}</datalist>
    <div class="tw"><table class="t gate-lines"><thead><tr><th>Item</th><th>Specification / size</th><th>Unit</th><th class="num">Qty</th><th></th></tr></thead><tbody>
-   ${d.lines.map((l,i)=>`<tr><td><input class="inp sm" id="gt-d-${i}" data-bind="modal.d.lines.${i}.desc" data-act-change="gateItem" data-i="${i}" value="${esc(l.desc)}" list="gt-items" placeholder="Type or pick" aria-label="Item ${i+1}"></td>
+   ${d.lines.map((l,i)=>`<tr><td><input class="inp sm" id="gt-d-${i}" data-bind="modal.d.lines.${i}.desc" data-act-change="gateItem" data-i="${i}" value="${esc(l.desc)}" list="gt-items" placeholder="Type or pick" aria-label="Item ${i+1}">${gateLineTag(d,l,i)}</td>
      <td><input class="inp sm" data-bind="modal.d.lines.${i}.spec" value="${esc(l.spec||'')}" aria-label="Specification ${i+1}"></td><td><input class="inp sm" style="max-width:80px" data-bind="modal.d.lines.${i}.unit" value="${esc(l.unit||'')}" aria-label="Unit ${i+1}"></td>
-     <td class="num"><input class="inp sm num" style="max-width:100px" inputmode="decimal" data-bind="modal.d.lines.${i}.qty" value="${esc(l.qty)}" aria-label="Quantity ${i+1}"></td><td><button class="btn sm ghost" data-act="gateLineDel" data-i="${i}" aria-label="Remove item ${i+1}">${icon('trash')}</button></td></tr>`).join('')}</tbody></table></div>
+     <td class="num"><input class="inp sm num" style="max-width:100px" inputmode="decimal" data-bind="modal.d.lines.${i}.qty" value="${esc(l.qty)}" aria-label="Quantity ${i+1}"></td><td><button class="btn sm ghost" data-act="gateLineDel" data-i="${i}" aria-label="Remove item ${i+1}">${icon('trash')}</button></td></tr>${d.ni&&d.ni.i===i?`<tr class="gate-ni"><td colspan="5">${cashItemPanel(d,i)}${gateSimBar(d)}</td></tr>`:''}`).join('')}</tbody></table></div>
    <div class="row" style="margin-top:6px"><button class="btn sm" data-act="gateLineAdd">${icon('plus')} Add item</button></div>
    <div class="fields" style="margin-top:12px"><div class="f full"><label for="gt-rem">Remarks</label><textarea class="inp" id="gt-rem" data-bind="modal.d.remarks" rows="2" placeholder="${inw?'e.g. 2 bundles short, packing damaged, sealed':'e.g. sent with Mr. Verma'}">${esc(d.remarks||'')}</textarea></div>
     <div class="f full"><label>Photos (challan, vehicle, material)</label>${photoPicker('modal.d.photos',d.photos,{multi:true,label:'Add photo'})}</div></div>`,
    `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="gateSave" ${busy}>${icon('check')} Save ${inw?'inward':'outward'} entry</button>`)}
-A.gateSave=async()=>{const d=ui.modal.d;const lines=d.lines.map(l=>({desc:String(l.desc||'').trim(),spec:String(l.spec||'').trim(),unit:String(l.unit||'').trim(),qty:num(l.qty),...(l.poKey?{poKey:l.poKey}:{})})).filter(l=>l.desc||l.qty);
+A.gateSave=async()=>{const d=ui.modal.d;if(d.ni) return toast('Save or cancel the item window first.','err');
+  if(d.dir==='out'&&d.add&&!d.dcId){const bad=d.lines.findIndex(l=>String(l.desc||'').trim()&&!cqItemInfo(l.desc));
+    if(bad>=0){A.cashINew({i:bad});return toast(`Item ${bad+1} “${d.lines[bad].desc}” is not in the item list. Choose it from the list, or add it as a new item with its category and unit — then it can be added to the store.`,'err')}}const lines=d.lines.map(l=>({desc:String(l.desc||'').trim(),spec:String(l.spec||'').trim(),unit:String(l.unit||'').trim(),qty:num(l.qty),...(l.poKey?{poKey:l.poKey}:{})})).filter(l=>l.desc||l.qty);
   if(!String(d.party||'').trim()&&!(d.dir==='out'&&d.add&&(d.gate==='HQ'||(d.dest||'site')==='site'))) return toast(d.dir==='in'?'Enter from whom the material came.':'Enter to whom the material goes.','err');
   if(!lines.length) return toast('Add the items.','err');const bad=lines.find(l=>!l.desc||!(l.qty>0));if(bad) return toast(bad.desc?'Enter the quantity of '+bad.desc+'.':'Every item needs a name.','err');
   if(d.dir==='out'&&d.returnable&&!d.retDate) return toast('Enter by when the material will come back.','err');
@@ -226,3 +228,35 @@ const ugGatesOf=a=>!ugIsGate(a)?[]:(a.scope==='some'?(a.gateHQ?['HQ']:[]).concat
 {const prev=api;api=function(url,body,method){const m=ui.modal;if(url==='/api/users'&&body&&body.access&&!body.access.admin&&m&&m.type==='user'&&m.d&&m.d.acc){const a=m.d.acc;body=Object.assign({},body,{access:Object.assign({},body.access,{gates:ugGatesOf(Object.assign({},a,{scope:a.gateHQ&&!(a.projects||[]).length?'some':a.scope}))})})}return prev.call(this,url,body,method)}}
 // "Gate executive · Factory gate" instead of "· all sites"
 {const prev=accessSummary;accessSummary=function(u){const a=u&&u.access;if(u&&u.role==='hq'&&!u.admin&&a&&(a.gates||[]).length&&(a.perms||[]).includes('gate')) return (a.role||'Gate executive')+' · '+a.gates.join(', ')+' gate';return prev.apply(this,arguments)}}
+
+/* ---------- items at the gate come from the item list (9.52.0) ----------
+   Each line has the item-list window of the cash bill: search the list (with its drop-downs —
+   dia, class, material, make …), or set up a new item with category, unit, sizes and varieties.
+   Material added to the store at the gate must be a listed item. Items a gate executive adds are
+   marked "added at gate — to check": HQ confirms them, completes HSN / GST, or converts them
+   into an existing item in Item catalogue → Tidy item names. */
+function gateLineTag(d,l,i){if(d.ni&&d.ni.i===i) return '';const desc=String(l.desc||'').trim();const it=desc&&cqItemInfo(desc);const need=d.dir==='out'&&d.add&&!d.dcId;
+  if(!desc) return `<div><button type="button" class="linkish small" data-act="cashINew" data-i="${i}">${icon('search','xs')} Choose from item list</button></div>`;
+  if(it) return `<div class="small"><span class="t-green">${icon('check','xs')} In item list · ${esc(catName(it.category))}</span>${cqHasDrop(it)?` · <button type="button" class="linkish small" data-act="cashINew" data-i="${i}">type / size</button>`:''}</div>`;
+  return `<div class="small"><span class="${need?'t-red':'t-amber'}">${icon('alert','xs')} Not in item list</span> · <button type="button" class="linkish small" data-act="cashINew" data-i="${i}">choose or add it</button></div>`}
+// a new item: show the listed items with a similar name first
+function gateSimBar(d){const n=d.ni;if(!n||!n.pick||n.pick.kind!=='new') return '';const q=String(n.q||'').trim();if(q.length<3) return '';
+  const toks=norm(q).split(' ').filter(t=>t.length>1);const sig=typeof simSig==='function'?simSig(q,''):null;
+  const hits=D.items.filter(it=>!it.hidden&&norm(it.desc)!==norm(q)&&((sig&&typeof simSig==='function'&&(()=>{const s2=simSig(it.desc,it.spec||'');return s2&&s2.key&&sig.key&&s2.key===sig.key})())||toks.filter(t=>norm(it.desc).includes(t)).length>=Math.max(1,Math.ceil(toks.length*0.6)))).slice(0,5);
+  if(!hits.length) return '';
+  return `<div class="notice warn gate-dym">${icon('alert')}<span><b>Did you mean one of these?</b> They are already in the item list — using one keeps a single name for the same material.<br>${hits.map(it=>`<button type="button" class="btn sm" data-act="cqChoose" data-k="cat" data-id="${esc(it.id)}">${esc(it.desc)}${it.spec?' <span class="muted small">'+esc(it.spec)+'</span>':''}</button>`).join(' ')}</span></div>`}
+// items set up at the gate are marked for checking at HQ
+{const prev=api;api=function(url,body,method){const m=ui.modal;if(url==='/api/cash/quick'&&body&&body.kind==='item'&&m&&m.type==='gateNew') body=Object.assign({},body,{via:'gate'});return prev.call(this,url,body,method)}}
+const gateNewItems=()=>(S.catalogList||[]).filter(c=>c&&c.review&&c.addedVia==='gate'&&!c.hidden);
+function gateItemUses(it){const n=norm(it.desc);const ks=new Set();for(const g of S.gate) for(const l of g.lines||[]) if(norm(l.desc)===n) ks.add(itemKey(l.desc,l.spec||'',l.unit||''));return [...ks]}
+function gateNewItemsCard(){const list=gateNewItems();if(!list.length||!(isAdm()||can('masters_items'))) return '';
+  return `<section class="card" id="gate-newitems"><div class="card-h"><h2>New items added at the gate — to check</h2><span class="sub">${list.length} item${list.length>1?'s':''} · confirm, complete HSN / GST, or convert into an existing item</span></div>
+   <div class="tw"><table class="t"><thead><tr><th>Item</th><th>Category · unit</th><th>Drop-downs</th><th>Added by</th><th></th></tr></thead><tbody>${list.map(it=>{const ks=gateItemUses(it);return `<tr><td><b>${esc(it.desc)}</b>${it.spec?`<small class="muted block">${esc(it.spec)}</small>`:''}</td><td class="small">${esc(catName(it.category))} · ${esc(it.unit||'')}${it.hsn?'<br>HSN '+esc(it.hsn):'<br><span class="t-amber">HSN / GST to fill</span>'}</td>
+     <td class="small">${(it.attrs||[]).map(a=>esc(a.name)).join(', ')||'—'}${(it.sizes||[]).length?`<br>${(it.sizes||[]).length} sizes`:''}</td><td class="small">${esc(it.addedBy||'')}<br>${it.at?fd(new Date(it.at).toISOString().slice(0,10)):''}</td>
+     <td class="num nowrap"><button class="btn sm" data-act="editItem" data-id="${esc(it.id)}">${icon('edit')} Check &amp; edit</button> ${ks.length?`<button class="btn sm" data-act="itemConv" data-k="${esc(ks[0])}" title="Convert it into an existing item — stock, transfers and gate passes move to that name">${icon('layers')} Convert</button> `:''}<button class="btn sm primary" data-act="gateItemOk" data-id="${esc(it.id)}">${icon('check')} OK</button></td></tr>`}).join('')}</tbody></table></div></section>`}
+A.gateItemOk=d=>{const it=(S.catalogList||[]).find(c=>c.id===d.id);if(!it) return;run(()=>updDoc('catalog',it.id,{review:false,checkedBy:(ui.me&&ui.me.name)||'',checkedAt:Date.now()}),`“${it.desc}” checked`)};
+ACT_PERM.gateItemOk='masters_items';
+{const prev=vSimNames;vSimNames=function(){return gateNewItemsCard()+prev.apply(this,arguments)}}
+{const prev=alerts;alerts=function(){const o=prev();if(ui.role==='hq'&&(isAdm()||can('masters_items'))){const n=gateNewItems().length;if(n) o.push({tone:'amber',i:'layers',t:`${n} new item${n>1?'s':''} added at the gate to check`,s:gateNewItems().slice(0,3).map(x=>x.desc).join(' · '),v:'simnames'})}return o}}
+// the item-list window works for the gate executive too
+for(const k of ['cashINew','cashICancel','cashISave','cqChoose','cqPick','cqSize','cqVarAdd','cqVarDel','cqVarPreset','cqStdSizes','cqRe']){const v=ACT_PERM[k];if(Array.isArray(v)&&!v.includes('gate')) ACT_PERM[k]=v.concat(['gate'])}

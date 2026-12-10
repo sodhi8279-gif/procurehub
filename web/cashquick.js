@@ -194,7 +194,7 @@ function cashCorrPrint(c){const cs=c.corrections||[];if(!cs.length) return '';
 // Typing in the shop or item box and then clicking a button straight away: the box
 // leaving focus redraws the bill (vendor match, last rate), which used to swallow
 // the click. Keep the focus on mouse-down, then let the box finish before the click acts.
-document.addEventListener('mousedown',e=>{if(!ui.modal||(ui.modal.type!=='cashNew'&&ui.modal.type!=='inward')) return;const ae=document.activeElement;
+document.addEventListener('mousedown',e=>{if(!ui.modal||(ui.modal.type!=='cashNew'&&ui.modal.type!=='inward'&&ui.modal.type!=='gateNew')) return;const ae=document.activeElement;
   if(!(ae&&ae.matches&&ae.matches('#modal input[data-act-change]'))) return;
   const b=e.target.closest&&e.target.closest('#modal button[data-act]');if(b){e.preventDefault();ui.cqBlur=true;return}
   // moving to another box: finish the shop/item box first, then put the cursor where it was tapped

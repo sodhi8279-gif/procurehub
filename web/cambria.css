@@ -172,3 +172,6 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .gate-add.on{border-style:solid;border-color:#C98A0B;background:#FFF6E3}
 .gate-add .check{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
 .gate-add .check input{margin-top:3px;width:18px;height:18px}
+.gate-ni>td{background:#F7FAFC;padding:8px 10px!important}
+.gate-dym{margin-top:8px}
+.gate-dym .btn{margin:4px 4px 0 0}

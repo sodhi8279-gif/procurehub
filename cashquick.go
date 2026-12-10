@@ -41,7 +41,7 @@ func cashQuickAllowed(u *User, kind string) bool {
 	if kind == "vendor" {
 		return can(u, "masters_vendors") || canEmergency(u)
 	}
-	return canAny(u, "masters_items", "demands_approve", "store")
+	return canAny(u, "masters_items", "demands_approve", "store", "gate")
 }
 
 func hCashQuick(w http.ResponseWriter, r *http.Request, u *User) {
@@ -58,6 +58,7 @@ func hCashQuick(w http.ResponseWriter, r *http.Request, u *User) {
 			ShowName bool
 		}
 		Rel json.RawMessage
+		Via string // "gate": added by a gate executive, to be checked at HQ (9.52.0)
 	}
 	if !readJSON(w, r, &req, 1<<19) {
 		return
@@ -148,6 +149,9 @@ func hCashQuick(w http.ResponseWriter, r *http.Request, u *User) {
 	}
 	doc := map[string]any{"desc": desc, "spec": clip(strings.TrimSpace(req.Spec), 300), "unit": unit, "category": cat, "photo": "", "sizes": []any{},
 		"hidden": false, "hsn": clip(strings.TrimSpace(req.HSN), 12), "gst": "", "attrs": []any{}, "at": now, "addedVia": "cash", "addedBy": u.Name}
+	if req.Via == "gate" {
+		doc["addedVia"], doc["review"] = "gate", true
+	}
 	if req.GST != nil {
 		doc["gst"] = *req.GST
 	}
