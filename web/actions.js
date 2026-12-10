@@ -12,8 +12,8 @@ function go(v,param){if(ui.role==='hq'&&!ui.preview&&!viewAllowed(v)){toast('You
 window.addEventListener('popstate',e=>{const s=e.state||parseHash();ui.modal=null;ui.pop=null;if(s&&s.v){ui.view=s.v;ui.param=s.p||null;render()}});
 
 /* ================= BOOT ================= */
-// 9.53.0: Spatial is the default look; 'auto' follows the device's light / dark setting
-function applyTheme(){let t='';try{t=localStorage.getItem('ph-theme')||''}catch(e){}if(!t) t='spatial';ui.theme=t;if(t==='auto') delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t}
+// 9.54.0: Clay is the default look (9.53.0 Spatial stays in the cycle); 'auto' follows the device's light / dark setting
+function applyTheme(){let t='';try{t=localStorage.getItem('ph-theme')||''}catch(e){}if(!t) t='clay';ui.theme=t;if(t==='auto') delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t}
 async function boot(){
   applyTheme();document.body.insertAdjacentHTML('afterbegin',ART.sprite);render();
   let r,j=null;
@@ -61,7 +61,7 @@ A.alSeen=d=>{const a=(ui._al||[])[+d.i];if(a){ui.pop='bell';alSeenSend([alKey(a)
 A.alSeenAll=()=>{ui.pop='bell';alSeenSend((ui._al||[]).slice(0,100).map(alKey))};
 A.alSeenReset=()=>{ui.pop='bell';alSeenSend([],true)};
 A.drawer=()=>{ui.drawer=!ui.drawer;render()};
-A.theme=()=>{const n={spatial:'light',light:'dark',dark:'auto',auto:'spatial'}[ui.theme||'spatial']||'spatial';try{localStorage.setItem('ph-theme',n)}catch(e){}applyTheme();toast('Look: '+({spatial:'Spatial (glass)',light:'Classic light',dark:'Classic dark',auto:'Classic, same as device'})[n]);render()};
+A.theme=()=>{const n={clay:'spatial',spatial:'light',light:'dark',dark:'auto',auto:'clay'}[ui.theme||'clay']||'clay';try{localStorage.setItem('ph-theme',n)}catch(e){}applyTheme();toast('Look: '+({clay:'Clay',spatial:'Spatial (glass)',light:'Classic light',dark:'Classic dark',auto:'Classic, same as device'})[n]);render()};
 A.endPreview=()=>{ui.preview='';ui.role='hq';go('dashboard')};
 A.queueCat=d=>{ui.f.qc=d.c;go('queue')};
 A.projDemands=d=>{ui.f.dp=d.id;ui.f.ds='open';go('demands')};

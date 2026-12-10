@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.54.0':'New default look — Clay (claymorphism): soft pastel clay slabs that look moulded, pressed-in inputs and selections, puffy periwinkle main buttons, pastel KPI tiles, Cambria throughout; printed documents stay white. The look button cycles Clay / Spatial / Classic light / Classic dark / Classic as device',
   '9.53.0':'New look — Spatial: frosted-glass panels over a softly lit deep background, DM Sans and Plus Jakarta Sans, one luminous lavender-to-sky primary action; printed POs and slips stay white. The look button at the top switches Spatial / Classic light / Classic dark / Classic as device',
   '9.52.0':'Gate items from the item list: each gate line can be chosen from the item list with its drop-downs, or set up as a new item (category, unit, sizes, varieties) with Did you mean for similar names; Add to store at the gate needs listed items; items added at the gate wait in Tidy item names to be checked, completed or converted',
   '9.51.0':'Site GSTIN: Projects → Site GSTINs assigns the GSTIN of every site; POs delivered directly to a site are billed to its GSTIN (place of supply = site state), with CGST + SGST or IGST worked out from the vendor state; a PO to several sites lists each site\'s GSTIN',

@@ -26,7 +26,7 @@
   --f-mono:"JetBrains Mono",ui-monospace,Consolas,"Courier New",monospace;
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-theme="clay"]):not([data-theme="spatial"]){
   --bg:#0A1520;--surface:#0F1F2E;--surface-2:#132637;--surface-3:#18304A;--line:#1F374D;--line-2:#2A4762;
   --ink:#E4EDF4;--ink-2:#A6B9CA;--ink-3:#7189A0;
   --navy:#07121D;--navy-2:#0E2234;--navy-3:#163452;--navy-ink:#DCE8F2;--navy-ink-2:#7D98B0;--navy-line:#173049;
