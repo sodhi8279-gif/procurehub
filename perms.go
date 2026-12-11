@@ -137,7 +137,7 @@ func hqCheck(u *User, op, col string, ex, patch, merged map[string]any) error {
 	if col == "gate" {
 		return gateHqCheck(u, op, ex, patch, merged)
 	}
-	if col == "siteexp" || col == "sitefund" {
+	if col == "siteexp" || col == "sitefund" || col == "expreq" {
 		return siteExpHqCheck(u, op, col, ex, patch, merged)
 	}
 	if fleetCols[col] {

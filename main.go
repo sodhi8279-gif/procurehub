@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.55.0"
+const appVersion = "9.56.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -915,7 +915,7 @@ func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[s
 	if fleetCols[col] {
 		return fleetSiteCheck(u, op, col, ex, patch, merged)
 	}
-	if col == "siteexp" || col == "sitefund" {
+	if col == "siteexp" || col == "sitefund" || col == "expreq" {
 		return siteExpSiteCheck(u, op, col, ex, patch, merged)
 	}
 	switch col {
@@ -1402,7 +1402,7 @@ func hCounter(w http.ResponseWriter, r *http.Request, u *User) {
 		fail(w, 400, "Invalid number series.")
 		return
 	}
-	if u.Role != "hq" && req.Prefix != "MR" && req.Prefix != "CR" && req.Prefix != "RTV" && req.Prefix != "CP" && req.Prefix != "OS" && req.Prefix != "AR" && req.Prefix != "EX" {
+	if u.Role != "hq" && req.Prefix != "MR" && req.Prefix != "CR" && req.Prefix != "RTV" && req.Prefix != "CP" && req.Prefix != "OS" && req.Prefix != "AR" && req.Prefix != "EX" && req.Prefix != "ADV" {
 		fail(w, 403, "Not allowed.")
 		return
 	}

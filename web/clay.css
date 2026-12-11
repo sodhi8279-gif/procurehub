@@ -200,3 +200,9 @@ html[data-theme="clay"],html[data-theme="clay"] body{background:
 [data-theme="clay"] .cchip{border:0;background:var(--slab);box-shadow:var(--clay-sm);border-radius:999px}
 [data-theme="clay"] .sel-bar,[data-theme="clay"] .cart-bar{background:linear-gradient(155deg,#5B6BC4,#4A57A8);border-radius:22px;box-shadow:var(--clay-hi)}
 [data-theme="clay"] .sh-ph,[data-theme="clay"] .site-hero{border-radius:32px}
+
+/* site stock action tiles */
+[data-theme="clay"] .sa{background:var(--slab);border:0;box-shadow:var(--clay);border-radius:26px}
+[data-theme="clay"] .sa:hover{box-shadow:var(--clay-hi)}
+[data-theme="clay"] .sa.hi{background:linear-gradient(155deg,#9DAEFF 0%,#7A8FFA 100%);color:#fff;box-shadow:10px 14px 28px rgba(95,120,240,.38),inset 4px 4px 10px rgba(255,255,255,.45),inset -6px -7px 14px rgba(40,60,170,.28)}
+[data-theme="clay"] .sa.hi small{color:#EEF1FF}

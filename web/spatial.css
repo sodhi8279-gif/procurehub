@@ -175,3 +175,6 @@ html[data-theme="spatial"],html[data-theme="spatial"] body{background:
 [data-theme="spatial"] .key.hi .key-b small,[data-theme="spatial"] .qa.hi small{color:#E6E2FF}
 [data-theme="spatial"] .bnav{background:rgba(16,16,26,.66);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-top:1px solid rgba(255,255,255,.1)}
 [data-theme="spatial"] .bnav button.raise .ic{background:linear-gradient(135deg,#A79CFF,#64B5F6);color:#0E0C22;border-color:#141420}
+
+[data-theme="spatial"] .sa{background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.04));border:0;box-shadow:var(--e1),var(--edge-top)}
+[data-theme="spatial"] .sa.hi{background:linear-gradient(150deg,rgba(167,156,255,.55),rgba(100,181,246,.38));color:#fff}

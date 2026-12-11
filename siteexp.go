@@ -21,12 +21,13 @@ var expHeads = map[string]bool{"fuel": true, "food": true, "labour": true, "offi
 func init() {
 	collections["siteexp"] = true
 	collections["sitefund"] = true
+	collections["expreq"] = true // 9.56.0: the project manager asks HQ for an advance
 	permLabels["site_accounts"] = "look after the site expense registers: send money to project managers and check their daily expenses"
 }
 
 // siteExpVisible: a site sees only its own register (project manager); at HQ the accountant, reports and the administrator.
 func siteExpVisible(u *User, col string, d *Doc) (bool, bool) {
-	if col != "siteexp" && col != "sitefund" {
+	if col != "siteexp" && col != "sitefund" && col != "expreq" {
 		return false, false
 	}
 	if d.Deleted || d.Data == nil {
@@ -63,6 +64,9 @@ func siteExpSiteCheck(u *User, op, col string, ex, patch, merged map[string]any)
 	}
 	if (merged != nil && str(merged, "projectId") != u.ProjectID) || (ex != nil && str(ex, "projectId") != u.ProjectID) {
 		return nil, errors.New("This belongs to another site.")
+	}
+	if col == "expreq" {
+		return advSiteCheck(u, op, ex, patch, merged)
 	}
 	if col == "sitefund" {
 		if op != "update" || ex == nil {
@@ -149,6 +153,9 @@ func siteExpHqCheck(u *User, op, col string, ex, patch, merged map[string]any) e
 	if !inScope(u, pid) {
 		return errors.New("This site is not in your list.")
 	}
+	if col == "expreq" {
+		return advHqCheck(u, op, ex, patch, merged)
+	}
 	if col == "sitefund" {
 		if op == "delete" {
 			if ex != nil && ex["ackAt"] == nil {
@@ -190,4 +197,84 @@ func siteExpHqCheck(u *User, op, col string, ex, patch, merged map[string]any) e
 		return errors.New("Write the reason for the project manager.")
 	}
 	return expValid(merged)
+}
+
+// ---------- advance requests (9.56.0) ----------
+// The project manager asks for money (ADV/26-27/0001): amount, needed by, what for, a break-up by head.
+// The accountant processes it: sends money (a sitefund entry linked to the request) or rejects it.
+
+func advSiteCheck(u *User, op string, ex, patch, merged map[string]any) (map[string]any, error) {
+	if op == "delete" {
+		return nil, errors.New("Cancel the request instead.")
+	}
+	if ex == nil {
+		merged["status"] = "pending"
+		merged["by"], merged["byName"] = u.ID, u.Name
+		for _, k := range []string{"paidAmount", "fundId", "fundNo", "acctNote", "doneBy", "doneByName", "doneAt"} {
+			delete(merged, k)
+		}
+		if _, err := expAmt(merged); err != nil {
+			return nil, err
+		}
+		if strings.TrimSpace(str(merged, "purpose")) == "" {
+			return nil, errors.New("Write what the money is needed for.")
+		}
+		if !dateRe.MatchString(str(merged, "date")) {
+			return nil, errors.New("Enter the date.")
+		}
+		return merged, nil
+	}
+	if str(ex, "status") != "pending" {
+		return nil, errors.New("The accountant has already processed this request.")
+	}
+	for k := range patch {
+		if k != "status" && k != "cancelNote" && k != "at" {
+			return nil, errors.New("A request can only be cancelled; make a new one for a different amount.")
+		}
+	}
+	if str(merged, "status") != "cancelled" {
+		return nil, errors.New("Not allowed.")
+	}
+	return merged, nil
+}
+
+func advHqCheck(u *User, op string, ex, patch, merged map[string]any) error {
+	if op == "delete" {
+		if isAdmin(u) {
+			return nil
+		}
+		return errors.New("A request is not deleted.")
+	}
+	if ex == nil {
+		return errors.New("The project manager asks for an advance.")
+	}
+	if !isAdmin(u) {
+		if err := need(u, "site_accounts"); err != nil {
+			return err
+		}
+		if !inScope(u, str(ex, "projectId")) {
+			return errors.New("This site is not in your list.")
+		}
+	}
+	for k := range patch {
+		switch k {
+		case "status", "paidAmount", "fundId", "fundNo", "acctNote", "doneBy", "doneByName", "doneAt", "at":
+		default:
+			return errors.New("The accountant only processes a request.")
+		}
+	}
+	switch str(merged, "status") {
+	case "paid":
+		if str(merged, "fundId") == "" || docData("sitefund", str(merged, "fundId")) == nil {
+			return errors.New("Record the money sent first.")
+		}
+	case "rejected":
+		if strings.TrimSpace(str(merged, "acctNote")) == "" {
+			return errors.New("Write the reason for the project manager.")
+		}
+	case "pending":
+	default:
+		return errors.New("Unknown status.")
+	}
+	return nil
 }

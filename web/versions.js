@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.56.0':'Advance requests: the project manager asks HQ for money (amount, needed by, purpose, break-up by head); it goes to the Accountant, who processes and pays it (added to the site ledger) or rejects it with a reason. Site stock: Add stock at a site for the administrator, counted at once',
   '9.55.0':'Site expense register: the project manager enters daily expenses (head, amount, paid to, what for, optional bill photo) and confirms money from HQ; new HQ post Accountant sends money to PMs, verifies / queries / rejects expenses and sees each site\'s ledger and cash in hand (cash purchases at the site included)',
   '9.54.0':'New default look — Clay (claymorphism): soft pastel clay slabs that look moulded, pressed-in inputs and selections, puffy periwinkle main buttons, pastel KPI tiles, Cambria throughout; printed documents stay white. The look button cycles Clay / Spatial / Classic light / Classic dark / Classic as device',
   '9.53.0':'New look — Spatial: frosted-glass panels over a softly lit deep background, DM Sans and Plus Jakarta Sans, one luminous lavender-to-sky primary action; printed POs and slips stay white. The look button at the top switches Spatial / Classic light / Classic dark / Classic as device',
