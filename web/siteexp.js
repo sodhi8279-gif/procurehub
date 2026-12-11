@@ -73,7 +73,7 @@ function expRegister(pid,hq){const s=expSum(pid);const tab=ui.f.extab||'exp';con
   return kp+ack+advN+qn+tb+body}
 
 /* ---------- site: the register ---------- */
-function vSiteExp(){const pid=siteProject();if(!isPM()) return `<section class="card">${emptyBox('','Kept by the project manager','The site expense register is kept by the project manager.')}</section>`;return expRegister(pid,false)}
+function vSiteExp(){const pid=siteProject();if(ui.preview) return `<div class="notice">${icon('tag')}<span>The project manager's expense register for this site, as HQ sees it. He enters expenses from his own login.</span></div>`+expRegister(pid,true);if(!isPM()) return `<section class="card">${emptyBox('','Kept by the project manager','The site expense register is kept by the project manager.')}</section>`;return expRegister(pid,false)}
 A.expNew=()=>openModal({type:'expNew',d:{date:today(),head:'',amount:'',paidTo:'',desc:'',billNo:'',payMode:'Cash',photos:[],answer:''}});
 A.expEdit=d=>{const e=S.siteexp.find(x=>x.id===d.id);if(!e) return;openModal({type:'expNew',id:e.id,query:e.status==='query'?e.acctNote:'',d:{date:e.date,head:e.head,amount:String(e.amount),paidTo:e.paidTo||'',desc:e.desc||'',billNo:e.billNo||'',payMode:e.payMode||'Cash',photos:e.photos||[],answer:e.answer||''}})};
 A.expHead=d=>{ui.modal.d.head=d.val;render()};A.expPay=d=>{ui.modal.d.payMode=d.val;render()};
@@ -155,7 +155,7 @@ A.expXlsxAll=()=>{const sites=S.projects.filter(p=>p.active!==false);saveXlsx('s
   if(ui.role==='hq'&&viewAllowed('siteacc')){const t=S.siteexp.filter(e=>e.status==='submitted').length;let i=n.findIndex(x=>x.g&&/^(Plant|Masters|Settings|Admin)/i.test(x.g));if(i<0) i=n.length;
     if(ui.me&&!ui.me.admin&&!((ui.me.access&&ui.me.access.perms)||[]).some(p=>p!=='site_accounts'&&p!=='reports')) return [{g:'Accounts'},{v:'siteacc',l:'Site expenses',i:'tag',b:t}];
     n.splice(i,0,{g:'Accounts'},{v:'siteacc',l:'Site expenses',i:'tag',b:t})}
-  if(ui.role==='site'&&isPM()){const pid=siteProject();const s=expSum(pid);let i=n.findIndex(x=>x.v==='s_fuel');if(i<0) i=n.length-1;n.splice(i+1,0,{v:'s_exp',l:'Expense register',i:'tag',b:s.query+s.unack})}
+  if(ui.role==='site'&&(isPM()||ui.preview)){const pid=siteProject();const s=expSum(pid);let i=n.findIndex(x=>x.v==='s_fuel');if(i<0) i=n.length-1;n.splice(i+1,0,{v:'s_exp',l:'Expense register',i:'tag',b:s.query+s.unack})}
   return n}}
 {const prev=alerts;alerts=function(){const o=prev();
   if(ui.role==='site'&&isPM()){const s=expSum(siteProject());if(s.query) o.push({tone:'red',i:'tag',t:`${s.query} expense${s.query>1?'s':''} queried by the accountant`,s:'Answer and send again',v:'s_exp'});if(s.unack) o.push({tone:'amber',i:'tag',t:`Money from HQ to confirm (${s.unack})`,s:'Confirm when it reaches you',v:'s_exp'})}
