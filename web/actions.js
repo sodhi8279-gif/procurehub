@@ -23,7 +23,7 @@ async function boot(){
   if(!r.ok||!j||!j.user){ui.view='fatal';ui.fatal='The server returned an error. Try reloading the page.';render();return}
   ui.me=j.user;ui.alertSeen=j.alertSeen||{};ui.charges=j.charges||[];ui.sites=j.sites||[];ui.me.hasSK=!!j.siteHasStorekeeper;ui.net=j.net||null;ui.uid=j.user.id;ui.isHQ=j.user.role==='hq';ui.role=ui.isHQ?'hq':'site';
   if(j.user.mustChange){ui.view='pwchange';render();setTimeout(()=>{const el=document.getElementById('pw-old');el&&el.focus()},50);return}
-  ui.view=ui.isHQ?(typeof gateOnly==='function'&&gateOnly()?'gate':'dashboard'):'s_home';
+  ui.view=ui.isHQ?(typeof gateOnly==='function'&&gateOnly()?'gate':typeof acctOnly==='function'&&acctOnly()?'siteacc':'dashboard'):'s_home';
   if(ui.isHQ){loadUsers();loadSmtp();loadMailIn()}
   if(ui.isHQ&&!isAdm()){const pv=parseHash();if(pv&&!viewAllowed(pv.v)) history.replaceState(null,'','#dashboard')}
   render();syncLoop();

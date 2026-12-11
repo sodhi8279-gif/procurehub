@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.54.0"
+const appVersion = "9.55.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -810,6 +810,9 @@ func visible(u *User, col, id string, d *Doc) bool {
 	if ok, handled := fleetVisible(u, col, d); handled {
 		return ok
 	}
+	if ok, handled := siteExpVisible(u, col, d); handled {
+		return ok
+	}
 	if u.Role == "hq" {
 		if isAdmin(u) || d.Deleted || d.Data == nil {
 			return true
@@ -911,6 +914,9 @@ var hqLineFields = []string{"approvedQty", "approvedAt", "rfqId", "rfqNo", "rfqA
 func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[string]any, error) {
 	if fleetCols[col] {
 		return fleetSiteCheck(u, op, col, ex, patch, merged)
+	}
+	if col == "siteexp" || col == "sitefund" {
+		return siteExpSiteCheck(u, op, col, ex, patch, merged)
 	}
 	switch col {
 	case "indents":
@@ -1396,12 +1402,12 @@ func hCounter(w http.ResponseWriter, r *http.Request, u *User) {
 		fail(w, 400, "Invalid number series.")
 		return
 	}
-	if u.Role != "hq" && req.Prefix != "MR" && req.Prefix != "CR" && req.Prefix != "RTV" && req.Prefix != "CP" && req.Prefix != "OS" && req.Prefix != "AR" {
+	if u.Role != "hq" && req.Prefix != "MR" && req.Prefix != "CR" && req.Prefix != "RTV" && req.Prefix != "CP" && req.Prefix != "OS" && req.Prefix != "AR" && req.Prefix != "EX" {
 		fail(w, 403, "Not allowed.")
 		return
 	}
 	if u.Role == "hq" {
-		perm := map[string][]string{"MR": {"raise_demand"}, "RFQ": {"rfq_create"}, "PO": {"po_issue"}, "DD": {"po_issue"}, "GRN": {"store"}, "DC": {"store"}, "TR": {"store"}, "JW": {"store", "po_issue"}, "JC": {"store", "po_issue"}, "STI": {"store", "po_issue"}, "CR": {"sitestock_edit"}, "OS": {"store", "sitestock_edit"}, "RTV": {"store", "sitestock_edit", "po_issue"}, "CP": {"cash_spend"}, "GI": {"gate"}, "GO": {"gate"}}[strings.SplitN(req.Prefix, "-", 2)[0]]
+		perm := map[string][]string{"MR": {"raise_demand"}, "RFQ": {"rfq_create"}, "PO": {"po_issue"}, "DD": {"po_issue"}, "GRN": {"store"}, "DC": {"store"}, "TR": {"store"}, "JW": {"store", "po_issue"}, "JC": {"store", "po_issue"}, "STI": {"store", "po_issue"}, "CR": {"sitestock_edit"}, "OS": {"store", "sitestock_edit"}, "RTV": {"store", "sitestock_edit", "po_issue"}, "CP": {"cash_spend"}, "FT": {"site_accounts"}, "GI": {"gate"}, "GO": {"gate"}}[strings.SplitN(req.Prefix, "-", 2)[0]]
 		if perm != nil {
 			if err := need(u, perm...); err != nil {
 				fail(w, 403, err.Error())
