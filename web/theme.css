@@ -1,0 +1,109 @@
+/* ProcureHub colour scheme: Olive Leather 60% · Silver Chrome 30% · Tangerine Pop 10%
+   Olive Leather  - the frame: side menu, top bar, page background, banners, dark bars
+   Silver Chrome  - the working surfaces: cards, tables, inputs, chips, ordinary buttons
+   Tangerine Pop  - the accent only: main buttons, current menu item, focus, links, badges
+   Loaded after app.css and ui.css, so it wins over their colours. */
+
+:root{
+  /* Olive Leather */
+  --ol-900:#2B2D18;--ol-800:#36381F;--ol-700:#424526;--ol-600:#50532F;--ol-500:#62653A;
+  --ol-400:#7A7C4C;--ol-300:#9A9A6A;--ol-200:#B4B28A;--ol-100:#D2D0B2;
+  /* Silver Chrome */
+  --cr-50:#FBFBFC;--cr-100:#F2F3F5;--cr-200:#E6E8EB;--cr-300:#D6D9DD;--cr-400:#BEC3C8;--cr-500:#9EA4AA;--cr-600:#767C83;
+  /* Tangerine Pop */
+  --tg:#F28A1E;--tg-2:#E0700A;--tg-3:#C25E05;--tg-ink:#A34C04;--tg-soft:#FDE7CF;--tg-glow:rgba(242,138,30,.45);
+
+  --bg:#A9A67B;
+  --surface:#FAFAFB;--surface-2:#EEF0F2;--surface-3:#E2E5E8;--line:#D0D4D8;--line-2:#B6BCC2;
+  --ink:#1D1F12;--ink-2:#3C3E2C;--ink-3:#565842;
+  --navy:var(--ol-800);--navy-2:var(--ol-900);--navy-3:var(--ol-600);--navy-ink:#EEEBD3;--navy-ink-2:#BDBA94;--navy-line:#53562F;
+  --accent:var(--tg-2);--accent-2:var(--tg-3);--accent-ink:#FFFFFF;--accent-soft:var(--tg-soft);
+  --orange:var(--tg);--orange-2:var(--tg-2);--orange-ink:#FFFFFF;--orange-soft:var(--tg-soft);--orange-t:var(--tg-ink);
+  --steel:linear-gradient(180deg,#FDFDFE 0%,#EEF0F2 55%,#E3E6E9 100%);
+  --e1:0 0 0 1px rgba(40,42,24,.10),0 1px 2px rgba(40,42,24,.10),0 3px 8px -2px rgba(40,42,24,.16);
+  --e2:0 0 0 1px rgba(40,42,24,.10),0 2px 4px rgba(40,42,24,.10),0 12px 26px -8px rgba(40,42,24,.32);
+  --e3:0 0 0 1px rgba(40,42,24,.12),0 12px 28px -6px rgba(30,32,16,.34),0 32px 64px -12px rgba(30,32,16,.42);
+  --hl:inset 0 1px 0 rgba(255,255,255,.95);
+  --press:inset 0 2px 4px rgba(40,42,24,.22);
+  --shadow-1:0 1px 2px rgba(40,42,24,.10),0 1px 3px rgba(40,42,24,.10);
+  --shadow-2:0 4px 10px rgba(40,42,24,.14),0 18px 40px rgba(40,42,24,.22);
+}
+
+/* dark mode: deeper leather, gunmetal chrome, same tangerine */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#2A2C19;--surface:#30343A;--surface-2:#2A2E33;--surface-3:#363B41;--line:#444A51;--line-2:#565D65;
+  --ink:#ECEDE4;--ink-2:#C3C5B4;--ink-3:#9C9E8A;
+  --navy:#1F2111;--navy-2:#171909;--navy-3:#3E4124;--navy-ink:#E8E5CC;--navy-ink-2:#A9A682;--navy-line:#3A3C22;
+  --accent:var(--tg);--accent-2:#FFA54D;--accent-soft:#4A3014;--tg-ink:#FFAE5C;
+  --orange-soft:#4A3014;--orange-t:#FFAE5C;
+  --steel:linear-gradient(180deg,#3A3F45 0%,#30343A 60%,#2B2F34 100%);
+  --hl:inset 0 1px 0 rgba(255,255,255,.08)}}
+:root[data-theme="dark"]{
+  --bg:#2A2C19;--surface:#30343A;--surface-2:#2A2E33;--surface-3:#363B41;--line:#444A51;--line-2:#565D65;
+  --ink:#ECEDE4;--ink-2:#C3C5B4;--ink-3:#9C9E8A;
+  --navy:#1F2111;--navy-2:#171909;--navy-3:#3E4124;--navy-ink:#E8E5CC;--navy-ink-2:#A9A682;--navy-line:#3A3C22;
+  --accent:var(--tg);--accent-2:#FFA54D;--accent-soft:#4A3014;--tg-ink:#FFAE5C;
+  --orange-soft:#4A3014;--orange-t:#FFAE5C;
+  --steel:linear-gradient(180deg,#3A3F45 0%,#30343A 60%,#2B2F34 100%);
+  --hl:inset 0 1px 0 rgba(255,255,255,.08)}
+
+/* ---------- Olive Leather: the frame ---------- */
+body{background-color:var(--bg);
+  background-image:
+    radial-gradient(circle at 20% 15%,rgba(255,255,240,.10),transparent 45%),
+    radial-gradient(circle at 85% 90%,rgba(20,22,8,.14),transparent 50%),
+    repeating-radial-gradient(circle at 37% 61%,rgba(0,0,0,.025) 0 1px,transparent 1px 3px);
+  background-attachment:fixed}
+.side{background:
+    radial-gradient(circle at 30% 0%,rgba(255,255,230,.07),transparent 55%),
+    repeating-linear-gradient(135deg,rgba(0,0,0,.035) 0 2px,transparent 2px 5px),
+    linear-gradient(180deg,var(--navy) 0%,var(--navy-2) 100%);
+  box-shadow:inset -1px 0 0 rgba(0,0,0,.25),inset -2px 0 0 rgba(255,255,220,.05)}
+.nav button:hover{background:rgba(255,255,230,.07)}
+.nav button[aria-current="page"]{background:linear-gradient(90deg,var(--navy-3),color-mix(in srgb,var(--navy-3) 70%,transparent));color:#fff;box-shadow:inset 3px 0 0 var(--tg)}
+.top{background:color-mix(in srgb,var(--bg) 86%,transparent);border-bottom-color:rgba(40,42,24,.18)}
+.hero{background:linear-gradient(115deg,var(--ol-900) 0%,var(--ol-700) 55%,var(--ol-500) 100%)}
+.hero-text p{color:#E2DFC4}
+.hero .eyebrow{color:#FFB467}
+.site-hero{background:var(--ol-800)}
+.toast,.sel-bar,.cart-bar{background:var(--ol-800)}
+.cchip.on{background:var(--ol-700);border-color:var(--ol-700)}
+.cchip.on b{color:#E2DFC4}
+
+/* ---------- Silver Chrome: the working surfaces ---------- */
+.card,.kpi,.item-card,.pick-cat,.modal-box,.modal .box{border-color:var(--cr-400)}
+.card,.kpi{box-shadow:var(--e1),var(--hl),inset 0 -1px 0 rgba(0,0,0,.05)}
+.inp,input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{border-color:var(--line-2)}
+.search{background:var(--chrome-field);border-color:var(--cr-400)}
+.btn{--b-bg:var(--chrome-btn);--b-bd:var(--cr-400)}
+.btn:hover{border-color:var(--cr-500)}
+.chip{border-color:var(--cr-400)}
+.t th{background:var(--chrome-th)}
+
+/* ---------- Tangerine Pop: the accent ---------- */
+.btn.primary{--b-bg:linear-gradient(180deg,#FFA040 0%,var(--tg) 50%,var(--tg-2) 100%);--b-bd:var(--tg-3);--b-ink:#fff;
+  text-shadow:0 1px 0 rgba(120,50,0,.35);
+  box-shadow:0 1px 1px rgba(120,50,0,.25),0 6px 14px -6px var(--tg-glow),inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.12)}
+.btn.primary:hover{--b-bg:linear-gradient(180deg,#FFAA52 0%,#F59330 50%,var(--tg-2) 100%);border-color:var(--tg-3)}
+.btn.ghost,.docno,.chip.blue,.chip.click:hover,.site-tag,.tabs button[aria-selected="true"],
+.sh-plate .go .v,.qs-b,a:not(.btn){color:var(--tg-ink)}
+.tabs button[aria-selected="true"]{border-color:var(--tg)}
+:focus-visible{outline-color:color-mix(in srgb,var(--tg) 70%,transparent)}
+.kpi[data-tone="blue"]::before{background:var(--tg)}
+.avatar-btn .avatar,.side-user .avatar{background:linear-gradient(180deg,#FFA040,var(--tg-2));color:#fff}
+
+/* sign-in picture panel */
+.auth-art{background:var(--ol-900)}
+
+/* chrome gradients only in light mode; dark mode keeps gunmetal */
+:root{--chrome-btn:linear-gradient(180deg,#FFFFFF 0%,#EDEFF1 60%,#DFE2E5 100%);--chrome-field:linear-gradient(180deg,#FFFFFF,#EEF0F2);--chrome-th:linear-gradient(180deg,var(--cr-100),var(--cr-200))}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--chrome-btn:var(--steel);--chrome-field:var(--surface-2);--chrome-th:var(--surface-2);--cr-400:#565D65;--cr-500:#6B737C}}
+:root[data-theme="dark"]{--chrome-btn:var(--steel);--chrome-field:var(--surface-2);--chrome-th:var(--surface-2);--cr-400:#565D65;--cr-500:#6B737C}
+.auth{background:linear-gradient(180deg,#F7F8F9 0%,#E3E6E9 100%)}
+.auth-card{background:transparent}
+.auth-shade{background:linear-gradient(180deg,rgba(43,45,24,.90) 0%,rgba(43,45,24,.55) 40%,rgba(43,45,24,.15) 75%)}
+.auth-art::after{content:"";position:absolute;inset:0;background:rgba(98,101,58,.28);mix-blend-mode:color;pointer-events:none}
+.auth-copy ul{color:#E2DFC4}.auth-copy li .ic{color:#FFB467}
+.auth .eyebrow{color:var(--tg-ink)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .auth{background:var(--surface)}}
+:root[data-theme="dark"] .auth{background:var(--surface)}

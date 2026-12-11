@@ -7,10 +7,10 @@
    The only drawing left is the company logo mark. */
 (function(){
 const LOGO=`<rect width="64" height="64" rx="15" fill="url(#g-logobg)"/><path d="M32,9 C32,9 15,30 15,41 A17,17 0 0 0 49,41 C49,30 32,9 32,9 Z" fill="#fff"/>
- <path d="M15.5,38 L48.5,38 L48.9,40.5 L49,44 L15,44 L15.1,40.5 Z" fill="url(#g-logo)"/><path d="M17.5,47.5 L46.5,47.5" stroke="#0d4a86" stroke-opacity=".25" stroke-width="1.4"/><circle cx="46" cy="16" r="4.6" fill="#f28c28"/>`;
+ <path d="M15.5,38 L48.5,38 L48.9,40.5 L49,44 L15,44 L15.1,40.5 Z" fill="url(#g-logo)"/><path d="M17.5,47.5 L46.5,47.5" stroke="#8F959C" stroke-opacity=".25" stroke-width="1.4"/><circle cx="46" cy="16" r="4.6" fill="#f28c28"/>`;
 const sprite=`<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><defs>
- <linearGradient id="g-logo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e7fd0"/><stop offset="1" stop-color="#0d4a86"/></linearGradient>
- <linearGradient id="g-logobg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#13406b"/><stop offset="1" stop-color="#0a2240"/></linearGradient></defs>
+ <linearGradient id="g-logo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E6E8EB"/><stop offset="1" stop-color="#8F959C"/></linearGradient>
+ <linearGradient id="g-logobg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#62653A"/><stop offset="1" stop-color="#2B2D18"/></linearGradient></defs>
  <symbol id="a-logo" viewBox="0 0 64 64">${LOGO}</symbol></svg>`;
 const CAT_IDS=['pipes','fittings','valves','paints','hardware','safety','tools','electrical','civil','sewer','pumps','meters','chemicals','others'];
 const IMG=(src,cls,style='')=>`<img class="art photo ${cls}" src="/img/${src}" alt="" draggable="false"${style?` style="${style}"`:''}>`;
