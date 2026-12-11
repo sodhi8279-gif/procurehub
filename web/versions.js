@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.57.3':'Messages: delete a message from your own list (bin on each note), or Delete done / Delete all; others keep their copies. Infrastructure: one drop-down — the category (IT, Office furniture, Machinery, Containers, Generators …)',
   '9.57.2':'Mess and Guest hotels always in the administrator\'s menu (Site facilities): he runs them at HQ and at any site, switched on or not; Site facilities now only decides who else runs them',
   '9.57.1':'Site preview: the administrator now sees a site\'s Expense register (under Fuel) when previewing its screens',
   '9.57.0':'Mess and Guest hotels, switched on site by site (Projects → Site facilities) for any person named: mess demands, bought & received, daily items, month-end count and a monthly vendor list from what was used; hotels with rates per night, guest slips, check-out and each hotel\'s account. Advances now go Accountant → approval → payment. Infrastructure categories set by the administrator; vehicles shown with type and number; cash purchases can be paid from site expenses or by HQ; stock uploaded from an Excel file',

@@ -202,7 +202,7 @@ function mFlAsset(m,busy){const d=m.d,veh=d.kind==='vehicle';const types=veh?FL_
    ${ui.role==='hq'?flF('Site',flSel('modal.d.projectId',[{v:'',l:'HQ / common'}].concat(S.projects.filter(p=>p.active!==false).map(p=>({v:p.id,l:projLabel(p.id)}))),d.projectId||'')):''}
    ${veh?field('Registration no. *','modal.d.regNo',d.regNo,'placeholder="e.g. PB10 AB 1234" style="text-transform:uppercase"'):''}
    ${field(veh?'Name / description':'Name *','modal.d.name',d.name,`placeholder="${veh?'e.g. Tata 1613 tipper':'e.g. 30 cum batching plant'}"`)}
-   ${flF(veh?'Type':'Category &amp; type',veh?`<input class="inp" id="${fid('modal.d.type')}" data-bind="modal.d.type" list="fl-types" value="${esc(d.type||'')}" placeholder="choose or type"><datalist id="fl-types">${types.map(t=>`<option value="${esc(t)}">`).join('')}</datalist>`:flInfraType(d))}
+   ${flF(veh?'Type':'Category',veh?`<input class="inp" id="${fid('modal.d.type')}" data-bind="modal.d.type" list="fl-types" value="${esc(d.type||'')}" placeholder="choose or type"><datalist id="fl-types">${types.map(t=>`<option value="${esc(t)}">`).join('')}</datalist>`:flInfraType(d))}
    ${!veh?field('Serial / ID no.','modal.d.regNo',d.regNo,''):''}
    ${field('Make / model','modal.d.make',d.make,'')}${field('Capacity','modal.d.capacity',d.capacity,`placeholder="${veh?'e.g. 16 T, 10 cum':'e.g. 30 cum/hr, 125 kVA'}"`)}
    ${veh?'':`<div class="f full"><label>Needs fuel? <small class="muted">(e.g. generator, excavator, mixer — Yes; site office, container, electric motor — No)</small></label>${seg('flfneed',[['yes','Yes — fuel is issued for it'],['no','No fuel']],d.fuelNeed||'no','flFuelNeed')}</div>`}

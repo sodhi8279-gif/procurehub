@@ -13,8 +13,10 @@ function icGuess(a){if(a.category&&icList().includes(a.category)) return a.categ
 const icCanEdit=()=>isAdm()||can('fleet_edit');
 
 // the asset window: category first, then type
-{const prev=flInfraType;flInfraType=function(d){if(!d.category) d.category=d.type?icGuess(d):'';
-  return `<select class="inp" id="ic-cat" data-bind="modal.d.category" data-rerender="1" aria-label="Category"><option value="">— category —</option>${icList().map(c=>`<option ${d.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select><div style="margin-top:6px">${prev.apply(this,arguments)}</div>`}}
+{flInfraType=function(d){if(!d.category) d.category=d.type?icGuess(d):'';
+  return `<select class="inp" id="ic-cat" data-act-change="icPick" aria-label="Category"><option value="">— choose —</option>${icList().map(c=>`<option ${d.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`}}
+CH.icPick=el=>{const d=ui.modal.d;const v=el.value;const old=d.category;d.category=v;d.typeOther=false;
+  if(!d.type||d.type===old||icList().includes(d.type)||FL_INFRA.includes(d.type)){if(FL_INFRA.includes(v)) CH.flTypeSel({value:v});else d.type=v}if(/generator|machinery/i.test(v)) d.fuelNeed='yes';else if(/container|furniture|^it$|shed|camp/i.test(v)) d.fuelNeed='no';render()};
 {const prev=A.flSaveAsset;A.flSaveAsset=async function(){const m=ui.modal;if(m&&m.d&&m.d.kind==='infra'&&!m.d.category) return toast('Choose the category (IT, Office furniture, Machinery …).','err');return prev.apply(this,arguments)}}
 
 // the list: filter and totals by category

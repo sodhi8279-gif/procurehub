@@ -33,9 +33,10 @@ const msgPref=()=>S.msgacks.find(a=>a.id==='pref~'+ui.uid)||{};
 const msgMyName=()=>{const p=msgPref();return (p.name&&p.name.trim())||((ui.me&&ui.me.name)||'')+(ui.me&&ui.me.designation?' · '+ui.me.designation:'')};
 const msgAck=(m,uid)=>S.msgacks.find(a=>a.id===m.id+'~'+(uid||ui.uid));
 const msgForMe=m=>m.from!==ui.uid&&!m.recalled&&(m.all||(m.to||[]).includes(ui.uid));
-const msgInbox=()=>S.msgs.filter(msgForMe).sort((a,b)=>(b.at||0)-(a.at||0));
+const msgGone=m=>!!(msgAck(m)||{}).deleted;
+const msgInbox=()=>S.msgs.filter(m=>msgForMe(m)&&!msgGone(m)).sort((a,b)=>(b.at||0)-(a.at||0));
 const msgOpen=()=>msgInbox().filter(m=>!(msgAck(m)||{}).done);
-const msgSent=()=>S.msgs.filter(m=>m.from===ui.uid).sort((a,b)=>(b.at||0)-(a.at||0));
+const msgSent=()=>S.msgs.filter(m=>m.from===ui.uid&&!msgGone(m)).sort((a,b)=>(b.at||0)-(a.at||0));
 const msgToText=m=>{if(m.all) return 'Everyone';const t=m.to||[];if(t.includes(ui.uid)) return t.length===1?'You':'You and '+(t.length-1)+' other'+(t.length===2?'':'s');
   const n=t.map(id=>{const nm=(msgPerson(id)||{}).name;const pj=((m.toProj||{})[id]||[]).map(x=>String((m.projNames||{})[x]||'').split(' · ')[0]).filter(Boolean);return nm?nm+(pj.length?' ('+pj.join(', ')+')':''):''}).filter(Boolean);return n.length?(n.slice(0,3).join(', ')+(n.length>3?' +'+(n.length-3):'')):t.length+' people'};
 const msgFileIcon=f=>/\.pdf$/i.test(f.id)?'doc':/\.(xlsx)$/i.test(f.id)?'grid':/\.(docx)$/i.test(f.id)?'doc':'img';
@@ -150,10 +151,10 @@ function msgCard(m,sent){const [,bg,edge]=msgCol(m.color);const ack=msgAck(m);co
     ${!sent&&msgProjFor(m,ui.uid).length?`<div class="small"><b>${icon('pin','xs')} For ${esc(msgProjFor(m,ui.uid).join(', '))}</b></div>`:''}
     ${m.subject?`<h4>${esc(m.subject)}</h4>`:''}<div class="msg-text">${esc(m.text||'')}</div>
     ${(m.files||[]).length?`<div class="snote-files">${m.files.map(f=>`<a href="/files/${esc(f.id)}" target="_blank" rel="noopener" ${/\.(xlsx|docx)$/i.test(f.id)?`download="${esc(f.name||f.id)}"`:''}>${icon(msgFileIcon(f),'xs')}<span>${esc(f.name||'Attachment')}</span></a>`).join('')}</div>`:''}
-    <div class="row tight msg-foot">${sent?`<small class="muted">${icon('check','xs')} Done by ${acks.length}${total?' of '+total:''}${acks.length?': '+esc(acks.slice(0,6).map(a=>a.uname).join(', '))+(acks.length>6?'…':''):''}</small><span class="spacer"></span>${m.recalled?'':`<button class="btn sm ghost" data-act="msgRecall" data-id="${esc(m.id)}">Take back</button>`}`
-      :`${done?`<small class="muted">${icon('check','xs')} Done ${esc(timeAgo(ack.at))}</small>`:'<small class="t-amber">On your screen</small>'}<span class="spacer"></span><button class="btn sm" data-act="msgReply" data-id="${esc(m.id)}">${icon('send','xs')} Reply</button>${done?`<button class="btn sm ghost" data-act="msgUndone" data-id="${esc(m.id)}">Show again</button>`:`<button class="btn sm primary" data-act="msgDone" data-id="${esc(m.id)}">${icon('check','xs')} Done</button>`}`}</div></div>`}
+    <div class="row tight msg-foot">${sent?`<small class="muted">${icon('check','xs')} Done by ${acks.length}${total?' of '+total:''}${acks.length?': '+esc(acks.slice(0,6).map(a=>a.uname).join(', '))+(acks.length>6?'…':''):''}</small><span class="spacer"></span>${m.recalled?'':`<button class="btn sm ghost" data-act="msgRecall" data-id="${esc(m.id)}">Take back</button>`}<button class="btn sm ghost" data-act="msgDel" data-id="${esc(m.id)}" title="Delete from my list" aria-label="Delete">${icon('trash','xs')}</button>`
+      :`${done?`<small class="muted">${icon('check','xs')} Done ${esc(timeAgo(ack.at))}</small>`:'<small class="t-amber">On your screen</small>'}<span class="spacer"></span><button class="btn sm" data-act="msgReply" data-id="${esc(m.id)}">${icon('send','xs')} Reply</button>${done?`<button class="btn sm ghost" data-act="msgUndone" data-id="${esc(m.id)}">Show again</button>`:`<button class="btn sm primary" data-act="msgDone" data-id="${esc(m.id)}">${icon('check','xs')} Done</button>`}<button class="btn sm ghost" data-act="msgDel" data-id="${esc(m.id)}" title="Delete from my list" aria-label="Delete">${icon('trash','xs')}</button>`}</div></div>`}
 function vMsgs(){const tab=ui.f.msgt||'in';const inb=msgInbox(),snt=msgSent();const list=tab==='in'?inb:snt;const p=msgPref();
-  return `<section class="card"><div class="card-h"><h2>${icon('chat')} Messages</h2>${seg('msgt',[['in','Received ('+inb.length+')'],['out','Sent ('+snt.length+')']],tab)}<div class="acts"><button class="btn primary" data-act="msgNew">${icon('plus')} New note</button>${ui.notesHidden&&msgOpen().length?`<button class="btn" data-act="msgShowNotes">Show notes on screen</button>`:''}</div></div>
+  return `<section class="card"><div class="card-h"><h2>${icon('chat')} Messages</h2>${seg('msgt',[['in','Received ('+inb.length+')'],['out','Sent ('+snt.length+')']],tab)}<div class="acts">${list.length?`<button class="btn" data-act="msgDelAll">${icon('trash')} ${tab==='in'&&list.some(m=>(msgAck(m)||{}).done)?'Delete done':'Delete all'}</button>`:''}<button class="btn primary" data-act="msgNew">${icon('plus')} New note</button>${ui.notesHidden&&msgOpen().length?`<button class="btn" data-act="msgShowNotes">Show notes on screen</button>`:''}</div></div>
     <div class="card-b">${list.length?`<div class="msg-list">${list.map(m=>msgCard(m,tab==='out')).join('')}</div>`:emptyBox(ART.x('clip','e-art'),tab==='in'?'No notes for you yet':'You have not sent a note yet','Notes appear on the receiver’s screen as sticky notes until he presses Done. Send one to a person, a group, a site or everyone.',`<button class="btn primary" data-act="msgNew">${icon('plus')} New note</button>`)}</div></section>
    <section class="card"><div class="card-h"><h2>${icon('gear')} My note settings</h2></div><div class="card-b"><div class="fields two">
      ${field('Name on my notes','f.msgName',ui.f.msgName!=null?ui.f.msgName:(p.name||''),`maxlength="60" placeholder="${esc(((ui.me&&ui.me.name)||'')+(ui.me&&ui.me.designation?' · '+ui.me.designation:''))}"`)}
@@ -233,3 +234,10 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .msg-ink.on{border-color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--ink) 25%,transparent)}
 .msg-look{margin:4px 0}
 </style>`);
+
+/* delete messages from my own list (9.57.3) — others keep theirs */
+const msgDelOne=m=>setDoc('msgacks',m.id+'~'+ui.uid,{msgId:m.id,at:Date.now(),done:true,deleted:true});
+A.msgDel=d=>{const m=S.msgs.find(x=>x.id===d.id);if(!m) return;run(()=>msgDelOne(m),'Message deleted')};
+A.msgDelAll=()=>{const tab=ui.f.msgt||'in';let l=tab==='in'?msgInbox():msgSent();const onlyDone=tab==='in'&&l.some(m=>(msgAck(m)||{}).done);if(onlyDone) l=l.filter(m=>(msgAck(m)||{}).done);
+  confirmBox({title:`Delete ${l.length} message${l.length>1?'s':''}?`,body:`<p>${onlyDone?'The messages you have marked Done':'All '+(tab==='in'?'received':'sent')+' messages'} leave your list. Other people keep their copies.</p>`,yes:'Delete',danger:true,
+    onYes:async()=>{if(await run(async()=>{for(const m of l) await msgDelOne(m)},l.length+' deleted')) closeModal()}})};

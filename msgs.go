@@ -159,10 +159,10 @@ func msgWriteLocked(u *User, op, col, id string, ex, nd map[string]any) (map[str
 		return nil, errors.New("Not yours.")
 	}
 	m := st.Cols["msgs"][mid]
-	if m == nil || m.Deleted || !msgFor(u, m.Data) {
+	if m == nil || m.Deleted || (!msgFor(u, m.Data) && str(m.Data, "from") != u.ID) {
 		return nil, errors.New("This message is not for you.")
 	}
-	return map[string]any{"kind": "ack", "msgId": mid, "uid": u.ID, "uname": u.Name, "from": str(m.Data, "from"), "at": nd["at"], "done": nd["done"] == true}, nil
+	return map[string]any{"kind": "ack", "msgId": mid, "uid": u.ID, "uname": u.Name, "from": str(m.Data, "from"), "at": nd["at"], "done": nd["done"] == true || nd["deleted"] == true, "deleted": nd["deleted"] == true}, nil
 }
 
 // the people a message can go to: every active login, with their site and designation
