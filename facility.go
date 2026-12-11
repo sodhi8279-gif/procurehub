@@ -27,6 +27,9 @@ func facOn(pid, fac string) (map[string]any, bool) {
 
 // facUser: may this login run the facility at this site?
 func facUser(u *User, pid, fac string) bool {
+	if isAdmin(u) && (pid == "hq" || docData("projects", pid) != nil) {
+		return true // the administrator runs the mess and guest hotels anywhere, switched on or not
+	}
 	f, on := facOn(pid, fac)
 	if !on {
 		return false
@@ -70,7 +73,7 @@ func facCheck(u *User, op, col string, ex, merged map[string]any) error {
 	if ex != nil && str(ex, "projectId") != pid {
 		return errors.New("A record cannot move to another site.")
 	}
-	if _, on := facOn(pid, col); !on {
+	if _, on := facOn(pid, col); !on && !(isAdmin(u) && (pid == "hq" || docData("projects", pid) != nil)) {
 		return errors.New(map[string]string{"mess": "Mess management", "hotel": "Guest hotels"}[col] + " is not switched on for this site.")
 	}
 	if !facUser(u, pid, col) {
