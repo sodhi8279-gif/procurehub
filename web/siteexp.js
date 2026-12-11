@@ -16,13 +16,14 @@ const fundModes=['Cash','UPI','NEFT','RTGS','IMPS','Cheque'];
 
 PERM_GROUPS.push(['Accounts',[['site_accounts','Site expense registers','Send money to project managers, check their daily expenses (verify / query / reject) and watch each site\'s cash in hand']]]);
 PERM_LABEL.site_accounts='Site expense registers';
+PERM_GROUPS.find(g=>g[0]==='Accounts')[1].push(['advance_approve','Approve advances','Approve the advance requests of project managers after the accountant forwards them']);PERM_LABEL.advance_approve='Approve advances';
 ROLE_PRESETS.push(['Accountant','Headquarters accountant: sends money to project managers and checks the day-to-day expenses of every site',['site_accounts']]);
-HQ_VIEWS.push('siteacc');SITE_VIEWS.push('s_exp');VIEW_PERM.siteacc=['site_accounts','reports'];
+HQ_VIEWS.push('siteacc');SITE_VIEWS.push('s_exp');VIEW_PERM.siteacc=['site_accounts','reports','advance_approve'];
 Object.assign(TITLES,{siteacc:['Site expenses','Money sent to project managers, their daily expenses and cash in hand at each site'],s_exp:['Expense register','Your daily site expenses and the money received from HQ']});
 Object.assign(ACT_PERM,{advPay:'site_accounts',advReject:'site_accounts',expFund:'site_accounts',expFundSave:'site_accounts',expFundDel:'site_accounts',expCheck:'site_accounts',expVerifyAll:'site_accounts'});
 
 /* ---------- the ledger of a site ---------- */
-function expCashBuys(pid){return S.cashbuys.filter(c=>c.location==='site'&&c.projectId===pid&&!['draft','rejected','cancelled'].includes(c.status)&&c.payTerm!=='credit')}
+let expCashBuys=function(pid){return S.cashbuys.filter(c=>c.location==='site'&&c.projectId===pid&&!['draft','rejected','cancelled'].includes(c.status)&&c.payTerm!=='credit')}
 function expLedger(pid){const rows=[];
   for(const f of S.sitefund.filter(f=>f.projectId===pid)) rows.push({date:f.date,at:f.at||0,kind:'fund',ref:f.no,text:`Money from HQ · ${f.mode||''}${f.ref?' '+f.ref:''}${f.note?' — '+f.note:''}`,cr:num(f.amount),dr:0,doc:f});
   for(const e of S.siteexp.filter(e=>e.projectId===pid&&e.status!=='rejected')) rows.push({date:e.date,at:e.at||0,kind:'exp',ref:e.no,text:`${expHead(e.head)} · ${e.desc||''}${e.paidTo?' — '+e.paidTo:''}`,cr:0,dr:num(e.amount),doc:e});
@@ -39,7 +40,7 @@ function expRegister(pid,hq){const s=expSum(pid);const tab=ui.f.extab||'exp';con
   const toAck=!hq?funds.filter(f=>!f.ackAt):[];
   const kp=`<div class="kpis"><div class="kpi" data-tone="green"><span class="k">Received from HQ</span><span class="v">${expM(s.recv)}</span><span class="d">${funds.length} payment${funds.length===1?'':'s'}</span></div>
     <div class="kpi" data-tone="orange"><span class="k">Expenses</span><span class="v">${expM(s.spent)}</span><span class="d">${ex.filter(e=>e.status!=='rejected').length} entries</span></div>
-    <div class="kpi" data-tone="violet"><span class="k">Cash purchases</span><span class="v">${expM(s.cash)}</span><span class="d">paid at the site</span></div>
+    <div class="kpi" data-tone="violet"><span class="k">Bought at the site</span><span class="v">${expM(s.cash)}</span><span class="d">${s.fac?'cash purchases, mess, hotels':'cash purchases'}</span></div>
     <div class="kpi" data-tone="${s.bal<0?'red':'blue'}"><span class="k">Cash in hand</span><span class="v ${s.bal<0?'t-red':''}">${s.bal<0?'− ':''}${expM(Math.abs(s.bal))}</span><span class="d">${s.bal<0?'spent more than received':'received less spent'}</span></div></div>`;
   const ack=toAck.length?`<div class="notice warn">${icon('alert')}<span><b>Money sent by HQ — confirm you received it:</b> ${toAck.map(f=>`<span class="nowrap">${esc(f.no)} · ${expM(f.amount)} · ${fd(f.date)} <button class="btn sm primary" data-act="expAck" data-id="${f.id}">${icon('check')} Received</button></span>`).join(' ')}</span></div>`:'';
   const pend=S.expreq.filter(r=>r.projectId===pid&&r.status==='pending');
@@ -165,15 +166,17 @@ A.expXlsxAll=()=>{const sites=S.projects.filter(p=>p.active!==false);saveXlsx('s
 const acctOnly=()=>{const me=ui.me;if(!me||me.role!=='hq'||me.admin) return false;const ps=(me.access&&me.access.perms)||[];return ps.includes('site_accounts')&&!ps.some(p=>p!=='site_accounts'&&p!=='reports')};
 
 /* ---------- advance requests (9.56.0): the PM asks HQ for money; the accountant processes it ---------- */
-const ADV_ST={pending:['With the accountant','amber'],paid:['Paid','green'],rejected:['Rejected','red'],cancelled:['Cancelled','plain']};
+const ADV_ST={pending:['With the accountant','amber'],forwarded:['Waiting for HQ approval','violet'],approved:['Approved — to be paid','blue'],paid:['Paid','green'],rejected:['Rejected','red'],cancelled:['Cancelled','plain']};
 A.expTab=d=>{ui.f.extab=d.v;render()};
 function advList(list,hq){list=list.slice().sort((a,b)=>(b.at||0)-(a.at||0));
   return `<section class="card">${list.length?`<div class="tw"><table class="t"><thead><tr><th>Date</th>${hq&&!ui.f.exsite?'<th>Site</th>':''}<th>What for</th><th class="num">Asked</th><th>Needed by</th><th class="num">Cash in hand then</th><th>Status</th><th></th></tr></thead><tbody>
    ${list.map(r=>{const st=ADV_ST[r.status]||[r.status,''];return `<tr><td class="nowrap">${fd(r.date)}<small class="muted block mono">${esc(r.no||'')}</small></td>${hq&&!ui.f.exsite?`<td class="small">${esc(projName(r.projectId))}</td>`:''}
      <td>${esc(r.purpose||'')}${(r.breakup||[]).length?`<small class="muted block">${r.breakup.map(b=>esc(expHead(b.head))+' '+expM(b.amount)).join(' · ')}</small>`:''}${r.acctNote?`<small class="block ${r.status==='rejected'?'t-red':'muted'}">Accountant: ${esc(r.acctNote)}</small>`:''}</td>
      <td class="num mono"><b>${expM(r.amount)}</b></td><td class="small">${r.needBy?fd(r.needBy):'—'}</td><td class="num mono small">${r.balThen!=null?(r.balThen<0?'− ':'')+expM(Math.abs(r.balThen)):''}</td>
-     <td><span class="chip ${st[1]}">${esc(st[0])}</span>${r.status==='paid'?`<small class="muted block">${expM(r.paidAmount)} · ${esc(r.fundNo||'')}</small>`:''}</td>
-     <td class="num nowrap">${hq&&can('site_accounts')&&r.status==='pending'?`<button class="btn sm primary" data-act="advPay" data-id="${r.id}">${icon('check')} Process &amp; pay</button> <button class="btn sm ghost danger" data-act="advReject" data-id="${r.id}">Reject</button>`:''}
+     <td><span class="chip ${st[1]}">${esc(st[0])}</span>${r.fwdAmount?`<small class="muted block">Accountant: ${expM(r.fwdAmount)}${r.fwdNote?' — '+esc(r.fwdNote):''}</small>`:''}${r.apprAmount?`<small class="muted block">Approved ${expM(r.apprAmount)}${r.apprByName?' by '+esc(r.apprByName):''}${r.apprNote?' — '+esc(r.apprNote):''}</small>`:''}${r.status==='rejected'&&r.apprNote&&!r.apprAmount?`<small class="t-red block">HQ: ${esc(r.apprNote)}</small>`:''}${r.status==='paid'?`<small class="muted block">${expM(r.paidAmount)} · ${esc(r.fundNo||'')}</small>`:''}</td>
+     <td class="num nowrap">${hq&&can('site_accounts')&&r.status==='pending'?`<button class="btn sm primary" data-act="advFwd" data-id="${r.id}">${icon('chev')} Forward for approval</button> <button class="btn sm ghost danger" data-act="advReject" data-id="${r.id}">Reject</button>`:''}
+      ${hq&&(isAdm()||can('advance_approve'))&&r.status==='forwarded'?`<button class="btn sm primary" data-act="advAppr" data-id="${r.id}">${icon('check')} Approve</button> <button class="btn sm ghost danger" data-act="advApprNo" data-id="${r.id}">Reject</button>`:''}
+      ${hq&&can('site_accounts')&&r.status==='approved'?`<button class="btn sm primary" data-act="advPay" data-id="${r.id}">${icon('check')} Pay ${expM(r.apprAmount)}</button>`:''}
       ${!hq&&isPM()&&r.status==='pending'?`<button class="btn sm ghost" data-act="advCancel" data-id="${r.id}">Cancel</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`
    :`<div class="card-b">${emptyBox('','No advance requests',hq?'Requests from project managers appear here.':'Press <b>Request advance</b> to ask HQ for money; the accountant processes it.')}</div>`}</section>`}
 A.advNew=()=>{const s=expSum(siteProject());openModal({type:'advNew',bal:s.bal,d:{amount:'',needBy:'',purpose:'',breakup:[{head:'',amount:''}]}})};
@@ -191,7 +194,7 @@ A.advSave=async()=>{const m=ui.modal,d=m.d;const bk=d.breakup.filter(b=>b.head&&
   if(!(amt>0)) return toast('Enter the amount needed.','err');if(!String(d.purpose||'').trim()) return toast('Write what the money is needed for.','err');
   let no='';if(await run(async()=>{no=await allocNo('ADV',S.expreq);await setDoc('expreq',newId(),{no,projectId:siteProject(),date:today(),amount:amt,needBy:d.needBy||'',purpose:String(d.purpose).trim(),breakup:bk,balThen:Math.round(m.bal*100)/100,status:'pending',at:Date.now()})},null)!==false){closeModal();ui.f.extab='adv';toast(`${no}: ${expM(amt)} asked — sent to the accountant`)}};
 A.advCancel=d=>{const r=S.expreq.find(x=>x.id===d.id);if(!r) return;confirmBox({title:'Cancel '+r.no+'?',body:`<p>Your request for ${expM(r.amount)} will be withdrawn.</p>`,yes:'Cancel request',danger:true,onYes:async()=>{if(await run(()=>updDoc('expreq',r.id,{status:'cancelled'}),r.no+' cancelled')) closeModal()}})};
-A.advPay=d=>{const r=S.expreq.find(x=>x.id===d.id);if(!r) return;const s=expSum(r.projectId);openModal({type:'advPay',reqId:r.id,d:{amount:String(r.amount),date:today(),mode:'NEFT',ref:'',note:''},bal:s.bal})};
+A.advPay=d=>{const r=S.expreq.find(x=>x.id===d.id);if(!r) return;const s=expSum(r.projectId);openModal({type:'advPay',reqId:r.id,d:{amount:String(r.apprAmount||r.fwdAmount||r.amount),date:today(),mode:'NEFT',ref:'',note:''},bal:s.bal})};
 function advPayModal(m){const r=S.expreq.find(x=>x.id===m.reqId);const d=m.d;const busy=ui.busy?'disabled':'';if(!r) return wrap('Advance','<p>Not found.</p>','<button class="btn" data-act="closeModal">Close</button>');const s=expSum(r.projectId);
   return wrap('Process advance · '+esc(r.no),`<div class="notice">${icon('tag')}<span><b>${esc(projName(r.projectId))}</b> — ${esc(r.byName||'')} asked for <b>${expM(r.amount)}</b>${r.needBy?' by '+fd(r.needBy):''}: ${esc(r.purpose||'')}${(r.breakup||[]).length?`<br><small>${r.breakup.map(b=>esc(expHead(b.head))+' '+expM(b.amount)).join(' · ')}</small>`:''}</span></div>
    <p class="small muted">Cash in hand at the site now <b class="${s.bal<0?'t-red':''}">${s.bal<0?'− ':''}${expM(Math.abs(s.bal))}</b> · expenses to check ${s.tocheck} · last 30 days spent ${expM(sum(S.siteexp.filter(e=>e.projectId===r.projectId&&e.status!=='rejected'&&e.date>=addDays(today(),-30)),e=>num(e.amount)))}</p>
@@ -207,14 +210,16 @@ A.advReject=d=>{const r=S.expreq.find(x=>x.id===d.id);if(!r) return;confirmBox({
   onYes:async m=>{const n=String(m.noteVal||'').trim();if(!n) return toast('Write the reason.','err');if(await run(()=>updDoc('expreq',r.id,{status:'rejected',acctNote:n,doneBy:ui.uid,doneByName:(ui.me&&ui.me.name)||'',doneAt:Date.now()}),r.no+' rejected')) closeModal()}})};
 {const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(m&&m.type==='advNew') return advModal(m);if(m&&m.type==='advPay') return advPayModal(m);return prev.apply(this,arguments)}}
 // HQ: requests waiting, on the Site expenses page and the bell
-{const prev=vSiteAcc;vSiteAcc=function(){const h=prev.apply(this,arguments);if(ui.f.exsite) return h;const p=S.expreq.filter(r=>r.status==='pending');if(!p.length) return h;
-  const card=`<section class="card"><div class="card-h"><h2>Advance requests from project managers</h2><span class="sub">${p.length} waiting · ${expM(sum(p,r=>num(r.amount)))}</span></div>${advList(p,true).replace(/^<section class="card">|<\/section>$/g,'')}</section>`;
+{const prev=vSiteAcc;vSiteAcc=function(){const h=prev.apply(this,arguments);if(ui.f.exsite) return h;const p=S.expreq.filter(r=>(can('site_accounts')&&(r.status==='pending'||r.status==='approved'))||((isAdm()||can('advance_approve'))&&r.status==='forwarded')||(isAdm()&&['pending','forwarded','approved'].includes(r.status)));if(!p.length) return h;
+  const card=`<section class="card"><div class="card-h"><h2>Advance requests</h2><span class="sub">${p.length} open · ${expM(sum(p,r=>num(r.amount)))} asked · with the accountant → HQ approval → paid</span></div>${advList(p,true).replace(/^<section class="card">|<\/section>$/g,'')}</section>`;
   const i=h.indexOf('<section class="card">');return i>=0?h.slice(0,i)+card+h.slice(i):h+card}}
 {const prev=alerts;alerts=function(){const o=prev();
-  if(ui.role==='hq'&&(isAdm()||can('site_accounts'))){const p=S.expreq.filter(r=>r.status==='pending');if(p.length) o.unshift({tone:'amber',i:'tag',t:`${p.length} advance request${p.length>1?'s':''} from project managers`,s:p.slice(0,3).map(r=>projName(r.projectId)+' '+expM(r.amount)).join(' · '),v:'siteacc'})}
-  if(ui.role==='site'&&isPM()){const d=S.expreq.filter(r=>r.projectId===siteProject()&&(r.status==='paid'||r.status==='rejected')&&(r.doneAt||0)>Date.now()-3*864e5);for(const r of d) o.push({tone:r.status==='paid'?'green':'red',i:'tag',t:`Advance ${r.no} ${r.status==='paid'?'paid: '+expM(r.paidAmount):'rejected'}`,s:r.status==='paid'?'Confirm when it reaches you':(r.acctNote||''),v:'s_exp'})}
+  if(ui.role==='hq'&&(isAdm()||can('site_accounts'))){const p=S.expreq.filter(r=>r.status==='pending');if(p.length) o.unshift({tone:'amber',i:'tag',t:`${p.length} advance request${p.length>1?'s':''} to forward for approval`,s:p.slice(0,3).map(r=>projName(r.projectId)+' '+expM(r.amount)).join(' · '),v:'siteacc'});
+    const ap=S.expreq.filter(r=>r.status==='approved');if(ap.length) o.unshift({tone:'blue',i:'tag',t:`${ap.length} approved advance${ap.length>1?'s':''} to pay`,s:ap.slice(0,3).map(r=>projName(r.projectId)+' '+expM(r.apprAmount)).join(' · '),v:'siteacc'})}
+  if(ui.role==='hq'&&(isAdm()||can('advance_approve'))){const f=S.expreq.filter(r=>r.status==='forwarded');if(f.length) o.unshift({tone:'violet',i:'tag',t:`${f.length} advance request${f.length>1?'s':''} for your approval`,s:f.slice(0,3).map(r=>projName(r.projectId)+' '+expM(r.fwdAmount||r.amount)).join(' · '),v:'siteacc'})}
+  if(ui.role==='site'&&isPM()){const d=S.expreq.filter(r=>r.projectId===siteProject()&&(r.status==='paid'||r.status==='rejected')&&Math.max(r.doneAt||0,r.apprAt||0)>Date.now()-3*864e5);for(const r of d) o.push({tone:r.status==='paid'?'green':'red',i:'tag',t:`Advance ${r.no} ${r.status==='paid'?'paid: '+expM(r.paidAmount):'rejected'}`,s:r.status==='paid'?'Confirm when it reaches you':(r.apprNote||r.acctNote||''),v:'s_exp'})}
   return o}}
-{const prev=navItems;navItems=function(){const n=prev();if(ui.role==='hq'){const it=n.find(x=>x.v==='siteacc');if(it) it.b=(it.b||0)+S.expreq.filter(r=>r.status==='pending').length}return n}}
+{const prev=navItems;navItems=function(){const n=prev();if(ui.role==='hq'){const it=n.find(x=>x.v==='siteacc');if(it) it.b=(it.b||0)+S.expreq.filter(r=>(can('site_accounts')&&(r.status==='pending'||r.status==='approved'))||((isAdm()||can('advance_approve'))&&r.status==='forwarded')).length}return n}}
 
 /* ---------- HQ (administrator / site-stock right): add stock at any site's store (9.56.0) ---------- */
 A.hqAddStock=()=>openModal({type:'hqAddStock',d:{pid:ui.f.ss||'',store:''}});
@@ -225,3 +230,33 @@ ACT_PERM.hqAddStock='sitestock_edit';
    ${st.length>1?`<div class="f full"><label for="has-st">Store</label><select class="inp" id="has-st" data-bind="modal.d.store">${st.map(x=>`<option value="${esc(x.id)}" ${d.store===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>`:''}</div>`,
    `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="hqAddStockGo" ${d.pid?'':'disabled'}>${icon('plus')} Enter the items</button>`)}}
 A.hqAddStockGo=()=>{const d=ui.modal.d;if(!d.pid) return toast('Choose the site.','err');const pid=d.pid,sto=d.store;closeModal();A.openStock({p:pid});if(sto&&ui.modal&&ui.modal.d) ui.modal.d.storeId=sto;render()};
+
+/* ---------- 9.57.0: a site cash purchase is paid from the site expense cash, or by HQ ---------- */
+{const prev=modalHtml;modalHtml=function(){let h=prev.apply(this,arguments);const m=ui.modal;if(!m||m.type!=='cashNew'||!m.d||m.d.location!=='site'||m.d.payTerm==='credit'||m.review) return h;const d=m.d;if(!d.paidFrom) d.paidFrom='imprest';
+  const box=`<div class="f full cash-from"><label>Paid from</label>${seg('cpfrom',[['imprest','Site expense cash (PM\'s imprest)'],['hq','Paid by HQ / company account']],d.paidFrom,'cashFrom')}<small class="muted">${d.paidFrom==='imprest'?'It is taken out of the project manager\'s cash in hand in the expense register.':'It does not touch the project manager\'s cash in hand.'}</small></div>`;
+  const k='<div class="f"><label>Paid by</label>';const i=h.indexOf(k);return i>=0?h.slice(0,i)+box+h.slice(i):h}}
+A.cashFrom=d=>{ui.modal.d.paidFrom=d.val;render()};
+{const prev=write;write=function(op,col,id,data){const m=ui.modal;if(col==='cashbuys'&&data&&(op==='set'||op==='update')&&m&&m.type==='cashNew'&&m.d&&m.d.location==='site'&&!m.review) data=Object.assign({},data,{paidFrom:m.d.payTerm==='credit'?'':(m.d.paidFrom||'imprest')});return prev.call(this,op,col,id,data)}}
+{const prev=A.cashNew;A.cashNew=function(d){const r=prev.apply(this,arguments);const m=ui.modal;if(m&&m.type==='cashNew'&&m.d&&d&&d.id){const c=S.cashbuys.find(x=>x.id===d.id);if(c) m.d.paidFrom=c.paidFrom||'imprest'}return r}}
+expCashBuys=function(pid){return S.cashbuys.filter(c=>c.location==='site'&&c.projectId===pid&&!['draft','rejected','cancelled'].includes(c.status)&&c.payTerm!=='credit'&&c.paidFrom!=='hq')};
+{const prev=cashCard;cashCard=function(c){const h=prev.apply(this,arguments);if(c.location!=='site'||c.payTerm==='credit') return h;const t=c.paidFrom==='hq'?'<span class="chip plain">Paid by HQ</span>':'<span class="chip violet plain">From site expense cash</span>';const k='</h2>';const i=h.indexOf(k);return i>=0?h.slice(0,i+k.length)+' '+t+h.slice(i+k.length):h}}
+
+/* ---------- 9.57.0: forward → approve → pay ---------- */
+Object.assign(ACT_PERM,{advFwd:'site_accounts',advAppr:'advance_approve',advApprNo:'advance_approve'});
+A.advFwd=d=>{const r=S.expreq.find(x=>x.id===d.id);if(!r) return;const s=expSum(r.projectId);openModal({type:'advFwd',reqId:r.id,d:{amount:String(r.amount),note:''},bal:s.bal})};
+A.advAppr=d=>{const r=S.expreq.find(x=>x.id===d.id);if(!r) return;openModal({type:'advAppr',reqId:r.id,d:{amount:String(r.fwdAmount||r.amount),note:''}})};
+function advSummary(r){const s=expSum(r.projectId);const m30=sum(S.siteexp.filter(e=>e.projectId===r.projectId&&e.status!=='rejected'&&e.date>=addDays(today(),-30)),e=>num(e.amount));
+  return `<div class="notice">${icon('tag')}<span><b>${esc(projName(r.projectId))}</b> — ${esc(r.byName||'')} asked for <b>${expM(r.amount)}</b>${r.needBy?' by '+fd(r.needBy):''}: ${esc(r.purpose||'')}${(r.breakup||[]).length?`<br><small>${r.breakup.map(b=>esc(expHead(b.head))+' '+expM(b.amount)).join(' · ')}</small>`:''}${r.fwdAmount?`<br><small>Accountant recommends <b>${expM(r.fwdAmount)}</b>${r.fwdNote?' — '+esc(r.fwdNote):''} (${esc(r.fwdByName||'')})</small>`:''}</span></div>
+   <p class="small muted">Cash in hand at the site now <b class="${s.bal<0?'t-red':''}">${s.bal<0?'− ':''}${expM(Math.abs(s.bal))}</b> · expenses to check ${s.tocheck} · spent in the last 30 days ${expM(m30)}</p>`}
+{const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(!m||(m.type!=='advFwd'&&m.type!=='advAppr')) return prev.apply(this,arguments);const r=S.expreq.find(x=>x.id===m.reqId);if(!r) return wrap('Advance','<p>Not found.</p>','<button class="btn" data-act="closeModal">Close</button>');const d=m.d;const busy=ui.busy?'disabled':'';const f=m.type==='advFwd';
+  return wrap((f?'Forward for approval · ':'Approve advance · ')+esc(r.no),advSummary(r)+`<div class="fields">${field(f?'Amount you recommend (₹) *':'Amount approved (₹) *','modal.d.amount',d.amount,'inputmode="decimal"')}<div class="f full"><label for="f-modal-d-note">${f?'Note to the approver':'Note (optional)'}</label><textarea class="inp" id="f-modal-d-note" data-bind="modal.d.note" rows="2">${esc(d.note||'')}</textarea></div></div>
+   <p class="small muted">${f?'It goes to HQ for approval; after it is approved you pay it.':'After approval the accountant pays it and it is added to the site ledger.'}</p>`,
+   `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="${f?'advFwdGo':'advApprGo'}" ${busy}>${icon('check')} ${f?'Forward to HQ':'Approve'}</button>`)}}
+A.advFwdGo=async()=>{const m=ui.modal,r=S.expreq.find(x=>x.id===m.reqId);const a=num(m.d.amount);if(!r) return;if(!(a>0)) return toast('Enter the amount you recommend.','err');
+  if(await run(()=>updDoc('expreq',r.id,{status:'forwarded',fwdAmount:a,fwdNote:String(m.d.note||'').trim(),fwdBy:ui.uid,fwdByName:(ui.me&&ui.me.name)||'',fwdAt:Date.now()}),r.no+' forwarded for approval')) closeModal()};
+A.advApprGo=async()=>{const m=ui.modal,r=S.expreq.find(x=>x.id===m.reqId);const a=num(m.d.amount);if(!r) return;if(!(a>0)) return toast('Enter the amount approved.','err');
+  if(await run(()=>updDoc('expreq',r.id,{status:'approved',apprAmount:a,apprNote:String(m.d.note||'').trim(),apprBy:ui.uid,apprByName:(ui.me&&ui.me.name)||'',apprAt:Date.now()}),`${r.no} approved — ${expM(a)}`)) closeModal()};
+A.advApprNo=d=>{const r=S.expreq.find(x=>x.id===d.id);if(!r) return;confirmBox({title:'Reject '+r.no,body:advSummary(r),note:'Reason for the project manager *',noteArea:true,noteVal:'',yes:'Reject request',danger:true,
+  onYes:async m=>{const n=String(m.noteVal||'').trim();if(!n) return toast('Write the reason.','err');if(await run(()=>updDoc('expreq',r.id,{status:'rejected',apprNote:n,apprBy:ui.uid,apprByName:(ui.me&&ui.me.name)||'',apprAt:Date.now()}),r.no+' rejected')) closeModal()}})};
+// the advance window of the PM shows where his request is
+

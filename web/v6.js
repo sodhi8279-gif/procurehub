@@ -120,7 +120,7 @@ function openStockModal(m,busy){const d=m.d;const hq=m.target==='hq';const vals=
      <td>${inp('modal.d.lines.'+i+'.qty',l.qty,'inputmode="decimal" style="width:90px" data-rerender="1"')}</td>
      ${vals?`<td>${inp('modal.d.lines.'+i+'.rate',l.rate,'inputmode="decimal" style="width:100px" data-rerender="1"')}</td><td>${inp('modal.d.lines.'+i+'.value',l.value,`inputmode="decimal" style="width:120px" data-rerender="1" placeholder="${osVal(l)?fq(Math.round(osVal(l))):''}"`)}</td>`:''}
      <td><button type="button" class="icon-btn sm" data-act="osRm" data-i="${i}" aria-label="Remove line">${icon('trash')}</button></td></tr>`).join('')}</tbody></table></div>
-   <div class="row"><button type="button" class="btn sm" data-act="osAdd">${icon('plus')} Add line</button><button type="button" class="btn sm" data-act="osPasteToggle">${icon('copy')} Paste from Excel</button><span class="spacer"></span>${vals?`<b>${n} item${n===1?'':'s'} · ${money(total)}${d.basis==='approx'?' (approx.)':''}</b>`:`<b>${n} item${n===1?'':'s'}</b>`}</div>
+   <div class="row"><button type="button" class="btn sm" data-act="osAdd">${icon('plus')} Add line</button><button type="button" class="btn sm" data-act="osPasteToggle">${icon('copy')} Paste from Excel</button><label class="btn sm" title="Excel or CSV: Item · Specification · Unit · Qty · Rate · Value">${icon('dl')} Upload Excel file<input type="file" accept=".xlsx,.xls,.csv" data-act-change="osUpload" hidden></label><span class="spacer"></span>${vals?`<b>${n} item${n===1?'':'s'} · ${money(total)}${d.basis==='approx'?' (approx.)':''}</b>`:`<b>${n} item${n===1?'':'s'}</b>`}</div>
    ${d.showPaste?`<div class="f full"><label for="f-modal-d-paste">Copy rows from Excel with the columns <b>Item · Specification · Unit · Qty${vals?' · Rate · Value':''}</b> and paste them here</label><textarea class="inp" id="f-modal-d-paste" data-bind="modal.d.paste" rows="5" placeholder="DI K7 pipe&#9;150 mm&#9;Mtr&#9;120&#9;1450"></textarea><div class="row end"><button type="button" class="btn sm primary" data-act="osPaste">Add these rows</button></div></div>`:''}
    ${field('Remarks (e.g. physical verification by, location in store)','modal.d.remarks',d.remarks,'','full')}`,
    `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="saveOpenStock" ${busy}>${icon('plus')} Add to ${hq?'HQ store':'site stock'}</button>`,'wide')}
@@ -890,3 +890,11 @@ A.cashTerm=d=>{const m=ui.modal.d;m.payTerm=d.val;if(d.val==='credit'){m.payMode
 {const prev=v6Modal;v6Modal=function(m){if(m&&m.type==='cashNew'&&m.d&&m.d.billType==='nongst') for(const l of m.d.lines||[]) l.gst='0';return prev.apply(this,arguments)}}
 
 A.cashUseSet=d=>{const l=ui.modal&&ui.modal.d.lines[+d.i];if(!l) return;l.usedNow=d.v==='all'?String(l.qty||''):'';render()};
+
+/* 9.57.0: upload an Excel / CSV file of existing stock (columns Item · Specification · Unit · Qty · Rate · Value) */
+CH.osUpload=async el=>{const f=el.files&&el.files[0];if(!f) return;el.value='';let rows=[];
+  try{if(/\.csv$/i.test(f.name)){rows=(await f.text()).split(/\r?\n/).map(r=>r.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c=>c.trim().replace(/^"|"$/g,'')))}
+    else{const r=await fetch('/api/xlsx/read',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/octet-stream'},body:f});const j=await r.json().catch(()=>null);if(!r.ok||!j) throw new Error((j&&j.error)||'The file could not be read.');rows=((j.sheets||[])[0]||[]).map(r=>(r||[]).map(c=>String(c??'').trim()))}}
+  catch(e){return toast(e.message||'The file could not be read.','err')}
+  const hi=rows.findIndex(r=>/item|description|material/i.test(String(r[0]||''))&&r.some(c=>/qty|quantity/i.test(c)));if(hi>=0) rows=rows.slice(hi+1);
+  const d=ui.modal&&ui.modal.d;if(!d) return;d.paste=rows.filter(r=>r.some(Boolean)).map(r=>r.slice(0,6).join('\t')).join('\n');A.osPaste()};

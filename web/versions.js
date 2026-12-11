@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.57.0':'Mess and Guest hotels, switched on site by site (Projects → Site facilities) for any person named: mess demands, bought & received, daily items, month-end count and a monthly vendor list from what was used; hotels with rates per night, guest slips, check-out and each hotel\'s account. Advances now go Accountant → approval → payment. Infrastructure categories set by the administrator; vehicles shown with type and number; cash purchases can be paid from site expenses or by HQ; stock uploaded from an Excel file',
   '9.56.0':'Advance requests: the project manager asks HQ for money (amount, needed by, purpose, break-up by head); it goes to the Accountant, who processes and pays it (added to the site ledger) or rejects it with a reason. Site stock: Add stock at a site for the administrator, counted at once',
   '9.55.0':'Site expense register: the project manager enters daily expenses (head, amount, paid to, what for, optional bill photo) and confirms money from HQ; new HQ post Accountant sends money to PMs, verifies / queries / rejects expenses and sees each site\'s ledger and cash in hand (cash purchases at the site included)',
   '9.54.0':'New default look — Clay (claymorphism): soft pastel clay slabs that look moulded, pressed-in inputs and selections, puffy periwinkle main buttons, pastel KPI tiles, Cambria throughout; printed documents stay white. The look button cycles Clay / Spatial / Classic light / Classic dark / Classic as device',

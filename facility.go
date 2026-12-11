@@ -1,0 +1,115 @@
+package main
+
+import (
+	"errors"
+	"strings"
+)
+
+// Site facilities (9.57.0): Mess management and Guest hotels, switched on per site by the administrator
+// (project.mess / project.hotel = {on, users}). The people named there — any login, at the site or HQ —
+// run it; the site's project manager can too. Records carry projectId.
+//   mess:  kind item (mess list: monthly / daily), demand (MD/…), buy (MP/…), count (month-end stock)
+//   hotel: kind hotel (with rates per night), stay (HS/… guest slip), pay (payment to a hotel)
+
+func init() {
+	collections["mess"] = true
+	collections["hotel"] = true
+}
+
+func facOn(pid, fac string) (map[string]any, bool) {
+	p := docData("projects", pid)
+	if p == nil {
+		return nil, false
+	}
+	f, _ := p[fac].(map[string]any)
+	return f, f != nil && f["on"] == true
+}
+
+// facUser: may this login run the facility at this site?
+func facUser(u *User, pid, fac string) bool {
+	f, on := facOn(pid, fac)
+	if !on {
+		return false
+	}
+	if isAdmin(u) {
+		return true
+	}
+	if u.Role == "site" && u.ProjectID == pid && expPM(u) {
+		return true
+	}
+	for _, x := range anyList(f["users"]) {
+		if s, _ := x.(string); s == u.ID {
+			return true
+		}
+	}
+	return false
+}
+
+func facVisible(u *User, col string, d *Doc) (bool, bool) {
+	if col != "mess" && col != "hotel" {
+		return false, false
+	}
+	if d.Deleted || d.Data == nil {
+		return true, true
+	}
+	pid := str(d.Data, "projectId")
+	if facUser(u, pid, col) {
+		return true, true
+	}
+	if u.Role == "hq" && canAny(u, "site_accounts", "reports") && inScope(u, pid) {
+		return true, true
+	}
+	return false, true
+}
+
+func facCheck(u *User, op, col string, ex, merged map[string]any) error {
+	pid := str(merged, "projectId")
+	if merged == nil && ex != nil {
+		pid = str(ex, "projectId")
+	}
+	if ex != nil && str(ex, "projectId") != pid {
+		return errors.New("A record cannot move to another site.")
+	}
+	if _, on := facOn(pid, col); !on {
+		return errors.New(map[string]string{"mess": "Mess management", "hotel": "Guest hotels"}[col] + " is not switched on for this site.")
+	}
+	if !facUser(u, pid, col) {
+		return errors.New("You have not been given " + map[string]string{"mess": "the mess", "hotel": "guest hotels"}[col] + " at this site.")
+	}
+	if op == "delete" {
+		k := str(ex, "kind")
+		if isAdmin(u) || k == "item" || k == "hotel" || (k == "demand" && str(ex, "status") == "raised") {
+			return nil
+		}
+		return errors.New("Cancel it instead; it stays in the record.")
+	}
+	k := str(merged, "kind")
+	valid := map[string][]string{"mess": {"item", "demand", "buy", "count"}, "hotel": {"hotel", "stay", "pay"}}[col]
+	ok := false
+	for _, v := range valid {
+		ok = ok || v == k
+	}
+	if !ok {
+		return errors.New("Unknown entry.")
+	}
+	if k == "item" || k == "hotel" {
+		if strings.TrimSpace(str(merged, "name")) == "" {
+			return errors.New("Enter the name.")
+		}
+		return nil
+	}
+	if !dateRe.MatchString(str(merged, "date")) {
+		return errors.New("Enter the date.")
+	}
+	switch k {
+	case "buy", "pay":
+		if a, ok := merged["amount"].(float64); !ok || a <= 0 || a > 1e8 {
+			return errors.New("Enter the amount.")
+		}
+	case "stay":
+		if strings.TrimSpace(str(merged, "guest")) == "" || str(merged, "hotelId") == "" {
+			return errors.New("Enter the guest and choose the hotel.")
+		}
+	}
+	return nil
+}

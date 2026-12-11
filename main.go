@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.56.0"
+const appVersion = "9.57.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -813,6 +813,9 @@ func visible(u *User, col, id string, d *Doc) bool {
 	if ok, handled := siteExpVisible(u, col, d); handled {
 		return ok
 	}
+	if ok, handled := facVisible(u, col, d); handled {
+		return ok
+	}
 	if u.Role == "hq" {
 		if isAdmin(u) || d.Deleted || d.Data == nil {
 			return true
@@ -917,6 +920,9 @@ func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[s
 	}
 	if col == "siteexp" || col == "sitefund" || col == "expreq" {
 		return siteExpSiteCheck(u, op, col, ex, patch, merged)
+	}
+	if col == "mess" || col == "hotel" {
+		return merged, facCheck(u, op, col, ex, merged)
 	}
 	switch col {
 	case "indents":
@@ -1402,7 +1408,7 @@ func hCounter(w http.ResponseWriter, r *http.Request, u *User) {
 		fail(w, 400, "Invalid number series.")
 		return
 	}
-	if u.Role != "hq" && req.Prefix != "MR" && req.Prefix != "CR" && req.Prefix != "RTV" && req.Prefix != "CP" && req.Prefix != "OS" && req.Prefix != "AR" && req.Prefix != "EX" && req.Prefix != "ADV" {
+	if u.Role != "hq" && req.Prefix != "MR" && req.Prefix != "CR" && req.Prefix != "RTV" && req.Prefix != "CP" && req.Prefix != "OS" && req.Prefix != "AR" && req.Prefix != "EX" && req.Prefix != "ADV" && req.Prefix != "MD" && req.Prefix != "MP" && req.Prefix != "HS" && req.Prefix != "HP" {
 		fail(w, 403, "Not allowed.")
 		return
 	}
@@ -2171,7 +2177,14 @@ func main() {
 	mux.HandleFunc("/api/backup/file", permOnly(hBackupFile, "settings", "backup_download"))
 	mux.HandleFunc("/api/export.xlsx", permOnly(hExportXLSX, "reports"))
 	mux.HandleFunc("/api/xlsx", authed(hXLSX))
-	mux.HandleFunc("/api/xlsx/read", permOnly(hXLSXRead, "masters_items"))
+	mux.HandleFunc("/api/xlsx/read", authed(func(w http.ResponseWriter, r *http.Request, u *User) {
+		// reading a file the person chose: item master, stores, and site logins uploading their stock (9.57.0)
+		if u.Role != "site" && !canAny(u, "masters_items", "store", "sitestock_edit") {
+			fail(w, 403, errNoPerm("masters_items").Error())
+			return
+		}
+		hXLSXRead(w, r, u)
+	}))
 	mux.HandleFunc("/api/restore", adminOnly(hRestore))
 	mux.HandleFunc("/api/update", adminOnly(hUpdate))
 	mux.HandleFunc("/api/update/info", adminOnly(hUpdateInfo))

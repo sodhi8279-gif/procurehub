@@ -23,6 +23,7 @@ func init() {
 	collections["sitefund"] = true
 	collections["expreq"] = true // 9.56.0: the project manager asks HQ for an advance
 	permLabels["site_accounts"] = "look after the site expense registers: send money to project managers and check their daily expenses"
+	permLabels["advance_approve"] = "approve advance requests of project managers forwarded by the accountant"
 }
 
 // siteExpVisible: a site sees only its own register (project manager); at HQ the accountant, reports and the administrator.
@@ -35,6 +36,9 @@ func siteExpVisible(u *User, col string, d *Doc) (bool, bool) {
 	}
 	if u.Role == "hq" {
 		if isAdmin(u) {
+			return true, true
+		}
+		if col == "expreq" && can(u, "advance_approve") {
 			return true, true
 		}
 		return canAny(u, "site_accounts", "reports") && inScope(u, str(d.Data, "projectId")), true
@@ -248,33 +252,60 @@ func advHqCheck(u *User, op string, ex, patch, merged map[string]any) error {
 	if ex == nil {
 		return errors.New("The project manager asks for an advance.")
 	}
-	if !isAdmin(u) {
-		if err := need(u, "site_accounts"); err != nil {
-			return err
-		}
-		if !inScope(u, str(ex, "projectId")) {
-			return errors.New("This site is not in your list.")
-		}
-	}
 	for k := range patch {
 		switch k {
-		case "status", "paidAmount", "fundId", "fundNo", "acctNote", "doneBy", "doneByName", "doneAt", "at":
+		case "status", "paidAmount", "fundId", "fundNo", "acctNote", "doneBy", "doneByName", "doneAt", "at",
+			"fwdAmount", "fwdNote", "fwdBy", "fwdByName", "fwdAt", "apprAmount", "apprNote", "apprBy", "apprByName", "apprAt":
 		default:
 			return errors.New("The accountant only processes a request.")
 		}
 	}
-	switch str(merged, "status") {
-	case "paid":
-		if str(merged, "fundId") == "" || docData("sitefund", str(merged, "fundId")) == nil {
-			return errors.New("Record the money sent first.")
+	from, to := str(ex, "status"), str(merged, "status")
+	acct := isAdmin(u) || (can(u, "site_accounts") && inScope(u, str(ex, "projectId")))
+	appr := isAdmin(u) || can(u, "advance_approve")
+	// 9.57.0: pending → forwarded (accountant) → approved / rejected (HQ approver) → paid (accountant)
+	switch {
+	case from == "pending" && to == "forwarded":
+		if !acct {
+			return errNoPerm("site_accounts")
 		}
-	case "rejected":
+		if a, ok := merged["fwdAmount"].(float64); !ok || a <= 0 {
+			return errors.New("Enter the amount you recommend.")
+		}
+	case from == "forwarded" && (to == "approved" || to == "rejected"):
+		if !appr {
+			return errNoPerm("advance_approve")
+		}
+		if to == "approved" {
+			if a, ok := merged["apprAmount"].(float64); !ok || a <= 0 {
+				return errors.New("Enter the amount approved.")
+			}
+		} else if strings.TrimSpace(str(merged, "apprNote")) == "" {
+			return errors.New("Write the reason for the project manager.")
+		}
+	case from == "pending" && to == "rejected":
+		if !acct {
+			return errNoPerm("site_accounts")
+		}
 		if strings.TrimSpace(str(merged, "acctNote")) == "" {
 			return errors.New("Write the reason for the project manager.")
 		}
-	case "pending":
+	case (from == "approved" || (from == "pending" && isAdmin(u))) && to == "paid":
+		if !acct {
+			return errNoPerm("site_accounts")
+		}
+		if str(merged, "fundId") == "" || docData("sitefund", str(merged, "fundId")) == nil {
+			return errors.New("Record the money sent first.")
+		}
+	case from == to:
+		if !acct && !appr {
+			return errNoPerm("site_accounts")
+		}
 	default:
-		return errors.New("Unknown status.")
+		if from == "pending" && to == "paid" {
+			return errors.New("Forward the request for approval first; it is paid after HQ approves it.")
+		}
+		return errors.New("This step is not allowed now.")
 	}
 	return nil
 }

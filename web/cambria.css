@@ -181,3 +181,7 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .exp-h.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2,var(--accent))}
 .exp-h:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 [data-theme="clay"] .exp-h{border:0;box-shadow:var(--clay-sm);background:var(--slab)}[data-theme="clay"] .exp-h.on{box-shadow:var(--sunk-sm);background:#E3E8FF;color:#3D4FC0}
+.fl-no{margin-left:4px;padding:1px 6px;border-radius:6px;background:var(--surface-2);font-size:12.5px}
+/* site facilities (9.57.0) */
+.fac-t td{vertical-align:top}.fac-on{display:inline-flex;gap:6px;align-items:center;font-weight:600}
+.fac-people{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}.fac-people .linkish{padding:0 2px}
