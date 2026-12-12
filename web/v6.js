@@ -601,7 +601,7 @@ function cashWaiting(){let n=0;for(const c of S.cashbuys){if(cashCanStep(c,c)) n
 const cashWhere=c=>c.location==='hq'?'HQ store'+(c.projectId?' · for '+projName(c.projectId):''):projName(c.projectId);
 function vCash(){const site=ui.role==='site';const pid=site?siteProject():(ui.f.cpp||'');const mine=cashWaiting();
   const f=ui.f.cpf||(mine?'todo':'open');const q=norm(ui.f.cpq);
-  let list=S.cashbuys.filter(c=>(!pid||c.projectId===pid)&&(c.status!=='draft'||c.by===ui.uid));const myDrafts=list.filter(c=>c.status==='draft').length;
+  let list=S.cashbuys.filter(c=>(!pid||c.projectId===pid)&&(c.status!=='draft'||c.by===ui.uid)&&(typeof cashMine!=='function'||cashMine(c)));const myDrafts=list.filter(c=>c.status==='draft').length;
   list=list.filter(c=>f==='all'?true:f==='todo'?(cashCanStep(c,c)||(c.uses||[]).some(u=>cashCanStep(u,c))||((c.status==='returned'||c.status==='draft')&&c.by===ui.uid)):f==='open'?['draft','pending','approved','returned'].includes(c.status)||(c.uses||[]).some(u=>u.status==='pending'||u.status==='approved'):c.status===f);
   if(q) list=list.filter(c=>norm([c.no,c.shop,c.purpose,c.byName,...(c.lines||[]).map(l=>l.desc+' '+l.spec)].join(' ')).includes(q));
   list.sort((a,b)=>(b.at||0)-(a.at||0));

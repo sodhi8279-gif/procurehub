@@ -11,7 +11,9 @@
 
 /* ---------- who is who ---------- */
 const impMe=()=>ui.me||{};
-const impIsHolder=()=>!isViewer()&&!!(impMe().imprest||(ui.role==='site'&&!ui.preview&&isPM()));
+// 9.62.0: only a person assigned to expenses — ticked "Holds an imprest" — or a project manager who already has entries
+const impHasEntries=()=>{const K=[ui.uid];if(ui.role==='site'&&isPM()) K.push('pm:'+siteProject());return [...(S.sitefund||[]),...(S.siteexp||[]),...(S.expreq||[])].some(d=>K.includes(impKeyOf(d)))};
+const impIsHolder=()=>!isViewer()&&!ui.preview&&!!(impMe().imprest||(ui.role==='site'&&isPM()&&impHasEntries()));
 const impLinked=()=>isViewer()?[]:(impMe().expFor||[]);
 const impAdmAll=()=>isAdm()&&!isRO();
 const impCanUse=()=>impAdmAll()||impIsHolder()||impLinked().length>0;
@@ -208,7 +210,7 @@ Object.assign(ADV_ST,{pending:['With the expense controller','amber'],returned:[
 {const prev=A.advCancel;A.advCancel=function(d){const r=S.expreq.find(x=>x.id===d.id);if(!r) return;confirmBox({title:'Cancel '+r.no+'?',body:`<p>The requisition for ${expM(r.amount)} will be withdrawn.</p>`,yes:'Cancel requisition',danger:true,onYes:async()=>{if(await run(()=>updDoc('expreq',r.id,{status:'cancelled'}),r.no+' cancelled')) closeModal()}})}}
 
 /* ---------- the login window: imprest, enter for others, view only ---------- */
-const impHolderUsers=except=>(ui.users||[]).filter(u=>u.active!==false&&u.id!==except&&!u.viewer&&(u.imprest||(u.role==='site'&&(u.siteRole==='pm'||u.siteRole==='dpm')))).sort((a,b)=>(a.role==='hq'?0:1)-(b.role==='hq'?0:1)||String(a.name).localeCompare(b.name));
+const impHolderUsers=except=>(ui.users||[]).filter(u=>u.active!==false&&u.id!==except&&!u.viewer&&u.imprest).sort((a,b)=>(a.role==='hq'?0:1)-(b.role==='hq'?0:1)||String(a.name).localeCompare(b.name));
 {const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(!m||m.type!=='user') return prev.apply(this,arguments);const u=m.d;const a=u.acc||{};
   if(u.expFor==null) u.expFor=(u.expFor||[]);if(u.forOn==null) u.forOn=(u.expFor||[]).length>0;
   let h;if(a.viewer){const keep=a.admin;a.admin=true;try{h=prev.apply(this,arguments)}finally{a.admin=keep}h=h.replace('class="role-c on" data-act="userPreset" data-k="admin"','class="role-c" data-act="userPreset" data-k="admin"')}else h=prev.apply(this,arguments);
@@ -271,3 +273,16 @@ A.viewAsEnd=async()=>{try{const j=await api('/api/viewas/end',{});let v='';try{v
     if(!b){b=document.createElement('div');b.id='viewas-bar';document.body.appendChild(b)}if(b.dataset.k!==html){b.innerHTML=html;b.dataset.k=html}document.body.classList.add('viewas')}
   else if(b){b.remove();document.body.classList.remove('viewas')}}catch(e){}return r}}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#viewas-bar [data-act="viewAsEnd"]');if(t){e.preventDefault();e.stopPropagation();A.viewAsEnd()}},true);
+
+/* ================= ONLY WHAT A PERSON IS ASSIGNED TO (9.62.0) =================
+   Expense register / Cash expenses: only for a person who holds an imprest (ticked) or enters for others.
+   Cash purchases: the menu only for a person who may make cash purchases (or already has his own); the list
+   shows only his own — at HQ the approvers, the PO-granting authority, rates and reports still see all. */
+const cashSeeAll=()=>ui.role==='hq'&&(isAdm()||can('cash_approve')||can('po_approve')||can('rates_view')||can('reports'));
+function cashMine(c){if(cashSeeAll()||ui.preview) return true;if(c.by===ui.uid) return true;
+  const k=c.imprestOf||(c.location==='site'&&c.paidFrom!=='hq'&&c.payTerm!=='credit'?'pm:'+c.projectId:'');return !!k&&impIsHolder()&&impKeys(ui.uid).includes(k)}
+const cashAssigned=()=>ui.preview||cashSeeAll()||(typeof cashMaySpend==='function'&&cashMaySpend())||S.cashbuys.some(cashMine);
+{const prev=navItems;navItems=function(){let n=prev();if(!cashAssigned()) n=n.filter(x=>x.v!=='s_cash'&&x.v!=='cash');
+  if(ui.role==='site'&&!ui.preview&&!impIsHolder()) n=n.filter(x=>x.v!=='s_exp');
+  return n.filter((x,i)=>!x.g||(n[i+1]&&!n[i+1].g))}}
+{const prev=viewAllowed;viewAllowed=function(v){if((v==='s_cash'||v==='cash')&&!cashAssigned()) return false;if(v==='s_exp'&&ui.role==='site'&&!ui.preview&&!impIsHolder()) return false;return prev.apply(this,arguments)}}

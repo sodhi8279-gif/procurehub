@@ -82,7 +82,24 @@ func expLinked(u *User, h string) bool {
 }
 
 // a login can hold an imprest: ticked "Holds an imprest", or a site's project manager / deputy
-func expHolderOK(h *User) bool { return h != nil && h.Active && (h.Imprest || expPM(h)) }
+func expHolderOK(h *User) bool {
+	return h != nil && h.Active && (h.Imprest || (expPM(h) && expHasEntries(h)))
+}
+
+// 9.62.0: a project manager not ticked "Holds an imprest" still holds the one he already has entries in
+func expHasEntries(h *User) bool {
+	for _, col := range []string{"sitefund", "siteexp", "expreq"} {
+		for _, d := range st.Cols[col] {
+			if d.Deleted || d.Data == nil {
+				continue
+			}
+			if k := expHolderOf(d.Data); k == h.ID || k == "pm:"+h.ProjectID {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // the HQ expense controller checks expenses and forwards requisitions; while nobody has that right, the accountant does it as before
 func expController(u *User) bool {
