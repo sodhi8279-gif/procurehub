@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.60.0"
+const appVersion = "9.61.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -1576,6 +1576,21 @@ func hBackup(w http.ResponseWriter, r *http.Request, u *User) {
 	writeFullZip(w)
 }
 
+// hBackupJSON (9.61.0): the server's whole database as one JSON file (the restore format, without photos)
+func hBackupJSON(w http.ResponseWriter, r *http.Request, u *User) {
+	noteDownload(u)
+	mu.Lock()
+	data, err := json.MarshalIndent(exportLocked(), "", " ")
+	mu.Unlock()
+	if err != nil {
+		fail(w, 500, "The data could not be prepared.")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Disposition", `attachment; filename="procurehub-data-`+time.Now().Format("2006-01-02-1504")+`.json"`)
+	w.Write(data)
+}
+
 // writeFullZip writes data + photos + an Excel copy in the restore format.
 func writeFullZip(w io.Writer) error {
 	mu.Lock()
@@ -2247,6 +2262,7 @@ func main() {
 	mux.HandleFunc("/api/backup/now", permOnly(hBackupNow, "settings"))
 	mux.HandleFunc("/api/backup/config", permOnly(hBackupConfig, "settings"))
 	mux.HandleFunc("/api/backup/file", permOnly(hBackupFile, "settings", "backup_download"))
+	mux.HandleFunc("/api/backup.json", permOnly(hBackupJSON, "settings", "backup_download"))
 	mux.HandleFunc("/api/export.xlsx", permOnly(hExportXLSX, "reports"))
 	mux.HandleFunc("/api/xlsx", authed(hXLSX))
 	mux.HandleFunc("/api/xlsx/read", authed(func(w http.ResponseWriter, r *http.Request, u *User) {

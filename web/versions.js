@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.61.0':'Download the server database as a JSON file: Settings → Backup & data safety → Download JSON (also on the backup download page); restorable with Restore from backup',
   '9.60.0':'Administrator assigns expenses to any person — HQ or any site, imprest ticked or not — from Cash expenses (Person list grouped HQ / site by site) or Accounts → Expenses → a person → Add expense for him; he can also send money to any person',
   '9.59.0':'View as: the administrator opens any HQ or site login read-only from Logins or Settings (Back to my login); opening fuel in the site tank; administrator can add infrastructure (and all site work) while previewing a site; HQ person can hold the imprest for HQ, the factory or any site, shown in every Can enter for list',
   '9.58.0':'Cash expenses for anyone holding an imprest (person, not only the PM); enter expenses for others (Can enter for); HQ Expense controller verifies expenses and forwards money requisitions (MRQ) to HQ approval, then the accountant sends the money; view-only login that sees everything and changes nothing',
