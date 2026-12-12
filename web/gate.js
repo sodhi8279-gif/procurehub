@@ -260,3 +260,30 @@ ACT_PERM.gateItemOk='masters_items';
 {const prev=alerts;alerts=function(){const o=prev();if(ui.role==='hq'&&(isAdm()||can('masters_items'))){const n=gateNewItems().length;if(n) o.push({tone:'amber',i:'layers',t:`${n} new item${n>1?'s':''} added at the gate to check`,s:gateNewItems().slice(0,3).map(x=>x.desc).join(' · '),v:'simnames'})}return o}}
 // the item-list window works for the gate executive too
 for(const k of ['cashINew','cashICancel','cashISave','cqChoose','cqPick','cqSize','cqVarAdd','cqVarDel','cqVarPreset','cqStdSizes','cqRe']){const v=ACT_PERM[k];if(Array.isArray(v)&&!v.includes('gate')) ACT_PERM[k]=v.concat(['gate'])}
+
+/* ---------- the administrator moves a gate entry to another site (9.63.0) ----------
+   An inward or outward entry recorded at the wrong gate (or, for an outward entry, sent to the wrong site)
+   is moved: the gate it belongs to, and the site an outward consignment goes to. The entry keeps its number;
+   the move is noted on it (from, by, when, reason). Purchase orders, store stock and challans already made
+   with the entry are not changed by this. */
+A.gateMove=d=>{const g=S.gate.find(x=>x.id===d.id);if(!g) return;openModal({type:'gateMove',id:g.id,d:{gate:g.gate||'HQ',toProjectId:g.toProjectId||'',note:''}})};
+{const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(!m||m.type!=='gateMove') return prev.apply(this,arguments);const g=S.gate.find(x=>x.id===m.id);if(!g) return prev.apply(this,arguments);const d=m.d;
+  const opts=(v,list,lbl)=>list.map(id=>`<option value="${esc(id)}" ${v===id?'selected':''}>${esc(lbl(id))}</option>`).join('');
+  const linked=[g.poNo&&'purchase order '+g.poNo,g.dcNo&&'store challan '+g.dcNo,g.stiNo&&'site transfer '+g.stiNo,g.osNo&&'stock entry '+g.osNo,g.dir==='in'&&(gateStore(g)||{}).ok&&'store receipt'].filter(Boolean);
+  return wrap(`Change site · ${esc(g.no)}`,`<p class="small muted">${g.dir==='in'?'Inward':'Outward'} entry of ${fd(g.date)} · ${esc(g.party||'')} · now at <b>${esc(gateLabel(g.gate||'HQ'))}</b> gate${g.toProjectId?` · goes to <b>${esc(projName(g.toProjectId))}</b>`:''}</p>
+   <div class="fields"><div class="f full"><label for="gm-gate">${g.dir==='in'?'Came in at (site / gate) *':'Went out from (site / gate) *'}</label><select class="inp" id="gm-gate" data-bind="modal.d.gate" data-rerender="1">${opts(d.gate,gateNames(),id=>id==='HQ'?'HQ (head office)':projLabel(id))}</select></div>
+    ${g.dir==='out'&&g.toProjectId?`<div class="f full"><label for="gm-to">Goes to site</label><select class="inp" id="gm-to" data-bind="modal.d.toProjectId" data-rerender="1">${opts(d.toProjectId,S.projects.filter(p=>p.active!==false).map(p=>p.id),projLabel)}</select></div>`:''}
+    <div class="f full"><label for="f-modal-d-note">Reason *</label><textarea class="inp" id="f-modal-d-note" data-bind="modal.d.note" rows="2" placeholder="e.g. entered at HQ by mistake — material came to the factory">${esc(d.note||'')}</textarea></div></div>
+   ${linked.length?`<div class="notice warn">${icon('alert')}<span>This entry is linked to ${esc(linked.join(', '))}. Only the gate entry moves; correct those separately if needed.</span></div>`:''}`,
+   `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="gateMoveSave" ${ui.busy?'disabled':''}>${icon('check')} Move entry</button>`)}}
+A.gateMoveSave=async()=>{const m=ui.modal,d=m.d;const g=S.gate.find(x=>x.id===m.id);if(!g) return;const note=String(d.note||'').trim();
+  const same=d.gate===(g.gate||'HQ')&&(d.toProjectId||'')===(g.toProjectId||'');if(same) return toast('Choose another site.','err');if(!note) return toast('Write the reason.','err');
+  const patch={gate:d.gate,moves:[...(g.moves||[]),{from:g.gate||'HQ',to:d.gate,toFrom:g.toProjectId||'',toTo:d.toProjectId||'',note,by:ui.uid,byName:(ui.me&&ui.me.name)||'',at:Date.now()}]};
+  if(g.dir==='out'&&g.toProjectId&&d.toProjectId&&d.toProjectId!==g.toProjectId){patch.toProjectId=d.toProjectId;const old=projName(g.toProjectId);if(String(g.party||'').startsWith(old)) patch.party=projName(d.toProjectId)+String(g.party).slice(old.length)}
+  if(await run(()=>updDoc('gate',g.id,patch),`${g.no} moved to ${gateLabel(d.gate)}${patch.toProjectId?' → '+projName(patch.toProjectId):''}`)){ui.modal={type:'gateView',id:g.id};render()}};
+// the button in the entry window, and the move history
+{const prev=gateViewModal;gateViewModal=function(m){let h=prev.apply(this,arguments);const g=S.gate.find(x=>x.id===m.id);if(!g) return h;
+  if((g.moves||[]).length) h=h.replace('<div class="tw" style="margin-top:10px">',`<div class="notice info small" style="margin-top:8px">${icon('swap')}<span>${g.moves.map(x=>`Moved from <b>${esc(gateLabel(x.from))}</b> to <b>${esc(gateLabel(x.to))}</b>${x.toTo&&x.toTo!==x.toFrom?` (goes to ${esc(projName(x.toTo))})`:''} by ${esc(x.byName||'')} on ${esc(fdt(x.at))} — ${esc(x.note)}`).join('<br>')}</span></div><div class="tw" style="margin-top:10px">`);
+  if(isAdm()&&!(typeof isRO==='function'&&isRO())) h=h.replace(`<button class="btn" data-act="gateSlip" data-id="${g.id}">`,`<button class="btn" data-act="gateMove" data-id="${g.id}">${icon('swap')} Change site</button><button class="btn" data-act="gateSlip" data-id="${g.id}">`);
+  return h}}
+Object.assign(ACT_PERM,{gateMove:'__admin',gateMoveSave:'__admin'});

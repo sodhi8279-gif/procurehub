@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.63.0':'Gate register: the administrator moves an inward or outward entry to another site (Change site in the entry): the gate it belongs to, and for an outward entry the site it goes to; same number, the move and reason noted on it',
   '9.62.0':'Only what a person is assigned to: Expense register / Cash expenses only for people ticked Holds an imprest (a PM who already has entries keeps his); Cash purchases menu only for people who may make cash purchases, and each sees only his own (approvers and reports see all); Can enter for lists only people assigned an imprest',
   '9.61.0':'Download the server database as a JSON file: Settings → Backup & data safety → Download JSON (also on the backup download page); restorable with Restore from backup',
   '9.60.0':'Administrator assigns expenses to any person — HQ or any site, imprest ticked or not — from Cash expenses (Person list grouped HQ / site by site) or Accounts → Expenses → a person → Add expense for him; he can also send money to any person',

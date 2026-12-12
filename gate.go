@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -43,6 +44,13 @@ func gateHqCheck(u *User, op string, ex, patch, merged map[string]any) error {
 			}
 			if err := need(u, "store"); err != nil {
 				return err
+			}
+		}
+	}
+	if ex != nil && !isAdmin(u) { // 9.63.0: only the administrator moves an entry to another site
+		for _, k := range []string{"gate", "toProjectId", "moves"} {
+			if v, ok := patch[k]; ok && fmt.Sprint(v) != fmt.Sprint(ex[k]) {
+				return errors.New("Only the administrator can move a gate entry to another site.")
 			}
 		}
 	}
