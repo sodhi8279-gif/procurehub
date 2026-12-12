@@ -36,7 +36,7 @@ function impLedger(id){const K=impKeys(id);const has=k=>K.includes(k);const rows
   for(const f of S.sitefund.filter(f=>has(impKeyOf(f)))) rows.push({date:f.date,at:f.at||0,kind:'fund',ref:f.no,text:`Money received · ${f.mode||''}${f.ref?' '+f.ref:''}${f.note?' — '+f.note:''}`,cr:num(f.amount),dr:0,doc:f});
   for(const e of S.siteexp.filter(e=>has(impKeyOf(e))&&e.status!=='rejected')) rows.push({date:e.date,at:e.at||0,kind:'exp',ref:e.no,text:`${expHead(e.head)} · ${e.desc||''}${e.paidTo?' — '+e.paidTo:''}${e.byName&&e.by!==e.spentBy&&e.spentBy?' (entered by '+e.byName+')':''}`,cr:0,dr:num(e.amount),doc:e});
   const fromImp=(x,legacyPid)=>x.imprestOf?has(x.imprestOf):!!legacyPid&&has('pm:'+legacyPid);
-  for(const c of S.cashbuys.filter(c=>!['draft','rejected','cancelled'].includes(c.status)&&c.payTerm!=='credit'&&c.paidFrom!=='hq'&&fromImp(c,c.location==='site'?c.projectId:''))) rows.push({date:c.date,at:c.at||0,kind:'cash',ref:c.no,text:`Cash purchase · ${c.shop||''}${c.purpose?' — '+c.purpose:''}`,cr:0,dr:num(c.total),doc:c});
+  for(const c of S.cashbuys.filter(c=>!['draft','rejected','cancelled'].includes(c.status)&&c.payTerm!=='credit'&&c.paidFrom!=='hq'&&fromImp(c,(c.enteredFor||c).location==='site'?(c.enteredFor||c).projectId:''))) rows.push({date:c.date,at:c.at||0,kind:'cash',ref:c.no,text:`Cash purchase · ${c.shop||''}${c.purpose?' — '+c.purpose:''}`,cr:0,dr:num(c.total),doc:c});
   for(const b of (S.mess||[]).filter(x=>x.kind==='buy'&&x.paidFrom==='imprest'&&x.status!=='cancelled'&&fromImp(x,x.projectId!=='hq'?x.projectId:''))) rows.push({date:b.date,at:b.at||0,kind:'mess',ref:b.no,text:`Mess · ${b.daily?'daily items':'purchase'}${b.shop?' — '+b.shop:''}`,cr:0,dr:num(b.amount),doc:b});
   for(const p of (S.hotel||[]).filter(x=>x.kind==='pay'&&x.paidFrom==='imprest'&&fromImp(x,x.projectId!=='hq'?x.projectId:''))) rows.push({date:p.date,at:p.at||0,kind:'hotel',ref:p.no,text:`Hotel · ${p.hotelName||''}`,cr:0,dr:num(p.amount),doc:p});
   rows.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.at-b.at);let bal=0;for(const r of rows){bal+=r.cr-r.dr;r.bal=Math.round(bal*100)/100}return rows}
@@ -280,7 +280,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
    shows only his own — at HQ the approvers, the PO-granting authority, rates and reports still see all. */
 const cashSeeAll=()=>ui.role==='hq'&&(isAdm()||can('cash_approve')||can('po_approve')||can('rates_view')||can('reports'));
 function cashMine(c){if(cashSeeAll()||ui.preview) return true;if(c.by===ui.uid) return true;
-  const k=c.imprestOf||(c.location==='site'&&c.paidFrom!=='hq'&&c.payTerm!=='credit'?'pm:'+c.projectId:'');return !!k&&impIsHolder()&&impKeys(ui.uid).includes(k)}
+  const o=c.enteredFor||c;const k=c.imprestOf||(o.location==='site'&&c.paidFrom!=='hq'&&c.payTerm!=='credit'?'pm:'+o.projectId:'');return !!k&&impIsHolder()&&impKeys(ui.uid).includes(k)}
 const cashAssigned=()=>ui.preview||cashSeeAll()||(typeof cashMaySpend==='function'&&cashMaySpend())||S.cashbuys.some(cashMine);
 {const prev=navItems;navItems=function(){let n=prev();if(!cashAssigned()) n=n.filter(x=>x.v!=='s_cash'&&x.v!=='cash');
   if(ui.role==='site'&&!ui.preview&&!impIsHolder()) n=n.filter(x=>x.v!=='s_exp');

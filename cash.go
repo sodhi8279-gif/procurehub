@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-var cashEditable = map[string]bool{"date": true, "shop": true, "shopGstin": true, "vendorId": true, "billNo": true, "billDate": true, "payMode": true, "payRef": true, "purpose": true, "lines": true, "photos": true, "useRemarks": true, "at": true, "charges": true, "roundAuto": true, "roundOff": true, "scanned": true, "billType": true, "payTerm": true, "dueDate": true, "paidFrom": true, "imprestOf": true}
+var cashEditable = map[string]bool{"date": true, "shop": true, "shopGstin": true, "vendorId": true, "billNo": true, "billDate": true, "payMode": true, "payRef": true, "purpose": true, "lines": true, "photos": true, "useRemarks": true, "at": true, "charges": true, "roundAuto": true, "roundOff": true, "scanned": true, "billType": true, "payTerm": true, "dueDate": true, "paidFrom": true, "imprestOf": true, "explain": true}
 
 func cashMaySpend(u *User, d map[string]any) bool {
 	if u.Role == "site" {
@@ -220,24 +220,27 @@ func cashGuard(u *User, ex, patch, nd map[string]any) error {
 			if str(target, "by") == u.ID {
 				return errors.New("You entered this, so another person must approve it.")
 			}
-			res["status"], res["appr"] = "approved", map[string]any{"by": u.ID, "byName": u.Name, "at": now, "remark": remark}
-		case "final":
+			// 9.64.0: the goods are already in use; the approver's review closes the purchase — no second approval
+			rv := map[string]any{"by": u.ID, "byName": u.Name, "designation": firstNonEmpty(u.Designation, "Approver"), "sign": u.Sign, "at": now, "remark": remark}
+			res["status"], res["appr"], res["fin"] = "final", rv, rv
+		case "final": // purchases approved before 9.64.0 and still waiting for the second approval
 			if cur != "approved" {
 				return errors.New("This is not waiting for final approval.")
 			}
-			if !can(u, "po_approve") {
-				return errors.New("Only the person who grants purchase orders gives the final approval.")
+			if !can(u, "po_approve") && !can(u, "cash_approve") {
+				return errors.New("Only the approver of cash purchases can close this.")
 			}
-			if str(target, "by") == u.ID || str(appr, "by") == u.ID {
-				return errors.New("You entered or approved this, so another person must give the final approval.")
+			if str(target, "by") == u.ID {
+				return errors.New("You entered this, so another person must approve it.")
 			}
+			_ = appr
 			res["status"], res["fin"] = "final", map[string]any{"by": u.ID, "byName": u.Name, "designation": firstNonEmpty(u.Designation, "Director (Procurement)"), "sign": u.Sign, "at": now, "remark": remark}
 		case "return", "reject":
 			if cur != "pending" && cur != "approved" {
 				return errors.New("This can no longer be returned or rejected.")
 			}
-			if (cur == "pending" && !can(u, "cash_approve")) || (cur == "approved" && !can(u, "po_approve")) {
-				return errors.New("Only the approver or the final approver can do this.")
+			if !can(u, "cash_approve") && !(cur == "approved" && can(u, "po_approve")) {
+				return errors.New("Only the approver can do this.")
 			}
 			if remark == "" {
 				return errors.New("Write the reason.")
@@ -373,7 +376,7 @@ func cashGuard(u *User, ex, patch, nd map[string]any) error {
 	if status == "returned" && patch["resubmit"] == true {
 		nd["status"] = "pending"
 		delete(nd, "returnNote")
-		cashLog(ex, nd, map[string]any{"type": "resubmitted", "by": u.Name, "at": now})
+		cashLog(ex, nd, map[string]any{"type": "resubmitted", "by": u.Name, "at": now, "remark": clip(str(nd, "explain"), 1000)})
 	}
 	return nil
 }

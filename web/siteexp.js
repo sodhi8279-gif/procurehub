@@ -23,7 +23,7 @@ Object.assign(TITLES,{siteacc:['Site expenses','Money sent to project managers, 
 Object.assign(ACT_PERM,{advPay:'site_accounts',advReject:'site_accounts',expFund:'site_accounts',expFundSave:'site_accounts',expFundDel:'site_accounts',expCheck:'site_accounts',expVerifyAll:'site_accounts'});
 
 /* ---------- the ledger of a site ---------- */
-let expCashBuys=function(pid){return S.cashbuys.filter(c=>c.location==='site'&&c.projectId===pid&&!['draft','rejected','cancelled'].includes(c.status)&&c.payTerm!=='credit')}
+let expCashBuys=function(pid){return S.cashbuys.filter(c=>{const o=c.enteredFor||c;return o.location==='site'&&o.projectId===pid}).filter(c=>!['draft','rejected','cancelled'].includes(c.status)&&c.payTerm!=='credit')}
 function expLedger(pid){const rows=[];
   for(const f of S.sitefund.filter(f=>f.projectId===pid)) rows.push({date:f.date,at:f.at||0,kind:'fund',ref:f.no,text:`Money from HQ · ${f.mode||''}${f.ref?' '+f.ref:''}${f.note?' — '+f.note:''}`,cr:num(f.amount),dr:0,doc:f});
   for(const e of S.siteexp.filter(e=>e.projectId===pid&&e.status!=='rejected')) rows.push({date:e.date,at:e.at||0,kind:'exp',ref:e.no,text:`${expHead(e.head)} · ${e.desc||''}${e.paidTo?' — '+e.paidTo:''}`,cr:0,dr:num(e.amount),doc:e});
@@ -238,8 +238,8 @@ A.hqAddStockGo=()=>{const d=ui.modal.d;if(!d.pid) return toast('Choose the site.
 A.cashFrom=d=>{ui.modal.d.paidFrom=d.val;render()};
 {const prev=write;write=function(op,col,id,data){const m=ui.modal;if(col==='cashbuys'&&data&&(op==='set'||op==='update')&&m&&m.type==='cashNew'&&m.d&&m.d.location==='site'&&!m.review) data=Object.assign({},data,{paidFrom:m.d.payTerm==='credit'?'':(m.d.paidFrom||'imprest')});return prev.call(this,op,col,id,data)}}
 {const prev=A.cashNew;A.cashNew=function(d){const r=prev.apply(this,arguments);const m=ui.modal;if(m&&m.type==='cashNew'&&m.d&&d&&d.id){const c=S.cashbuys.find(x=>x.id===d.id);if(c) m.d.paidFrom=c.paidFrom||'imprest'}return r}}
-expCashBuys=function(pid){return S.cashbuys.filter(c=>c.location==='site'&&c.projectId===pid&&!['draft','rejected','cancelled'].includes(c.status)&&c.payTerm!=='credit'&&c.paidFrom!=='hq')};
-{const prev=cashCard;cashCard=function(c){const h=prev.apply(this,arguments);if(c.location!=='site'||c.payTerm==='credit') return h;const t=c.paidFrom==='hq'?'<span class="chip plain">Paid by HQ</span>':'<span class="chip violet plain">From site expense cash</span>';const k='</h2>';const i=h.indexOf(k);return i>=0?h.slice(0,i+k.length)+' '+t+h.slice(i+k.length):h}}
+expCashBuys=function(pid){return S.cashbuys.filter(c=>{const o=c.enteredFor||c;return o.location==='site'&&o.projectId===pid}).filter(c=>!['draft','rejected','cancelled'].includes(c.status)&&c.payTerm!=='credit'&&c.paidFrom!=='hq')};
+{const prev=cashCard;cashCard=function(c){const h=prev.apply(this,arguments);if((c.enteredFor?c.enteredFor.location:c.location)!=='site'||c.payTerm==='credit') return h;const t=c.paidFrom==='hq'?'<span class="chip plain">Paid by HQ</span>':'<span class="chip violet plain">From site expense cash</span>';const k='</h2>';const i=h.indexOf(k);return i>=0?h.slice(0,i+k.length)+' '+t+h.slice(i+k.length):h}}
 
 /* ---------- 9.57.0: forward → approve → pay ---------- */
 Object.assign(ACT_PERM,{advFwd:'site_accounts',advAppr:'advance_approve',advApprNo:'advance_approve'});

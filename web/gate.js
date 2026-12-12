@@ -91,12 +91,12 @@ function gateInOpts(gate){const hq=!gate||gate==='HQ';const used=new Set(S.gate.
   const okPo=p=>p.status!=='cancelled'&&!p.closed&&!(p.approval&&p.approval.status&&p.approval.status!=='approved');
   const po=hq?gatePoOpts():[];
   const dd=hq?[]:S.dispatches.filter(x=>x.type==='direct'&&x.projectId===gate&&(x.status==='ordered'||x.status==='in_transit')).map(x=>({x,po:S.pos.find(p=>p.id===x.poId)})).filter(o=>o.po&&okPo(o.po)).sort((a,b)=>(b.x.at||0)-(a.x.at||0));
-  const cash=S.cashbuys.filter(c=>!used.has(c.id)&&c.status!=='cancelled'&&c.status!=='rejected'&&(c.date||'')>=since&&(hq?c.location==='hq':(c.location==='site'&&c.projectId===gate))).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,100);
+  const cashHere=c=>hq?c.location==='hq':(c.location==='site'&&c.projectId===gate),cash=S.cashbuys.filter(c=>!used.has(c.id)&&c.status!=='cancelled'&&c.status!=='rejected'&&c.status!=='draft'&&(c.date||'')>=since).sort((a,b)=>(cashHere(b)?1:0)-(cashHere(a)?1:0)||(b.at||0)-(a.at||0)).slice(0,100);
   const grp=(label,arr)=>arr.length?`<optgroup label="${esc(label)}">${arr.join('')}</optgroup>`:'';
   const poO=k=>po.filter(p=>poKind(p)===k).map(p=>`<option value="po:${p.id}">${esc(p.no)} · ${esc(p.vendorName||'')} · ${fd(p.date)}</option>`);
   const ddO=k=>dd.filter(o=>poKind(o.po)===k).map(o=>`<option value="dd:${o.x.id}">${esc(o.po.no)} · ${esc(o.po.vendorName||o.x.vendorName||'')}${o.x.status==='in_transit'?' · on the way':''}</option>`);
   return {html:grp('Purchase orders',hq?poO('PO'):ddO('PO'))+grp('Emergency purchases',hq?poO('Emergency'):ddO('Emergency'))+grp('Direct orders — rates on bill',hq?poO('Rates on bill'):ddO('Rates on bill'))
-    +grp('Cash purchases (last 30 days)',cash.map(c=>`<option value="cash:${c.id}">${esc(c.no||'Cash')} · ${esc(c.shop||'')} · ${fd(c.date)}</option>`)),n:po.length+dd.length+cash.length}}
+    +grp('Cash purchases (last 30 days)',cash.map(c=>`<option value="cash:${c.id}">${esc(c.no||'Cash')} · ${esc(c.shop||'')} · ${fd(c.date)}${cashHere(c)?'':' · entered for '+esc(cashWhere(c))}${c.byName?' · by '+esc(c.byName):''}</option>`)),n:po.length+dd.length+cash.length}}
 CH.gateSrc=el=>{const m=ui.modal.d;const v=el.value;
   if(m.dir==='in'){m.src=v;m.poId='';m.ddId='';m.cashId='';const [t,id]=String(v).split(':');
     if(t==='dd'){const x=S.dispatches.find(y=>y.id===id);const po=x&&S.pos.find(p=>p.id===x.poId);if(x){m.ddId=x.id;m.poId=po?po.id:'';m.party=(po&&po.vendorName)||x.vendorName||'';m.vendorId=po?po.vendorId:'';m.docType='Delivery challan';
@@ -287,3 +287,13 @@ A.gateMoveSave=async()=>{const m=ui.modal,d=m.d;const g=S.gate.find(x=>x.id===m.
   if(isAdm()&&!(typeof isRO==='function'&&isRO())) h=h.replace(`<button class="btn" data-act="gateSlip" data-id="${g.id}">`,`<button class="btn" data-act="gateMove" data-id="${g.id}">${icon('swap')} Change site</button><button class="btn" data-act="gateSlip" data-id="${g.id}">`);
   return h}}
 Object.assign(ACT_PERM,{gateMove:'__admin',gateMoveSave:'__admin'});
+
+/* ---------- a cash purchase taken in at a gate goes into that gate's store (9.64.0) ----------
+   A person with cash buys in the market and brings the goods to the factory (or HQ, or a site). When the gate
+   records the inward against the cash purchase, the goods are in the store of that gate's site — no approval is
+   waited for; the approver reviews the purchase afterwards. */
+{const prev=rebuild;rebuild=function(){const r=prev.apply(this,arguments);try{const at={};for(const g of S.gate||[]) if(g.cashId&&g.dir==='in'&&g.status!=='cancelled'&&!at[g.cashId]) at[g.cashId]=g;
+  for(const c of S.cashbuys){const g=at[c.id];if(!g) continue;c.viaGate={no:g.no,gate:g.gate,at:g.at};if(g.gate==='HQ'){if(c.location!=='hq'){c.enteredFor={location:c.location,projectId:c.projectId};c.location='hq'}}
+    else if(c.location!=='site'||c.projectId!==g.gate){c.enteredFor={location:c.location,projectId:c.projectId};c.location='site';c.projectId=g.gate;c.storeId='main'}}}catch(e){}return r}}
+{const prev=cashCard;cashCard=function(c){const h=prev.apply(this,arguments);if(!c.viaGate) return h;const k='<div class="card-b">';const i=h.indexOf(k);
+  return i<0?h:h.slice(0,i+k.length)+`<div class="notice ok small">${icon('truck')}<span>Taken in at the <b>${esc(gateLabel(c.viaGate.gate))}</b> gate (${esc(c.viaGate.no)}) — in the ${esc(c.viaGate.gate==='HQ'?'HQ store':gateLabel(c.viaGate.gate)+' store')}${c.enteredFor?`; it was entered for ${esc(c.enteredFor.location==='hq'?'the HQ store':projName(c.enteredFor.projectId))}`:''}.</span></div>`+h.slice(i+k.length)}}
