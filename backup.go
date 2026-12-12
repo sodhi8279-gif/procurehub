@@ -32,6 +32,9 @@ type BackupConf struct {
 	LastBak      int64  `json:"lastBak"`
 	LastBakRev   int64  `json:"lastBakRev"`
 	LastFull     int64  `json:"lastFull"`
+	LastFullRev  int64  `json:"lastFullRev"`
+	LastDl       int64  `json:"lastDl"`
+	LastDlBy     string `json:"lastDlBy"`
 	LastMirror   int64  `json:"lastMirror"`
 	MirrorErr    string `json:"mirrorErr"`
 	LastEmail    int64  `json:"lastEmail"`
@@ -129,9 +132,14 @@ func subList(m map[string]any, k string) []map[string]any {
 type stockRow struct {
 	Desc, Spec, Unit, Cat                     string
 	Open, Recv, Out, Used, Dmg, Ret, Adj, Min float64
+	Cons                                      float64 // authenticated consumption reports
+	VRet                                      float64 // returned to vendors
+	Iss                                       float64 // issued to heads on approved gate passes
 }
 
-func (r *stockRow) bal() float64 { return r.Open + r.Recv - r.Out - r.Used - r.Dmg - r.Ret + r.Adj }
+func (r *stockRow) bal() float64 {
+	return r.Open + r.Recv - r.Out - r.Used - r.Cons - r.VRet - r.Dmg - r.Ret + r.Adj - r.Iss
+}
 
 // siteStockLocked mirrors the client's derive(): balance per project and item.
 func siteStockLocked() map[string]map[string]*stockRow {
@@ -166,8 +174,23 @@ func siteStockLocked() map[string]map[string]*stockRow {
 			}
 		}
 	}
+	for _, x := range liveLocked("siteissues") {
+		if str(x.D, "status") != "approved" || (str(x.D, "dest") != "head" && str(x.D, "dest") != "repair") {
+			continue
+		}
+		sign := 1.0
+		if str(x.D, "kind") == "return" { // material back in the store
+			sign = -1
+		}
+		for _, l := range subList(x.D, "lines") {
+			row(str(x.D, "projectId"), itemKeyOf(l), l).Iss += sign * fnum(l["qty"])
+		}
+	}
 	for _, x := range liveLocked("sitelog") {
 		e := x.D
+		if s := str(e, "status"); s == "pending" || s == "rejected" || s == "cancelled" {
+			continue
+		}
 		r := row(str(e, "projectId"), itemKeyOf(e), e)
 		q := fnum(e["qty"])
 		switch str(e, "type") {
@@ -181,6 +204,33 @@ func siteStockLocked() map[string]map[string]*stockRow {
 			r.Ret += q
 		case "adjust":
 			r.Adj += q
+		}
+	}
+	for _, x := range liveLocked("cashbuys") {
+		if !cashInStock(x.D) || str(x.D, "location") != "site" {
+			continue
+		}
+		used := cashUsedFinal(x.D)
+		for i, l := range subList(x.D, "lines") {
+			r := row(str(x.D, "projectId"), itemKeyOf(l), l)
+			r.Recv += fnum(l["qty"])
+			r.Cons += used[i]
+		}
+	}
+	for _, x := range liveLocked("vreturns") {
+		if str(x.D, "status") == "cancelled" || str(x.D, "from") != "site" {
+			continue
+		}
+		for _, l := range subList(x.D, "lines") {
+			row(str(x.D, "projectId"), itemKeyOf(l), l).VRet += fnum(l["qty"])
+		}
+	}
+	for _, x := range liveLocked("consumption") {
+		if str(x.D, "status") != "authenticated" || str(x.D, "headId") != "" { // a contractor's consumption: already out on the gate pass
+			continue
+		}
+		for _, l := range subList(x.D, "lines") {
+			row(str(x.D, "projectId"), itemKeyOf(l), l).Cons += fnum(l["qty"])
 		}
 	}
 	for _, x := range liveLocked("stocklvl") {
@@ -343,7 +393,7 @@ func buildWorkbookLocked() []xSheet {
 	}
 	sheets = append(sheets, xSheet{"Quotations", rows})
 	// POs
-	rows = [][]any{{"PO no", "Date", "Vendor", "RFQ", "Delivery", "Item", "Specification", "HSN", "Category", "Qty", "Unit", "Rate", "GST %", "GST amount", "Amount excl GST", "Amount incl GST", "Received", "Balance", "PO status"}}
+	rows = [][]any{{"PO no", "Company", "Date", "Vendor", "RFQ", "Delivery", "Item", "Specification", "HSN", "Category", "Qty", "Unit", "Rate", "GST %", "GST amount", "Amount excl GST", "Amount incl GST", "Received", "Balance", "PO status"}}
 	for _, x := range liveLocked("pos") {
 		p := x.D
 		recvd, _ := p["received"].(map[string]any)
@@ -363,12 +413,12 @@ func buildWorkbookLocked() []xSheet {
 			if str(p, "status") == "cancelled" {
 				ps = "Cancelled"
 			}
-			rows = append(rows, []any{str(p, "no"), str(p, "date"), str(p, "vendorName"), str(p, "rfqNo"), mode, str(l, "desc"), str(l, "spec"), str(l, "hsn"), catName(str(l, "cat")), q, str(l, "unit"), rate, gst, q * rate * gst / 100, q * rate, q * rate * (1 + gst/100), rc, q - rc, ps})
+			rows = append(rows, []any{str(p, "no"), companyName(str(p, "companyId")), str(p, "date"), str(p, "vendorName"), str(p, "rfqNo"), mode, str(l, "desc"), str(l, "spec"), str(l, "hsn"), catName(str(l, "cat")), q, str(l, "unit"), rate, gst, q * rate * gst / 100, q * rate, q * rate * (1 + gst/100), rc, q - rc, ps})
 		}
 	}
 	sheets = append(sheets, xSheet{"Purchase orders", rows})
 	// GRNs
-	rows = [][]any{{"GRN no", "Date", "Against PO", "Vendor", "Challan", "Invoice", "Vehicle", "Item", "Specification", "Unit", "Received", "Rejected", "Accepted", "Remarks", "Documents attached"}}
+	rows = [][]any{{"GRN no", "Date", "Against PO", "Vendor", "Challan", "Invoice", "Vehicle", "Item", "Specification", "Unit", "Received", "Rejected", "Accepted", "Remarks", "Documents attached", "As per vendor challan / invoice", "Short (-) / excess (+)"}}
 	for _, x := range liveLocked("grns") {
 		g := x.D
 		for _, l := range subList(g, "lines") {
@@ -379,13 +429,13 @@ func buildWorkbookLocked() []xSheet {
 					po = "Opening stock"
 				}
 			}
-			rows = append(rows, []any{str(g, "no"), str(g, "date"), po, firstNonEmpty(str(g, "vendorName"), str(g, "party")), str(g, "challan"), str(g, "invoice"), str(g, "vehicle"), str(l, "desc"), str(l, "spec"), str(l, "unit"), fnum(l["recv"]), fnum(l["rej"]), fnum(l["acc"]), str(g, "remarks"), len(subAny(g, "photos"))})
+			rows = append(rows, []any{str(g, "no"), str(g, "date"), po, firstNonEmpty(str(g, "vendorName"), str(g, "party")), str(g, "challan"), str(g, "invoice"), str(g, "vehicle"), str(l, "desc"), str(l, "spec"), str(l, "unit"), fnum(l["recv"]), fnum(l["rej"]), fnum(l["acc"]), str(g, "remarks"), len(subAny(g, "photos")) + len(subAny(g, "billDocs")) + len(subAny(g, "signedDocs")), supOf(l), diffOf(supOf(l), fnum(l["recv"]))})
 		}
 	}
 	sheets = append(sheets, xSheet{"HQ store inward (GRN)", rows})
 	sheets = append(sheets, jobworkSheets()...)
 	// Dispatches
-	rows = [][]any{{"Challan no", "Type", "From", "To project", "Date", "PO", "Vendor", "Vehicle", "LR / e-way", "Item", "Specification", "Unit", "Qty sent", "Qty received", "MR no", "Status", "Received on", "Received by", "Site remarks"}}
+	rows = [][]any{{"Challan no", "Type", "From", "To project", "Date", "PO", "Vendor", "Vehicle", "LR / e-way", "Item", "Specification", "Unit", "Qty sent", "Qty received", "MR no", "Status", "Received on", "Received by", "Site remarks", "Qty ordered", "Received minus sent", "Vendor challan", "Vendor invoice"}}
 	statusName := map[string]string{"ordered": "Ordered from vendor", "to_send": "Waiting to be sent", "in_transit": "On the way", "delivered": "Received", "short": "Received short", "cancelled": "Cancelled"}
 	for _, x := range liveLocked("dispatches") {
 		d := x.D
@@ -401,7 +451,7 @@ func buildWorkbookLocked() []xSheet {
 			if v, ok := l["recvQty"]; ok && v != nil {
 				rq = fnum(v)
 			}
-			rows = append(rows, []any{str(d, "no"), typ, from, pcode(str(d, "projectId")), str(d, "date"), str(d, "poNo"), str(d, "vendorName"), str(d, "vehicle"), str(d, "lrNo"), str(l, "desc"), str(l, "spec"), str(l, "unit"), fnum(l["qty"]), rq, str(l, "mrNo"), firstNonEmpty(statusName[str(d, "status")], str(d, "status")), msDate(d["receivedAt"]), str(d, "receivedByName"), str(d, "siteRemarks")})
+			rows = append(rows, []any{str(d, "no"), typ, from, pcode(str(d, "projectId")), str(d, "date"), str(d, "poNo"), str(d, "vendorName"), str(d, "vehicle"), str(d, "lrNo"), str(l, "desc"), str(l, "spec"), str(l, "unit"), fnum(l["qty"]), rq, str(l, "mrNo"), firstNonEmpty(statusName[str(d, "status")], str(d, "status")), msDate(d["receivedAt"]), str(d, "receivedByName"), str(d, "siteRemarks"), ordOf(l), recvDiff(l, rq), str(d, "vendorChallan"), str(d, "vendorInvoice")})
 		}
 	}
 	sheets = append(sheets, xSheet{"Dispatches", rows})
@@ -436,7 +486,7 @@ func buildWorkbookLocked() []xSheet {
 	}
 	sheets = append(sheets, xSheet{"Outward register (GST)", rows})
 	// Site stock
-	rows = [][]any{{"Project code", "Project", "Item", "Specification", "Category", "Unit", "Opening", "Received", "Sent to other sites", "Issued / used", "Damaged / lost", "Returned to store", "Count adjustment", "Balance", "Minimum level", "Below minimum"}}
+	rows = [][]any{{"Project code", "Project", "Item", "Specification", "Category", "Unit", "Opening", "Received", "Sent to other sites", "Issued / used", "Consumed (authenticated)", "Returned to vendors", "Damaged / lost", "Returned to store", "Count adjustment", "Issued to contractors / heads", "Balance", "Minimum level", "Below minimum"}}
 	site := siteStockLocked()
 	pids := make([]string, 0, len(site))
 	for p := range site {
@@ -455,18 +505,62 @@ func buildWorkbookLocked() []xSheet {
 			if r.Min > 0 && r.bal() < r.Min {
 				low = "Yes"
 			}
-			rows = append(rows, []any{pcode(p), pname(p), r.Desc, r.Spec, catName(r.Cat), r.Unit, r.Open, r.Recv, r.Out, r.Used, r.Dmg, r.Ret, r.Adj, r.bal(), r.Min, low})
+			rows = append(rows, []any{pcode(p), pname(p), r.Desc, r.Spec, catName(r.Cat), r.Unit, r.Open, r.Recv, r.Out, r.Used, r.Cons, r.VRet, r.Dmg, r.Ret, r.Adj, r.Iss, r.bal(), r.Min, low})
 		}
 	}
 	sheets = append(sheets, xSheet{"Site stock", rows})
 	// Site stock register
-	rows = [][]any{{"Date", "Project", "Entry", "Item", "Specification", "Unit", "Qty", "Issued to", "Location / chainage", "Reason / remarks", "Entered by"}}
+	rows = [][]any{{"Date", "Project", "Store", "Entry", "Item", "Specification", "Unit", "Qty", "Issued to", "Location / chainage", "Reason / remarks", "Entered by", "Rate (existing stock)", "Value (existing stock)", "Value basis", "Approval", "Approved by"}}
 	typeName := map[string]string{"opening": "Opening stock", "use": "Issued / used", "damage": "Damaged / lost", "return": "Returned to central store", "adjust": "Physical count adjustment"}
 	for _, x := range liveLocked("sitelog") {
 		e := x.D
-		rows = append(rows, []any{str(e, "date"), pcode(str(e, "projectId")), firstNonEmpty(typeName[str(e, "type")], str(e, "type")), str(e, "desc"), str(e, "spec"), str(e, "unit"), fnum(e["qty"]), str(e, "issuedTo"), str(e, "location"), firstNonEmpty(str(e, "reason"), str(e, "remarks")), str(e, "createdByName")})
+		a, _ := e["appr"].(map[string]any)
+		rows = append(rows, []any{str(e, "date"), pcode(str(e, "projectId")), storeName(projects[str(e, "projectId")], storeOf(e, "storeId")), firstNonEmpty(typeName[str(e, "type")], str(e, "type")), str(e, "desc"), str(e, "spec"), str(e, "unit"), fnum(e["qty"]), str(e, "issuedTo"), str(e, "location"), firstNonEmpty(str(e, "reason"), str(e, "remarks")), str(e, "createdByName"), e["orate"], e["value"], str(e, "basis"), str(e, "status"), str(a, "byName")})
 	}
 	sheets = append(sheets, xSheet{"Site stock register", rows})
+	sheets = append(sheets, storeSheetsLocked(projects, pcode)...)
+	// Consumption reports
+	rows = [][]any{{"Report", "Date", "Project", "Contractor", "Description of consumption", "Remarks", "Item", "Specification", "Unit", "Qty", "Reported by", "Status", "Authenticated / rejected by", "On", "Remark"}}
+	for _, x := range liveLocked("consumption") {
+		d := x.D
+		a, _ := d["auth"].(map[string]any)
+		for _, l := range subList(d, "lines") {
+			rows = append(rows, []any{str(d, "no"), str(d, "date"), pcode(str(d, "projectId")), str(d, "headName"), str(d, "description"), str(d, "remarks"), str(l, "desc"), str(l, "spec"), str(l, "unit"), fnum(l["qty"]), str(d, "reportedByName"), str(d, "status"), str(a, "byName"), msDate(a["at"]), str(a, "remark")})
+		}
+	}
+	sheets = append(sheets, xSheet{"Consumption", rows})
+	// Returns to vendors
+	rows = [][]any{{"Return note", "Date", "From", "Vendor", "PO", "Reason", "Details", "Item", "Specification", "Unit", "Qty", "Rate", "GST %", "Replacement / debit note", "Status", "Made by"}}
+	for _, x := range liveLocked("vreturns") {
+		d := x.D
+		from := "HQ store"
+		if str(d, "from") == "site" {
+			from = pcode(str(d, "projectId"))
+		}
+		next := "Debit note"
+		if d["replace"] == true {
+			next = "Vendor to replace"
+		}
+		for _, l := range subList(d, "lines") {
+			rows = append(rows, []any{str(d, "no"), str(d, "date"), from, str(d, "vendorName"), str(d, "poNo"), str(d, "reason"), str(d, "remarks"), str(l, "desc"), str(l, "spec"), str(l, "unit"), fnum(l["qty"]), l["rate"], l["gst"], next, str(d, "status"), str(d, "createdByName")})
+		}
+	}
+	sheets = append(sheets, xSheet{"Returns to vendors", rows})
+	// Cash purchases
+	rows = [][]any{{"Voucher", "Date", "Bought for", "Shop", "Shop GSTIN", "Bill no.", "Paid by", "Purpose", "Item", "Specification", "Unit", "Qty", "Rate", "GST %", "Amount", "Used at once", "Entered by", "Status", "Approved by", "Final approval by"}}
+	for _, x := range liveLocked("cashbuys") {
+		d := x.D
+		where := "HQ store"
+		if str(d, "location") == "site" {
+			where = pcode(str(d, "projectId"))
+		}
+		a, _ := d["appr"].(map[string]any)
+		f, _ := d["fin"].(map[string]any)
+		for _, l := range subList(d, "lines") {
+			rows = append(rows, []any{str(d, "no"), str(d, "date"), where, str(d, "shop"), str(d, "shopGstin"), str(d, "billNo"), str(d, "payMode"), str(d, "purpose"), str(l, "desc"), str(l, "spec"), str(l, "unit"), fnum(l["qty"]), fnum(l["rate"]), fnum(l["gst"]), fnum(l["amount"]), fnum(l["usedNow"]), str(d, "byName"), str(d, "status"), str(a, "byName"), str(f, "byName")})
+		}
+	}
+	sheets = append(sheets, xSheet{"Cash purchases", rows})
 	// Central store
 	type cs struct {
 		desc, spec, unit, cat string
@@ -487,7 +581,7 @@ func buildWorkbookLocked() []xSheet {
 		}
 	}
 	for _, x := range liveLocked("sitelog") {
-		if str(x.D, "type") == "return" {
+		if str(x.D, "type") == "return" && str(x.D, "status") != "pending" && str(x.D, "status") != "rejected" && str(x.D, "status") != "cancelled" {
 			get(itemKeyOf(x.D), x.D).in += fnum(x.D["qty"])
 		}
 	}
@@ -497,6 +591,25 @@ func buildWorkbookLocked() []xSheet {
 		}
 		for _, l := range subList(x.D, "lines") {
 			get(itemKeyOf(l), l).out += fnum(l["qty"])
+		}
+	}
+	for _, x := range liveLocked("vreturns") {
+		if str(x.D, "from") == "site" || str(x.D, "status") == "cancelled" {
+			continue
+		}
+		for _, l := range subList(x.D, "lines") {
+			get(itemKeyOf(l), l).out += fnum(l["qty"])
+		}
+	}
+	for _, x := range liveLocked("cashbuys") {
+		if !cashInStock(x.D) || str(x.D, "location") != "hq" {
+			continue
+		}
+		used := cashUsedFinal(x.D)
+		for i, l := range subList(x.D, "lines") {
+			s := get(itemKeyOf(l), l)
+			s.in += fnum(l["qty"])
+			s.out += used[i]
 		}
 	}
 	rows = [][]any{{"Item", "Specification", "Category", "Unit", "Received", "Issued", "Balance"}}
@@ -632,19 +745,19 @@ func runBackup(force bool) error {
 		}
 	}
 	fullPath, madeFull := "", false
-	if now.Sub(time.UnixMilli(conf.LastFull)) > 7*24*time.Hour {
+	// 9.44.0 daily full backup with photos; 9.45.1: made at night (8 pm – 6 am) so it never slows
+	// the working day, written straight to disk (not held in memory); any time if none for 3 days
+	night := now.Hour() >= 20 || now.Hour() < 6
+	sinceFull := now.Sub(time.UnixMilli(conf.LastFull))
+	if force || (sinceFull > 20*time.Hour && (night || sinceFull > 72*time.Hour) && (rev != conf.LastFullRev || sinceFull > 7*24*time.Hour)) {
 		fullPath = filepath.Join(bkDir("full"), "procurehub-full-"+day+".zip")
-		var buf bytes.Buffer
-		if err := writeFullZip(&buf); err != nil {
-			errs = append(errs, "full backup: "+err.Error())
-			fullPath = ""
-		} else if err := writeAtomic(fullPath, buf.Bytes()); err != nil {
+		if err := writeFullZipFile(fullPath); err != nil {
 			errs = append(errs, "full backup: "+err.Error())
 			fullPath = ""
 		} else {
 			madeFull = true
 		}
-		prune(filepath.Join(bkDir("full"), "procurehub-full-*.zip"), 6)
+		prune(filepath.Join(bkDir("full"), "procurehub-full-*.zip"), 7)
 	}
 	mirrorErr, mirrored := "", false
 	if conf.Dir != "" && (needExcel || fullPath != "" || now.Sub(time.UnixMilli(conf.LastMirror)) > 6*time.Hour) {
@@ -669,7 +782,7 @@ func runBackup(force bool) error {
 				if err := copyFile(fullPath, filepath.Join(target, filepath.Base(fullPath))); err != nil {
 					mirrorErr = err.Error()
 				}
-				prune(filepath.Join(target, "procurehub-full-*.zip"), 6)
+				prune(filepath.Join(target, "procurehub-full-*.zip"), 7)
 			}
 			prune(filepath.Join(target, "excel", "ProcureHub-*.xlsx"), 120)
 			prune(filepath.Join(target, "procurehub-2*.json"), 90)
@@ -712,7 +825,7 @@ func runBackup(force bool) error {
 		b.LastBak, b.LastBakRev = now.UnixMilli(), rev
 	}
 	if madeFull {
-		b.LastFull = now.UnixMilli()
+		b.LastFull, b.LastFullRev = now.UnixMilli(), rev
 	}
 	if conf.Dir != "" && (mirrored || mirrorErr != "") {
 		b.MirrorErr = mirrorErr
@@ -734,6 +847,25 @@ func runBackup(force bool) error {
 		return errors.New(strings.Join(errs, "; "))
 	}
 	return nil
+}
+
+// writeFullZipFile writes the full backup to a temporary file next to the target and renames it
+func writeFullZipFile(path string) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".full-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	err = writeFullZip(f)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	os.Remove(path)
+	return os.Rename(tmp, path)
 }
 
 func backupLoop() {
@@ -848,6 +980,14 @@ func hBackupConfig(w http.ResponseWriter, r *http.Request, u *User) {
 
 var bkNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,120}$`)
 
+// noteDownload remembers who last took a backup off the server (9.44.0)
+func noteDownload(u *User) {
+	mu.Lock()
+	st.Backup.LastDl, st.Backup.LastDlBy = time.Now().UnixMilli(), u.Name
+	saveLocked()
+	mu.Unlock()
+}
+
 func hBackupFile(w http.ResponseWriter, r *http.Request, u *User) {
 	kind, name := r.URL.Query().Get("kind"), r.URL.Query().Get("name")
 	dir := map[string]string{"excel": bkDir("excel"), "json": bkDir(""), "full": bkDir("full")}[kind]
@@ -861,6 +1001,7 @@ func hBackupFile(w http.ResponseWriter, r *http.Request, u *User) {
 		return
 	}
 	defer f.Close()
+	noteDownload(u)
 	ct := map[string]string{"excel": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "json": "application/json", "full": "application/zip"}[kind]
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
@@ -937,3 +1078,33 @@ func quoteGst(q map[string]any, key string) float64 {
 }
 
 func subAny(m map[string]any, k string) []any { a, _ := m[k].([]any); return a }
+
+// quantity as per the vendor's challan / invoice on a GRN line (older GRNs: same as received)
+func supOf(l map[string]any) float64 {
+	if v, ok := l["sup"]; ok && v != nil {
+		return fnum(v)
+	}
+	return fnum(l["recv"])
+}
+
+func diffOf(sup, recv float64) any {
+	if d := round2(recv - sup); d != 0 {
+		return d
+	}
+	return nil
+}
+
+// quantity originally ordered on a dispatch line (before the vendor's quantity replaced it)
+func ordOf(l map[string]any) float64 {
+	if v, ok := l["ordQty"]; ok && v != nil {
+		return fnum(v)
+	}
+	return fnum(l["qty"])
+}
+
+func recvDiff(l map[string]any, rq any) any {
+	if rq == nil {
+		return nil
+	}
+	return diffOf(fnum(l["qty"]), rq.(float64))
+}

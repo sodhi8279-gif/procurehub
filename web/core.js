@@ -1,5 +1,6 @@
 "use strict";
 /* ================= UTILITIES ================= */
+const DEVELOPER='SS Sodhi';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v??'').replace(/,/g,''));return isFinite(n)?n:0};
 const nf=new Intl.NumberFormat('en-IN',{maximumFractionDigits:2});
@@ -45,13 +46,15 @@ const catName=id=>(CAT[id]||CAT.others).name;
 const catH=id=>(CAT[id]||CAT.others).h;
 function catSw(id){return `<span class="cat"><span class="cat-ic tint" style="--h:${catH(id)}">${ART.cat(id)}</span><span>${esc(catName(id))}</span></span>`}
 const STD=Object.fromEntries(STD_ITEMS.map(i=>{const id=slug(i.desc);return [id,{id,desc:i.desc,unit:i.unit,sizes:i.sizes,spec:i.spec,category:i.cat,std:true}]}));
-function catalogItems(){const m={};for(const k in STD) m[k]=Object.assign({},STD[k]);for(const c of S.catalogList){m[c.id]=Object.assign({},m[c.id]||{},c,{std:!!STD[c.id]})}return Object.values(m).filter(x=>x.desc)}
+function catalogItems(){const m={};for(const k in STD) m[k]=Object.assign({},STD[k]);for(const c of S.catalogList){m[c.id]=Object.assign({},m[c.id]||{},c,{std:!!STD[c.id]})}return Object.values(m).filter(x=>x.desc).map(x=>x.attrs&&x.attrs.length&&!x.exact&&typeof varTidyAttrs==='function'?Object.assign(x,{attrs:varTidyAttrs(x.attrs)}):x)}
 function classify(desc,spec){
   const c=D.itemMap&&D.itemMap[slug(desc)];if(c&&c.category&&!c.hidden) return {cat:c.category,src:'catalog'};
-  const t=' '+norm(desc+' '+(spec||''))+' ';let best='others',bs=0;
-  for(const cat of CATS){let s=0;for(const k of cat.kw){const nk=norm(k);if(t.includes(' '+nk+' ')||t.includes(' '+nk+'s ')||t.includes(' '+nk+'es ')) s+=nk.split(' ').length+(cat.boost||0)}if(s>bs){bs=s;best=cat.id}}
-  return {cat:best,src:bs?'auto':'none'};
+  const t=' '+norm(desc+' '+(spec||''))+' ';const ck=CATS.length+'|'+t;const hit=_clsMemo.get(ck);if(hit) return hit;let best='others',bs=0;
+  if(_clsKw.n!==CATS.length||_clsKw.v!==CATS.map(c=>c.id+':'+(c.kw||[]).length).join(',')){_clsKw.n=CATS.length;_clsKw.v=CATS.map(c=>c.id+':'+(c.kw||[]).length).join(',');_clsKw.m=CATS.map(c=>({id:c.id,b:c.boost||0,kw:(c.kw||[]).map(k=>{const nk=norm(k);return [' '+nk+' ',' '+nk+'s ',' '+nk+'es ',nk.split(' ').length]})}));_clsMemo.clear()}
+  for(const cat of _clsKw.m){let s=0;for(const [a,b,c,w] of cat.kw){if(t.includes(a)||t.includes(b)||t.includes(c)) s+=w+cat.b}if(s>bs){bs=s;best=cat.id}}
+  const r={cat:best,src:bs?'auto':'none'};if(_clsMemo.size>20000) _clsMemo.clear();_clsMemo.set(ck,r);return r;
 }
+const _clsMemo=new Map(),_clsKw={n:-1,v:'',m:[]};
 function thumb(o,cls=''){const cat=o.category||o.cat||'others';const it=o.desc&&D.itemMap&&D.itemMap[slug(o.desc)];const ph=o.photo||(it&&it.photo);return `<span class="thumb ${cls}">${ph?`<img src="/files/${esc(ph)}" alt="" loading="lazy">`:ART.item(o.desc,cat)}</span>`}
 function lineThumb(l,cls=''){const it=D.itemMap&&D.itemMap[slug(l.desc)];return thumb({category:l.category||l.cat||(it&&it.category),photo:l.photo||(it&&it.photo),desc:l.desc},cls)}
 const schemeKind=s=>({'Sewerage':'sewer','Storm Water':'sewer','STP':'stp','WTP':'stp','Jal Jeevan Mission':'jjm'})[s]||'water';
@@ -60,37 +63,38 @@ function cover(p,cls=''){if(p&&p.photo) return `<img class="cover-img ${cls}" sr
 /* ================= HQ ROLES & PERMISSIONS ================= */
 const PERM_GROUPS=[
  ['Demands',[['demands_view','See site demands','Demand inbox and every requisition from the sites this person can see'],['demands_precheck','Pre-check demands','Check new site demands first: edit items and quantities, delete a demand, or pre-approve it for the approver'],['demands_approve','Approve demands','Approve, change quantities, hold or reject demand lines'],['raise_demand','Raise demands for sites','Create requisitions on behalf of a site']]],
- ['Quotations & purchase orders',[['rfq_create','Call for quotations','Create RFQs from the procurement queue and send them to vendors'],['quotes_enter','Upload quotations','Enter or paste vendor rates and attach quotation copies'],['compare_approve','Approve comparative','Award lines to vendors and approve the comparative statement'],['po_issue','Issue purchase orders','Generate, email and cancel purchase orders'],['rates_view','See rates and values','Vendor rates, PO values and stock value. Always on for anyone who uploads quotes, approves, issues POs or sees reports']]],
+ ['Quotations & purchase orders',[['rfq_create','Call for quotations','Create RFQs from the procurement queue and send them to vendors'],['quotes_enter','Upload quotations','Enter or paste vendor rates and attach quotation copies'],['compare_approve','Approve comparative','Award lines to vendors and approve the comparative statement'],['po_issue','Issue purchase orders','Generate, email and cancel purchase orders'],['po_approve','Approve purchase orders','Director (Procurement): approve and sign purchase orders before they can be sent to vendors'],['emergency_purchase','Emergency purchase','Enter material bought urgently on rates settled offline: makes the site\'s demand, the PO and the delivery to site in one step. The Purchase manager and the Director (Procurement) always have it'],['rates_view','See rates and values','Vendor rates, PO values and stock value. Always on for anyone who uploads quotes, approves, issues POs or sees reports']]],
  ['Store & site stock',[['store','HQ store & dispatch','Inward at HQ store (GRN), store stock, dispatch challans to sites and transfers between sites'],['sitestock_view','See site stock','Stock registers of the sites this person can see'],['sitestock_edit','Change site stock','Add stock, issues, counts and minimum levels for sites']]],
- ['Masters, reports & settings',[['masters_projects','Projects','Add and edit projects'],['masters_vendors','Vendors','Add and edit vendors and the materials they supply'],['masters_items','Item catalogue','Edit items, sizes and pictures'],['reports','Reports & Excel download','Spend reports, registers and full data download'],['settings','Company, email & backup settings','Everything in Settings except users and logins']]],
+ ['Masters, reports & settings',[['masters_projects','Projects','Add and edit projects'],['masters_vendors','Vendors','Add and edit vendors and the materials they supply'],['masters_items','Item catalogue','Edit items, sizes and pictures, and correct item names, units and categories in all records'],['reports','Reports & Excel download','Spend reports, registers and full data download'],['settings','Company, email & backup settings','Everything in Settings except users and logins'],['backup_download','Download data backup','Take a full copy of all the data (and the automatic backups) off the server at any time, to keep safe']]],
 ];
 const PERM_LABEL=Object.fromEntries(PERM_GROUPS.flatMap(g=>g[1]).map(p=>[p[0],p[1]]));
 const ROLE_PRESETS=[
- ['Purchase manager','Runs procurement end to end: approves demands, quotations, comparatives and POs',['demands_view','demands_approve','raise_demand','rfq_create','quotes_enter','compare_approve','po_issue','rates_view','sitestock_view','masters_vendors','masters_items','reports']],
+ ['Purchase manager','Runs procurement end to end: approves demands, quotations, comparatives and POs',['demands_view','demands_approve','raise_demand','rfq_create','quotes_enter','compare_approve','po_issue','emergency_purchase','rates_view','sitestock_view','masters_vendors','masters_items','reports']],
  ['Purchase executive','Calls for quotations and uploads vendor quotes. Cannot approve or issue POs',['demands_view','rfq_create','quotes_enter','rates_view','masters_vendors']],
  ['Store keeper','Receives material at the central store and dispatches it to sites',['demands_view','store','sitestock_view']],
  ['Site coordinator','Follows site demands and stock, raises demands for sites',['demands_view','raise_demand','sitestock_view','sitestock_edit']],
  ['Accounts / auditor','Sees everything including rates and reports. Cannot change anything',['demands_view','rates_view','sitestock_view','reports']],
  ['Demand pre-checker','Checks new site demands, corrects or deletes them, and pre-approves them for the approver',['demands_view','demands_precheck','sitestock_view']],
+ ['Director (Procurement)','Approves and signs purchase orders before they go to vendors; sees demands, rates and reports',['po_approve','emergency_purchase','demands_view','rates_view','reports','sitestock_view']],
  ['Viewer','Sees site demands and site stock only',['demands_view','sitestock_view']],
 ];
 const seeRates=()=>can('rates_view');
 const isAdm=()=>!!(ui.me&&ui.me.role==='hq'&&ui.me.admin);
-function can(p){const me=ui.me;if(!me||me.role!=='hq') return false;if(me.admin) return p!=='demands_precheck';const ps=(me.access&&me.access.perms)||[];if(ps.includes(p)) return true;if(p==='rates_view') return ['quotes_enter','compare_approve','po_issue','reports'].some(x=>ps.includes(x));return false}
+function can(p){const me=ui.me;if(!me||me.role!=='hq') return false;if(me.admin) return p!=='po_approve'&&p!=='consume_auth';const ps=(me.access&&me.access.perms)||[];if(ps.includes(p)) return true;if(p==='rates_view') return ['quotes_enter','compare_approve','po_issue','po_approve','reports','emergency_purchase'].some(x=>ps.includes(x));return false}
 const permOk=p=>p==='__admin'?isAdm():can(p);
-const VIEW_PERM={precheck:['demands_precheck','__admin'],demands:['demands_view','demands_approve'],indent:['demands_view','demands_approve','demands_precheck'],queue:['rfq_create','store','po_issue','demands_approve'],rfqs:['rfq_create','quotes_enter','compare_approve','rates_view'],rfq:['rfq_create','quotes_enter','compare_approve','rates_view'],pos:['po_issue','rates_view','store'],po:['po_issue','rates_view','store'],grn:['store'],dispatch:['store'],jobwork:['store','po_issue','rates_view'],sitestock:['sitestock_view','sitestock_edit'],projects:['masters_projects','sitestock_view','demands_view'],vendors:['masters_vendors','rfq_create'],items:['masters_items'],reports:['reports'],settings:['settings','__admin'],s_new:['raise_demand'],done:['raise_demand']};
+const VIEW_PERM={precheck:['demands_precheck','__admin'],demands:['demands_view','demands_approve'],indent:['demands_view','demands_approve','demands_precheck'],queue:['rfq_create','store','po_issue','demands_approve'],rfqs:['rfq_create','quotes_enter','compare_approve','rates_view'],rfq:['rfq_create','quotes_enter','compare_approve','rates_view'],pos:['po_issue','po_approve','rates_view','store','emergency_purchase'],po:['po_issue','po_approve','rates_view','store','emergency_purchase'],grn:['store'],dispatch:['store'],jobwork:['store','po_issue','rates_view'],sitestock:['sitestock_view','sitestock_edit'],projects:['masters_projects','sitestock_view','demands_view'],vendors:['masters_vendors','rfq_create'],items:['masters_items'],reports:['reports'],settings:['settings','__admin'],s_new:['raise_demand'],done:['raise_demand']};
 function viewAllowed(v){if(!ui.me||ui.me.role!=='hq'||ui.role!=='hq') return true;const ps=VIEW_PERM[v];return !ps||ps.some(permOk)}
 const ACT_PERM={pcSave:'demands_precheck',pcPass:'demands_precheck',pcDelete:'demands_precheck',pcRm:'demands_precheck',pcAdd:'demands_precheck',savePrecheckSetting:'settings',approveAllPending:'demands_approve',lineStatus:'demands_approve',approveIndent:'demands_approve',hqRemark:'demands_approve',setLineCat:'demands_approve',
  newRfq:'rfq_create',rfqForCat:'rfq_create',selCat:'rfq_create',toggleSel:'rfq_create',mailRfq:'rfq_create',mailRfqAll:'rfq_create',logSend:'rfq_create',copyRfq:'rfq_create',addRfqVendor:'rfq_create',cancelRfq:'rfq_create',
- enterQuote:'quotes_enter',pasteRates:'quotes_enter',gstAll:'quotes_enter',editPoGst:'po_issue',savePoGst:'po_issue',saveQuote:'quotes_enter',delQuote:'quotes_enter',
+ enterQuote:'quotes_enter',pasteRates:'quotes_enter',gstAll:'quotes_enter',editPoGst:'po_issue',poRemarks:'po_issue',savePoGst:'po_issue',saveQuote:'quotes_enter',delQuote:'quotes_enter',
  award:'compare_approve',awardL1:'compare_approve',awardVendor:'compare_approve',approveRfq:'compare_approve',unapproveRfq:'compare_approve',
  genPOs:'po_issue',mailPo:'po_issue',cancelPo:'po_issue',dlComparative:'rates_view',dlPo:'rates_view',printPo:'rates_view',dlPoRegister:'rates_view',
  issueStock:'store',inwardPick:'store',inwardOther:'store',saveInward:'store',grnDocs:'store',saveGrnDocs:'store',freeChallan:'store',saveFreeChallan:'store',poDelivery:'po_issue',savePoDelivery:'po_issue',newTransfer:'store',recordGrn:'store',saveGrn:'store',openingStock:'store',saveOpening:'store',newChallan:'store',saveChallan:'store',markShipped:'store',saveShipped:'store',cancelDispatch:'store',printChallan:'store',dlStock:'store',dlDispatch:'store',
  editProject:'masters_projects',saveProject:'masters_projects',editVendor:'masters_vendors',vendCatQuick:'masters_vendors',saveVendor:'masters_vendors',delVendor:'masters_vendors',editItem:'masters_items',editCats:'masters_items',saveCats:'masters_items',catAdd:'masters_items',catRm:'masters_items',quickCat:'masters_items',saveItem:'masters_items',delItem:'masters_items',
  siteLog:'sitestock_edit',saveSiteLog:'sitestock_edit',stockCount:'sitestock_edit',saveCount:'sitestock_edit',saveMin:'sitestock_edit',delSiteLog:'sitestock_edit',reorderLow:'raise_demand',dlSiteStock:'sitestock_view',dlProjStock:'sitestock_view',
  dlDemand:'demands_view',dlInward:'rates_view',dlOutward:'rates_view',
- newSiteLogin:'__admin',resetLogin:'__admin',bulkLogins:'__admin',editUser:'__admin',saveUser:'__admin',delUser:'__admin',loadSample:'__admin',clearSample:'__admin',wipeAll:'__admin',restoreFile:'__admin',loadAudit:'__admin',
- saveConfig:'settings',saveStore:'settings',saveSmtp:'settings',testSmtp:'settings',backupNow:'settings',saveBackupConf:'settings',dlBackup:'settings'};
+ newSiteLogin:'__admin',resetLogin:'__admin',bulkLogins:'__admin',editUser:'__admin',saveUser:'__admin',delUser:'__admin',loadSample:'__admin',clearSample:'__admin',wipeAll:'__admin',restoreFile:'__admin',updateFile:'__admin',loadAudit:'__admin',
+ saveConfig:'settings',saveStore:'settings',saveSmtp:'settings',testSmtp:'settings',backupNow:'settings',saveBackupConf:'settings',dlBackup:['settings','backup_download']};
 const actOk=a=>{if(!ui.me||ui.me.role!=='hq'||!ACT_PERM[a]) return true;const p=ACT_PERM[a];return Array.isArray(p)?p.some(permOk):permOk(p)};
 function applyPerms(root){if(!ui.me||ui.me.role!=='hq'||isAdm()) return;
   root.querySelectorAll('[data-act],[data-act-change]').forEach(el=>{const a=el.dataset.act||el.dataset.actChange;if(a==='go'?viewAllowed(el.dataset.v):actOk(a)) return;
@@ -123,14 +127,17 @@ function taxLines(lines,intra){let taxable=0,cgst=0,sgst=0,igst=0;const out=line
   return {lines:out,taxable:r(taxable),cgst:r(cgst),sgst:r(sgst),igst:r(igst),total:r(taxable+cgst+sgst+igst)}}
 
 /* ================= STATE ================= */
-const S={projects:[],vendors:[],indents:[],rfqs:[],pos:[],grns:[],dispatches:[],sitelog:[],stocklvl:[],jobwork:[],catalog:{},catalogList:[],config:{}};
+const S={projects:[],vendors:[],indents:[],rfqs:[],pos:[],grns:[],dispatches:[],sitelog:[],stocklvl:[],jobwork:[],mailquotes:[],consumption:[],vreturns:[],cashbuys:[],siteissues:[],carts:[],catalog:{},catalogList:[],config:{}};
 const ui={view:'loading',param:null,modal:null,f:{},sel:{},draft:{},loaded:{},role:null,preview:'',uid:null,fatal:null,tab:{},busy:false,online:true,me:null,users:[],smtp:null,pop:null,q:'',drawer:false,uploading:0,pickCat:null,pickQ:'',cartOpen:false};
 let D={};
 const app=document.getElementById('app');
 const store={cols:{},rev:0,epoch:''};
 const mailOk=()=>!!(ui.smtp&&ui.smtp.configured);
 const proj=id=>S.projects.find(p=>p.id===id);
-const projCode=id=>{const p=proj(id);return p?(p.code||p.name):'—'};
+const projCode=id=>{const p=proj(id);return p?(p.name||p.code):'—'}; // shown on screen: the project name
+const projCodeOnly=id=>{const p=proj(id);return p?(p.code||''):''};
+// full site name (HQ store screens show which site the material is for)
+const projName=id=>{const p=proj(id);return p?(p.name||p.code):'—'};
 const projLabel=id=>{const p=proj(id);return p?`${p.code?p.code+' · ':''}${p.name}`:'Unknown project'};
 const vend=id=>S.vendors.find(v=>v.id===id);
 const company=()=>S.config.company||ui.company||'RGS Infra';
@@ -146,15 +153,25 @@ async function api(path,body,method){
   return j;
 }
 function applyDoc(d){const c=store.cols[d.col]||(store.cols[d.col]={});if(d.deleted) delete c[d.id];else c[d.id]=d.data}
-function rebuild(){
+// 9.45.1: the stock figures (derive) are rebuilt only when the data changed, not on every screen refresh
+let dataVer=0,_dvDone=-1,_dvAt=0;
+function rebuild(){dataVer++;
   const L=c=>Object.entries(store.cols[c]||{}).map(([id,d])=>Object.assign({},d,{id}));
-  for(const k of ['projects','vendors','indents','rfqs','pos','grns','dispatches','sitelog','stocklvl','jobwork']) S[k]=L(k);
+  for(const k of ['projects','vendors','indents','rfqs','pos','grns','dispatches','sitelog','stocklvl','jobwork','mailquotes','consumption','vreturns','cashbuys','siteissues','corrections','carts']) S[k]=L(k);
   S.catalogList=L('catalog');S.catalog=Object.fromEntries(S.catalogList.map(x=>[x.id,x]));
   S.config=(store.cols.config||{}).main||{};
   applyCustomCats();
+  applyCustomUnits();
 }
+// Units added by the user (Settings → Company & branding → Units) come after the standard ones.
+const unitsParse=t=>{const out=[];for(const x of String(t||'').split(/[,\n]+/)){const u=x.trim().replace(/\s+/g,' ').slice(0,20);if(u&&!out.some(o=>o.toLowerCase()===u.toLowerCase())) out.push(u)}return out};
+// the unit list for a drop-down, keeping a unit that is not (or no longer) on it
+const unitsWith=u=>{u=String(u||'').trim();return u&&!UNITS.includes(u)?[u,...UNITS]:UNITS};
+function applyCustomUnits(){const own=unitsParse(S.config&&S.config.unitsExtra).filter(u=>!UNITS_STD.some(s=>s.toLowerCase()===u.toLowerCase()));UNITS.length=0;UNITS.push(...UNITS_STD,...own)}
 // Categories added by the user (Item catalogue → Categories) are merged into the standard list, before "Others".
 function applyCustomCats(){const cs=(S.config&&S.config.cats)||[];
+  // 7.0.1: your own pictures for the standard categories (Item catalogue → Categories → Change picture)
+  {const cp=(S.config&&S.config.catPhotos)||{};for(const id of Object.keys(CAT)){const c=CAT[id];if(!c||c.custom) continue;if(cp[id]) c.photo=cp[id];else delete c.photo}}
   for(let i=CATS.length-1;i>=0;i--) if(CATS[i].custom) CATS.splice(i,1);
   for(const k of Object.keys(CAT)) if(CAT[k].custom) delete CAT[k];
   const add=cs.filter(c=>c&&c.id&&c.name).map(c=>({id:c.id,name:c.name,h:c.h!=null&&c.h!==''?+c.h:hash(c.id)%360,blurb:c.blurb||'',kw:(c.kw||[]).filter(Boolean),photo:c.photo||'',hidden:!!c.hidden,custom:true}));
@@ -205,7 +222,12 @@ async function uploadFile(file,opt={}){
   return uploadBlob(await compressImage(file,opt.max||1600,opt.png));
 }
 const isPdf=id=>/\.pdf$/.test(String(id||''));
-function photoTile(id,removePath){return `<span class="ph">${isPdf(id)?`<a class="ph-pdf" href="/files/${esc(id)}" target="_blank" rel="noopener">${icon('doc')}<span>PDF</span></a>`:`<button type="button" class="ph-img" data-act="viewPhoto" data-id="${esc(id)}" aria-label="View photo"><img src="/files/${esc(id)}" alt="" loading="lazy"></button>`}${removePath?`<button type="button" class="ph-x" data-act="rmPhoto" data-path="${esc(removePath)}" data-id="${esc(id)}" aria-label="Remove">${icon('x')}</button>`:''}</span>`}
+const isXlsx=id=>/\.xlsx$/.test(String(id||''));
+function photoTile(id,removePath){return `<span class="ph">${isXlsx(id)?`<a class="ph-pdf" href="/files/${esc(id)}" download>${icon('grid')}<span>Excel</span></a>`:isPdf(id)?`<a class="ph-pdf" href="/files/${esc(id)}" target="_blank" rel="noopener">${icon('doc')}<span>PDF</span></a>`:`<button type="button" class="ph-img" data-act="viewPhoto" data-id="${esc(id)}" aria-label="View photo"><img src="/files/${esc(id)}" alt="" loading="lazy"></button>`}${removePath?`<button type="button" class="ph-x" data-act="rmPhoto" data-path="${esc(removePath)}" data-id="${esc(id)}" aria-label="Remove">${icon('x')}</button>`:''}</span>`}
+// documents kept with a receipt: vendor bill, receipt signed & stamped, other photos
+const grnDocs=g=>[...(g.billDocs||[]),...(g.signedDocs||[]),...(g.photos||[])];
+const billNeeded=g=>!!(g&&(g.poId||g.type==='nopo'));
+function docStep(n,title,path,ids,req,help){return `<div class="step-h"><span>${n}</span><b>${title}</b> ${req?'<span class="req">required</span>':'<span class="muted small">optional</span>'}</div>${help?`<p class="small muted">${help}</p>`:''}${photoPicker(path,ids,{label:'Upload photo or PDF',doc:true})}`}
 function photoPicker(path,ids,o={}){
   ids=(Array.isArray(ids)?ids:(ids?[ids]:[])).filter(Boolean);const multi=o.multi!==false;const fid='up-'+path.replace(/[^a-zA-Z0-9]/g,'-');
   if(o.doc) return `<div class="photos doc-up">${ids.map(id=>photoTile(id,path)).join('')}<label class="doc-drop" for="${fid}" data-drop="${esc(path)}" data-multi="${multi?1:0}">${ui.uploading?'<span class="spin"></span>':icon('ul')}<span><b>Browse files</b> or drag them here<small>Photos (JPG, PNG) or PDF · up to 12 MB each${multi?' · several at once':''}</small></span></label><input type="file" id="${fid}" accept="image/*,application/pdf,.pdf" ${multi?'multiple':''} hidden data-upload="${esc(path)}" data-multi="${multi?1:0}"></div>`;
@@ -215,54 +237,90 @@ function photoStrip(ids){ids=(ids||[]).filter(Boolean);return ids.length?`<div c
 
 /* ================= DERIVED DATA ================= */
 function derive(){
-  const d={delivered:{},transit:{},storeOut:{},storeDisp:{},stock:{},directRecv:{},poDispatches:{},site:{},reserved:{},lineDisp:{}};
+  const d={delivered:{},transit:{},storeOut:{},storeDisp:{},stock:{},directRecv:{},poDispatches:{},site:{},sst:{},reserved:{},lineDisp:{}};
   D=d;d.items=catalogItems();d.itemMap=Object.fromEntries(d.items.map(x=>[x.id,x]));
-  const siteRow=(p,k,l)=>{const m=d.site[p]||(d.site[p]={});return m[k]||(m[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||l.category||classify(l.desc,l.spec).cat,recv:0,out:0,used:0,open:0,dmg:0,ret:0,adj:0,bal:0,min:0,last:0})};
+  const siteRow=(p,k,l)=>{const m=d.site[p]||(d.site[p]={});return m[k]||(m[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||l.category||classify(l.desc,l.spec).cat,recv:0,out:0,used:0,cons:0,pcons:0,vret:0,open:0,dmg:0,ret:0,adj:0,iss:0,piss:0,bal:0,min:0,last:0})};
+  // the same per store of the site (stock from before stores existed is in the main store)
+  const stRow=(p,sid,k,l)=>{const ps=d.sst[p]||(d.sst[p]={});const m=ps[sid||'main']||(ps[sid||'main']={});return m[k]||(m[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||l.category||classify(l.desc,l.spec).cat,recv:0,out:0,used:0,cons:0,pcons:0,vret:0,open:0,dmg:0,ret:0,adj:0,iss:0,piss:0,bal:0,min:0,last:0})};
+  // every movement is also kept with its date, for the stock statement of a period (stockperiod.js)
+  d.smv=[];const bump=(p,sid,k,l,f,q,at,dt)=>{for(const r of [siteRow(p,k,l),stRow(p,sid,k,l)]){r[f]+=q;if(at) r.last=Math.max(r.last,at)}if(q&&f!=='pcons'&&f!=='piss') d.smv.push({p,sid:sid||'main',k,f,q,at:at||0,dt:dt||''})};
   d.rate={};for(const p of S.pos){if(p.status==='cancelled') continue;for(const l of p.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);const r=d.rate[k];if(!r||(p.at||0)>r.at) d.rate[k]={rate:num(l.rate)*(1+num(l.gst)/100),at:p.at||0}}}
+  // value of existing stock entered with a rate (used when there is no PO rate)
+  d.orate={};const oat={};const orate=(k,r,at)=>{if(num(r)>0&&(!(k in oat)||at>=oat[k])){d.orate[k]=num(r);oat[k]=at}};
+  for(const g of S.grns) if(g.type==='opening') for(const l of g.lines||[]) orate(l.itemKey||itemKey(l.desc,l.spec,l.unit),l.orate,g.at||0);
+  for(const e of S.sitelog) if(e.type==='opening'&&e.status!=='cancelled') orate(e.itemKey||itemKey(e.desc,e.spec,e.unit),e.orate,e.at||0);
+  d.rateOf=k=>d.rate[k]?d.rate[k].rate:(d.orate[k]||0);
+  d.closedPo={};for(const p of S.pos) if(p.closed&&p.status!=='cancelled') d.closedPo[p.id]=p;
+  d.cashSrc={};for(const c of S.cashbuys||[]) if(c.status!=='rejected'&&c.status!=='draft') for(const s of c.srcs||[]) d.cashSrc[s.indentId+'|'+s.lineId]=c;
   for(const x of S.dispatches){if(x.status==='cancelled') continue;
     for(const l of x.lines||[]){const k=l.indentId+'|'+l.lineId;const ik=l.itemKey||itemKey(l.desc,l.spec,l.unit);
       if(l.indentId)(d.lineDisp[k]=d.lineDisp[k]||[]).push(x);
-      if(x.status==='delivered'||x.status==='short'){if(l.indentId) d.delivered[k]=(d.delivered[k]||0)+num(l.recvQty);const sr=siteRow(x.projectId,ik,l);sr.recv+=num(l.recvQty);sr.last=Math.max(sr.last,x.receivedAt||0)}
+      if(x.status==='delivered'||x.status==='short'){if(l.indentId) d.delivered[k]=(d.delivered[k]||0)+num(l.recvQty);bump(x.projectId,x.storeId,ik,l,'recv',num(l.recvQty),x.receivedAt||0,x.receivedOn)}
       if(x.status==='in_transit'&&l.indentId) d.transit[k]=(d.transit[k]||0)+num(l.qty);
       if(x.type==='store'){d.storeOut[ik]=(d.storeOut[ik]||0)+num(l.qty);if(l.indentId) d.storeDisp[k]=(d.storeDisp[k]||0)+num(l.qty)}
-      if(x.type==='transfer'&&x.fromProjectId){if(x.status==='to_send'){const m=d.reserved[x.fromProjectId]||(d.reserved[x.fromProjectId]={});m[ik]=(m[ik]||0)+num(l.qty)}else siteRow(x.fromProjectId,ik,l).out+=num(l.qty)}
+      if(x.type==='transfer'&&x.fromProjectId){if(x.status==='to_send'){const m=d.reserved[x.fromProjectId]||(d.reserved[x.fromProjectId]={});m[ik]=(m[ik]||0)+num(l.qty)}else bump(x.fromProjectId,x.fromStoreId,ik,l,'out',num(l.qty),x.shippedAt||x.at||0)}
       if(x.type==='direct'&&x.poId&&(x.status==='delivered'||x.status==='short')){const pk=x.poId+'|'+l.poKey;d.directRecv[pk]=(d.directRecv[pk]||0)+num(l.recvQty)}
     }
     if(x.poId)(d.poDispatches[x.poId]=d.poDispatches[x.poId]||[]).push(x);
   }
   const retIn={};
-  for(const e of S.sitelog){const ik=e.itemKey||itemKey(e.desc,e.spec,e.unit);const r=siteRow(e.projectId,ik,e);const q=num(e.qty);r.last=Math.max(r.last,e.at||0);
-    if(e.type==='use') r.used+=q;else if(e.type==='damage') r.dmg+=q;else if(e.type==='return'){r.ret+=q;retIn[ik]=retIn[ik]||{l:e,q:0};retIn[ik].q+=q}else if(e.type==='adjust') r.adj+=q;else r.open+=q}
+  // stock entered by the storekeeper counts once the project manager approves it
+  for(const e of S.sitelog){if(e.status==='pending'||e.status==='rejected'||e.status==='cancelled') continue;const ik=e.itemKey||itemKey(e.desc,e.spec,e.unit);const q=num(e.qty);
+    const f={use:'used',damage:'dmg',return:'ret',adjust:'adj'}[e.type]||'open';bump(e.projectId,e.storeId,ik,e,f,q,e.at||0,e.date);
+    if(e.type==='return'){retIn[ik]=retIn[ik]||{l:e,q:0};retIn[ik].q+=q}}
+  // gate passes: material issued to contractors / heads; pending ones are held back
+  for(const g of S.siteissues){if(g.status!=='approved'&&g.status!=='pending') continue;const ret=g.kind==='return';for(const l of g.lines||[]){const ik=l.itemKey||itemKey(l.desc,l.spec,l.unit);
+    if(g.status==='pending'){if(!ret) bump(g.projectId,g.storeId,ik,l,'piss',num(l.qty))}else if(ret) bump(g.projectId,g.storeId,ik,l,'iss',-num(l.qty),(g.appr&&g.appr.at)||0);else if(g.dest==='head'||g.dest==='repair') bump(g.projectId,g.storeId,ik,l,'iss',num(l.qty),(g.appr&&g.appr.at)||0)}}
+  // consumption reported by sites: counts once the site head / project manager authenticates it
+  for(const c of S.consumption){if(c.status==='rejected'||c.status==='cancelled'||c.headId) continue;for(const l of c.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);if(c.status==='authenticated') bump(c.projectId,c.storeId,k,l,'cons',num(l.qty),(c.auth&&c.auth.at)||0,c.date);else bump(c.projectId,c.storeId,k,l,'pcons',num(l.qty))}}
+  // material returned to vendors (rejected, wrong specification, damaged…)
+  d.vretRepl={};for(const v of S.vreturns){if(v.status==='cancelled') continue;for(const l of v.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);if(v.from==='site'&&v.projectId) bump(v.projectId,v.storeId,k,l,'vret',num(l.qty),v.at||0);if(v.replace&&v.poId&&l.poKey) d.vretRepl[v.poId+'|'+l.poKey]=(d.vretRepl[v.poId+'|'+l.poKey]||0)+num(l.qty)}}
+  // cash (counter) purchases count as soon as entered (the material has arrived); approvals book the expense
+  for(const c of S.cashbuys){if(!cashInStock(c)||c.location!=='site') continue;const ls=c.lines||[];const fu=cashUsedFinal(c);ls.forEach((l,i)=>{const k=itemKey(l.desc,l.spec,l.unit);bump(c.projectId,c.storeId,k,l,'recv',num(l.qty),(c.fin&&c.fin.at)||0,c.date);bump(c.projectId,c.storeId,k,l,'cons',fu[i]||0,(c.fin&&c.fin.at)||0,c.date)})}
   d.lvl={};for(const v of S.stocklvl){(d.lvl[v.projectId]=d.lvl[v.projectId]||{})[v.itemKey]=v;const r=d.site[v.projectId]&&d.site[v.projectId][v.itemKey];if(r) r.min=num(v.min)}
-  for(const p in d.site) for(const k in d.site[p]){const r=d.site[p][k];r.bal=Math.round((r.open+r.recv-r.out-r.used-r.dmg-r.ret+r.adj)*1000)/1000;r.free=r.bal-((d.reserved[p]||{})[k]||0);r.low=r.min>0&&r.bal<r.min;r.value=r.bal>0&&d.rate[k]?r.bal*d.rate[k].rate:0}
+  const sbal=r=>Math.round((r.open+r.recv-r.out-r.used-r.cons-r.vret-r.dmg-r.ret+r.adj-r.iss)*1000)/1000;
+  for(const p in d.site) for(const k in d.site[p]){const r=d.site[p][k];r.bal=sbal(r);r.free=r.bal-r.pcons-r.piss-((d.reserved[p]||{})[k]||0);r.low=r.min>0&&r.bal<r.min;r.value=r.bal>0?r.bal*d.rateOf(k):0}
+  for(const p in d.sst) for(const s in d.sst[p]) for(const k in d.sst[p][s]){const r=d.sst[p][s][k];r.bal=sbal(r);r.free=r.bal-r.pcons-r.piss;r.value=r.bal>0?r.bal*d.rateOf(k):0}
   for(const g of S.grns){for(const l of g.lines||[]){const s=d.stock[l.itemKey]||(d.stock[l.itemKey]={itemKey:l.itemKey,desc:l.desc,spec:l.spec,unit:l.unit,cat:l.cat,inQ:0,outQ:0});s.inQ+=num(l.acc)}}
   for(const k in retIn){const s=d.stock[k]||(d.stock[k]={itemKey:k,desc:retIn[k].l.desc,spec:retIn[k].l.spec,unit:retIn[k].l.unit,cat:retIn[k].l.cat,inQ:0,outQ:0});s.inQ+=retIn[k].q}
   for(const k in d.storeOut){const s=d.stock[k];if(s) s.outQ+=d.storeOut[k];else d.stock[k]={itemKey:k,desc:k.split('|')[0],spec:'',unit:k.split('|')[2],cat:'others',inQ:0,outQ:d.storeOut[k]}}
   // material sent from the HQ store to job workers, and unused material they return
   for(const e of S.jobwork){if(e.status==='cancelled') continue;const out=e.type==='in'&&e.source==='store',back=e.type==='return';if(!out&&!back) continue;
     for(const l of e.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);const s=d.stock[k]||(d.stock[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||'others',inQ:0,outQ:0});if(out) s.outQ+=num(l.qty);else s.inQ+=num(l.qty)}}
+  for(const v of S.vreturns){if(v.status==='cancelled'||v.from==='site') continue;for(const l of v.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);const s=d.stock[k]||(d.stock[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||'others',inQ:0,outQ:0});s.outQ+=num(l.qty)}}
+  for(const c of S.cashbuys){if(!cashInStock(c)||c.location!=='hq') continue;const fu=cashUsedFinal(c);(c.lines||[]).forEach((l,i)=>{const k=itemKey(l.desc,l.spec,l.unit);const s=d.stock[k]||(d.stock[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||'others',inQ:0,outQ:0});s.inQ+=num(l.qty);s.outQ+=fu[i]||0})}
   for(const k in d.stock) d.stock[k].bal=d.stock[k].inQ-d.stock[k].outQ;
 }
 function needQty(l){return l.approvedQty!=null?num(l.approvedQty):num(l.qty)}
+const amendIsOpen=ind=>!!(ind&&!ind.cancelled&&ind.amend&&ind.amend.status==='open');
 const pcPending=ind=>!!(ind&&!ind.cancelled&&ind.precheck&&ind.precheck.status==='pending');
 function lineInfo(ind,l){
   const k=ind.id+'|'+l.id,need=needQty(l),del=D.delivered[k]||0,tr=D.transit[k]||0;
   if(l.pcRemoved) return {st:'rejected',label:'Removed at pre-check',tone:'red',del,need};
+  if(l.status==='rejected'&&l.deletedBy) return {st:'rejected',label:'Deleted by '+l.deletedBy,tone:'red',del,need};
+  if(amendIsOpen(ind)&&l.status!=='rejected') return {st:'review',label:'Sent back for amendment',tone:'red',del,need};
   if(pcPending(ind)) return {st:'precheck',label:'Awaiting pre-check',tone:'violet',del,need};
   if(l.status==='rejected') return {st:'rejected',label:'Rejected',tone:'red',del,need};
   if(l.status==='hold') return {st:'review',label:'On hold',tone:'amber',del,need,hold:true};
   if(l.status!=='approved') return {st:'review',label:'Awaiting HQ review',tone:'amber',del,need};
   if(need>0&&del>=need-1e-9) return {st:'delivered',label:'Delivered',tone:'green',del,need};
+  // bought in cash against this demand line, or approved to be bought in cash / in emergency
+  {const c=D.cashSrc&&D.cashSrc[k];if(c){if(cashInStock(c)) return {st:'delivered',label:'Bought in cash · '+c.no+(c.status==='final'?'':c.status==='returned'?' · bill returned for correction':' · expense awaiting approval'),tone:'green',del:need,need,cash:c};
+      return {st:'po',label:'Cash purchase '+c.no+(c.status==='returned'?' · returned for correction':' · awaiting approval'),tone:'blue',del,need,cash:c}}}
+  if(l.buyVia==='cash'&&!l.poNo&&!l.rfqNo&&!l.transferId) return {st:'cash',label:'Approved for cash purchase',tone:'amber',del,need,via:'cash'};
+  if(l.buyVia==='emergency'&&!l.poNo&&!l.rfqNo&&!l.transferId) return {st:'emg',label:'Approved for emergency purchase',tone:'red',del,need,via:'emergency'};
+  // PO closed short: what was received is final (for HQ-store POs, once nothing of it is left in the store to send)
+  if(l.poId&&D.closedPo&&D.closedPo[l.poId]&&tr<=0){const cp=D.closedPo[l.poId];const sk=D.stock[itemKey(l.desc,l.spec,l.unit)];if(cp.deliveryMode==='site'||!sk||sk.bal<=1e-9) return {st:'delivered',label:del>0?'Closed short · '+fq(del)+' of '+fq(need)+' received':'Closed · PO closed before delivery',tone:'green',del,need,closedShort:true}}
   if(tr>0) return {st:'transit',label:del>0?'Part received · rest on the way':'On the way',tone:'amber',del,need};
   if(del>0) return {st:'transit',label:'Part received',tone:'amber',del,need};
-  if(l.transferId) return {st:'po',label:'Transfer from '+(l.transferFrom||'another site'),tone:'blue',del,need};
+  if(l.transferId){const t=S.dispatches.find(x=>x.id===l.transferId);const a=t&&t.status==='to_send'&&t.approval;const w=a&&a.status!=='approved'?(a.status==='returned'?' · indent sent back':' · indent awaiting approval'):'';return {st:'po',label:'Transfer from '+(l.transferFrom||'another site')+w,tone:'blue',del,need}}
   if(l.poNo&&l.jwVendor) return {st:'po',label:'Ordered · '+l.poNo+' · goes to '+l.jwVendor+' for assembly',tone:'blue',del,need};
   if(l.poNo) return {st:'po',label:'Ordered · '+l.poNo,tone:'blue',del,need};
   if(l.fromStock) return {st:'po',label:'Issue from central store',tone:'blue',del,need};
   if(l.rfqNo) return {st:'rfq',label:'Getting quotations',tone:'violet',del,need};
   return {st:'source',label:'Approved',tone:'violet',del,need};
 }
-const ST_ORDER={review:0,source:1,rfq:1,po:2,transit:3,delivered:4};
+const ST_ORDER={review:0,source:1,rfq:1,emg:1,cash:1,po:2,transit:3,delivered:4};
 function lineSteps(ind,l,info){
   const disp=(D.lineDisp[ind.id+'|'+l.id]||[]).filter(x=>x.status!=='cancelled');
   const sent=disp.filter(x=>['in_transit','delivered','short'].includes(x.status));
@@ -280,7 +338,8 @@ function stepper(steps,rej,rejText){if(rej) return `<div class="steps rej"><span
   return `<div class="steps">${steps.map(s=>`<span class="step ${s.on?'on':''}"><i></i><b>${s.l}</b>${s.d&&s.on?`<em>${fd(s.d).replace(/ \d{4}$/,'')}</em>`:''}</span>`).join('')}</div>`}
 function allLines(projectId){const o=[];for(const ind of S.indents){if(ind.cancelled) continue;if(projectId&&ind.projectId!==projectId) continue;for(const l of ind.lines||[]) o.push({ind,l,k:ind.id+'|'+l.id,info:lineInfo(ind,l)})}return o}
 function indentStatus(ind){
-  if(ind.cancelled) return {label:ind.pcDeleted?'Deleted at pre-check':'Cancelled',tone:'red',pct:0};
+  if(ind.cancelled) return {label:ind.pcDeleted?'Deleted at pre-check':ind.emgPoCancelled?'Cancelled · PO cancelled':'Cancelled',tone:'red',pct:0};
+  if(amendIsOpen(ind)) return {label:'Sent back to site',tone:'red',pct:0};
   if(pcPending(ind)) return {label:'Awaiting pre-check',tone:'violet',pct:0};
   const ls=(ind.lines||[]).map(l=>lineInfo(ind,l));const act=ls.filter(x=>x.st!=='rejected');
   const need=sum(act,x=>x.need),del=sum(act,x=>Math.min(x.del,x.need));const pct=need?del/need:0;
@@ -289,13 +348,16 @@ function indentStatus(ind){
   if(act.every(x=>x.st==='delivered')) return {label:'Completed',tone:'green',pct:1};
   return {label:'In progress',tone:'blue',pct};
 }
-function poTotals(po){const basic=sum(po.lines||[],l=>num(l.qty)*num(l.rate));const gst=sum(po.lines||[],l=>num(l.qty)*num(l.rate)*num(l.gst)/100);const fr=num(po.freight);return {basic,gst,freight:fr,total:basic+gst+fr}}
+function poTotals(po){const basic=sum(po.lines||[],l=>num(l.qty)*num(l.rate));const gst=sum(po.lines||[],l=>num(l.qty)*num(l.rate)*num(l.gst)/100);return withCharges(po,basic,gst,po.freight)}
 // PO delivered to the HQ store (not direct to sites, not to a job worker)
 const toStore=p=>p.deliveryMode!=='site'&&p.deliveryMode!=='vendor';
 const delivLabel=p=>p.deliveryMode==='site'?'Direct to sites':p.deliveryMode==='vendor'?'To job worker '+((vend(p.shipToVendorId)||{}).name||p.shipToVendorName||''):'Central store';
-function poRecv(po,key){return po.deliveryMode==='site'?(D.directRecv[po.id+'|'+key]||0):num((po.received||{})[key])}
+// received against the PO, less material returned to the vendor for replacement
+function poRecv(po,key){return Math.max(0,(po.deliveryMode==='site'?(D.directRecv[po.id+'|'+key]||0):num((po.received||{})[key]))-((D.vretRepl||{})[po.id+'|'+key]||0))}
 function poProgress(po){const o=sum(po.lines||[],l=>num(l.qty));const r=sum(po.lines||[],l=>Math.min(num(l.qty),poRecv(po,l.key)));return {o,r,pct:o?r/o:0}}
-function poStatus(po){if(po.status==='cancelled') return {label:'Cancelled',tone:'red'};const p=poProgress(po);if(p.pct>=1-1e-9) return {label:'Completed',tone:'green'};if(p.r>0) return {label:'Part received',tone:'amber'};return {label:'Open',tone:'blue'}}
+function poStatus(po){if(po.status==='cancelled') return {label:'Cancelled',tone:'red'};if(po.closed) return {label:poProgress(po).pct>=1-1e-9?'Completed':'Closed short',tone:'green'};const ap=po.approval;if(ap&&ap.status==='pending') return {label:'Awaiting approval',tone:'violet'};if(ap&&ap.status==='returned') return {label:'Sent back',tone:'red'};const p=poProgress(po);if(p.pct>=1-1e-9) return {label:'Completed',tone:'green'};if(p.r>0&&poAllDelivered(po)) return {label:'Delivered short',tone:'green'};if(p.r>0) return {label:'Part received',tone:'amber'};return {label:'Open',tone:'blue'}}
+// 9.14.0: a direct-to-site PO whose every site delivery has been received (some short) and nothing is left to dispatch: delivered, out of the Open list
+function poAllDelivered(po){if(po.deliveryMode!=='site') return false;const ds=((D.poDispatches&&D.poDispatches[po.id])||S.dispatches.filter(x=>x.poId===po.id)).filter(x=>x.type==='direct'&&x.status!=='cancelled');return ds.length>0&&ds.every(x=>x.status==='delivered'||x.status==='short')}
 function rfqStatus(r){const vq=Object.keys(r.quotes||{}).length;
   if(r.status==='cancelled') return {label:'Cancelled',tone:'red'};
   if(r.status==='ordered') return {label:'PO issued',tone:'green'};
@@ -303,7 +365,7 @@ function rfqStatus(r){const vq=Object.keys(r.quotes||{}).length;
   if(vq) return {label:`${vq} of ${(r.vendorIds||[]).length} quotes in`,tone:'violet'};
   if(r.status==='sent') return {label:'Awaiting quotes',tone:'amber'};
   return {label:'Draft · not sent',tone:'plain'}}
-function dispStatus(d){return d.status==='ordered'?{label:'Ordered from vendor',tone:'blue'}:d.status==='to_send'?{label:'Waiting to be sent',tone:'violet'}:d.status==='in_transit'?{label:'On the way',tone:'amber'}:d.status==='short'?{label:'Received short',tone:'red'}:d.status==='cancelled'?{label:'Cancelled',tone:'red'}:{label:'Received',tone:'green'}}
+function dispStatus(d){if(d.type==='transfer'&&d.status==='to_send'&&d.approval){if(d.approval.status==='pending') return {label:'Awaiting approval',tone:'violet'};if(d.approval.status==='returned') return {label:'Sent back',tone:'red'}}return d.status==='ordered'?{label:'Ordered from vendor',tone:'blue'}:d.status==='to_send'?{label:'Waiting to be sent',tone:'violet'}:d.status==='in_transit'?{label:'On the way',tone:'amber'}:d.status==='ordered'&&d.partFrom?{label:'Balance · awaiting next vehicle',tone:'amber'}:d.status==='short'?{label:'Received short',tone:'red'}:d.excess&&d.status==='delivered'?{label:'Received more',tone:'amber'}:d.status==='cancelled'?{label:'Cancelled',tone:'red'}:{label:'Received',tone:'green'}}
 const chip=s=>`<span class="chip ${s.tone||''}">${esc(s.label)}</span>`;
 function siteProject(){return ui.role==='site'?(ui.preview||(ui.me&&ui.me.projectId)||''):''}
 const GST_SLABS=[0,0.1,0.25,1.5,3,5,6,12,18,28,40];
@@ -311,7 +373,7 @@ function qGst(q,key){const g=q&&q.gstRates&&q.gstRates[key];return g!=null&&g!==
 function itemGst(desc){const it=D.itemMap&&D.itemMap[slug(desc||'')];return it&&it.gst!=null&&it.gst!==''?num(it.gst):null}
 function itemHsn(desc){const it=D.itemMap&&D.itemMap[slug(desc||'')];return (it&&it.hsn)||''}
 function quoteGstLabel(r,q){const s=[...new Set(r.lines.filter(l=>num((q.rates||{})[l.key])>0).map(l=>qGst(q,l.key)))];return s.length===1?fq(s[0])+'%':s.length?'mixed '+s.sort((a,b)=>a-b).map(x=>fq(x)+'%').join('/'):fq(q.gst)+'%'}
-function landed(r,vid){const q=(r.quotes||{})[vid];if(!q) return null;let basic=0,missing=0,gst=0;for(const l of r.lines){const rt=num((q.rates||{})[l.key]);if(rt>0){basic+=rt*num(l.qty);gst+=rt*num(l.qty)*qGst(q,l.key)/100}else missing++}const fr=num(q.freight);return {basic,gst,fr,total:basic+gst+fr,missing}}
+function landed(r,vid){const q=(r.quotes||{})[vid];if(!q) return null;let basic=0,missing=0,gst=0;for(const l of r.lines){const rt=num((q.rates||{})[l.key]);if(rt>0){basic+=rt*num(l.qty);gst+=rt*num(l.qty)*qGst(q,l.key)/100}else missing++}return Object.assign(withCharges(q,basic,gst,q.freight),{missing})}
 function l1Map(r){const m={};for(const l of r.lines){let best=null;for(const v of r.vendorIds||[]){const q=(r.quotes||{})[v];if(!q) continue;const rt=num((q.rates||{})[l.key]);if(!(rt>0)) continue;const eff=rt*(1+qGst(q,l.key)/100);if(!best||eff<best.eff) best={v,eff,rt}}m[l.key]=best}return m}
 
 /* ================= ICONS ================= */
@@ -363,17 +425,24 @@ const IC={
 const icon=(n,cls='')=>`<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||''}</svg>`;
 
 /* ================= SHELL ================= */
-function render(){
-  const ae=document.activeElement;let fid=ae&&ae.id&&(app.contains(ae)||document.getElementById('modal').contains(ae))?ae.id:null;let ss=null,se=null;
-  try{if(fid&&ae.selectionStart!=null){ss=ae.selectionStart;se=ae.selectionEnd}}catch(e){}
+// 9.46.6: a render asked for while one is running (e.g. a box's change event firing as the old screen is
+// removed) is not run inside it — it runs once more right after (else "node to be removed is no longer a child")
+let _rIn=false,_rAgain=false;
+function render(){if(_rIn){_rAgain=true;return}_rIn=true;try{render0()}finally{_rIn=false;if(_rAgain){_rAgain=false;setTimeout(render,0)}}}
+function render0(){
+  const ae=document.activeElement;const inUi=ae&&ae!==document.body&&(app.contains(ae)||document.getElementById('modal').contains(ae));let fid=inUi&&ae.id?ae.id:null;let ss=null,se=null;
+  // 9.46.2: a box without an id is found again by its data-… attributes (else typing lost the cursor after each key)
+  let fsel=null;if(inUi&&!fid&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){const at=[...ae.attributes].filter(a=>a.name.startsWith('data-')&&a.name!=='data-rerender');if(at.length) fsel=ae.tagName.toLowerCase()+at.map(a=>`[${a.name}="${CSS.escape(a.value)}"]`).join('')+(ae.name?`[name="${CSS.escape(ae.name)}"]`:'')}
+  try{if((fid||fsel)&&ae.selectionStart!=null){ss=ae.selectionStart;se=ae.selectionEnd}}catch(e){}
   const scrollers=[...document.querySelectorAll('[data-keep-scroll]')].map(el=>[el.dataset.keepScroll,el.scrollTop]);
-  if(ui.loaded.data||ui.view==='login'||ui.view==='setup'||ui.view==='fatal'||ui.view==='loading') derive();
+  if((ui.loaded.data||ui.view==='login'||ui.view==='setup'||ui.view==='fatal'||ui.view==='loading')&&(dataVer!==_dvDone||Date.now()-_dvAt>20000||!D.site)){derive();_dvDone=dataVer;_dvAt=Date.now()}
   app.innerHTML=shell();
   document.getElementById('modal').innerHTML=ui.modal?modalHtml():'';
   document.body.classList.toggle('has-modal',!!ui.modal);
   applyPerms(app);applyPerms(document.getElementById('modal'));
   for(const [k,t] of scrollers){const el=document.querySelector(`[data-keep-scroll="${k}"]`);if(el) el.scrollTop=t}
-  if(fid){const el=document.getElementById(fid);if(el){el.focus({preventScroll:true});try{if(ss!=null) el.setSelectionRange(ss,se)}catch(e){}}}
+  let fel=fid?document.getElementById(fid):null;if(!fel&&fsel){try{const all=document.querySelectorAll(fsel);if(all.length===1) fel=all[0]}catch(e){}}
+  if(fel){fel.focus({preventScroll:true});try{if(ss!=null) fel.setSelectionRange(ss,se)}catch(e){}}
 }
 function navItems(){
   if(ui.role==='hq'){
@@ -386,16 +455,19 @@ function navItems(){
       ...((S.config&&S.config.precheck)||S.indents.some(pcPending)?[{v:'precheck',l:'Pre-check',i:'check',b:S.indents.filter(pcPending).length}]:[]),
       {v:'demands',l:'Demand inbox',i:'inbox',b:rev},
       {v:'queue',l:'Procurement queue',i:'queue',b:src},
-      {v:'rfqs',l:'Quotations',i:'quote',b:rq},
-      {v:'pos',l:'Purchase orders',i:'po'},
+      {v:'rfqs',l:'Quotations',i:'quote',b:rq+mqCount()},
+      {v:'pos',l:'Purchase orders',i:'po',b:poPendingCount()},
       {v:'grn',l:'HQ store',i:'box',b:grn},
       {v:'dispatch',l:'Dispatch to sites',i:'truck'},
       {v:'jobwork',l:'With job workers',i:'tool',b:jwOpenCount()},
       {v:'sitestock',l:'Site stock',i:'layers'},
+      {v:'consumption',l:'Consumption',i:'doc',b:consWaiting()},
+      {v:'cash',l:'Cash purchases',i:'tag',b:cashWaiting()},
       {g:'Masters'},
       {v:'projects',l:'Projects',i:'proj'},
       {v:'vendors',l:'Vendors',i:'vend'},
       {v:'items',l:'Item catalogue',i:'grid'},
+      {v:'finditems',l:'Find items',i:'search'},
       {g:'Insights'},
       {v:'reports',l:'Reports',i:'chart'},
       {v:'settings',l:'Settings & backup',i:'gear'},
@@ -404,7 +476,7 @@ function navItems(){
     ].filter(n=>n.g||viewAllowed(n.v)).filter((n,i,a)=>!n.g||(a[i+1]&&!a[i+1].g));
   }
   const p=siteProject();const inc=S.dispatches.filter(d=>(d.projectId===p&&(d.status==='in_transit'||d.status==='ordered'))||(d.fromProjectId===p&&d.status==='to_send')).length;
-  return [{g:'My site'},{v:'s_home',l:'Home',i:'home'},{v:'s_new',l:'Raise demand',i:'plus'},{v:'s_list',l:'My demands',i:'inbox'},{v:'s_incoming',l:'Receive material',i:'truck',b:inc},{v:'s_stock',l:'Site stock',i:'layers',b:Object.values(D.site[p]||{}).filter(r=>r.low).length},{g:'Support'},{v:'help',l:'Help & guide',i:'help'},{v:'account',l:'My account',i:'key'}];
+  return [{g:'My site'},{v:'s_home',l:'Home',i:'home'},{v:'s_new',l:'Raise demand',i:'plus'},{v:'s_list',l:'My demands',i:'inbox',b:S.indents.filter(i=>i.projectId===p&&amendIsOpen(i)).length},{v:'s_incoming',l:'Receive material',i:'truck',b:inc},{v:'s_stock',l:'Site stock',i:'layers',b:Object.values(D.site[p]||{}).filter(r=>r.low).length},{v:'s_cons',l:'Consumption',i:'doc',b:consWaiting()},...(ui.me&&ui.me.cashSpend||S.cashbuys.some(c=>c.projectId===p)?[{v:'s_cash',l:'Cash purchases',i:'tag',b:S.cashbuys.filter(c=>c.projectId===p&&c.status==='returned'&&c.by===ui.uid).length}]:[]),{v:'s_find',l:'Find items',i:'search'},{g:'Support'},{v:'help',l:'Help & guide',i:'help'},{v:'account',l:'My account',i:'key'}];
 }
 function isActive(v){const map={indent:'demands',rfq:'rfqs',po:'pos',s_indent:'s_list',done:ui.role==='hq'?'demands':'s_new'};return ui.view===v||map[ui.view]===v}
 const TITLES={precheck:['Pre-check','New site demands waiting to be checked before approval'],dashboard:['Dashboard','Headquarters'],demands:['Demand inbox','Requests from all sites'],indent:['Material requisition','Demand inbox'],queue:['Procurement queue','Approved demand, grouped by category'],rfqs:['Quotations','Requests for quotation'],rfq:['Request for quotation','Quotations'],pos:['Purchase orders','Procurement'],po:['Purchase order','Purchase orders'],grn:['HQ store','Inward, stock in store and material sent to sites'],dispatch:['Dispatch to sites','Demand-wise challans from HQ store, transfers between sites'],jobwork:['With job workers','Material sent to vendors for job work and what they have used'],sitestock:['Site stock','Material at every project'],reports:['Reports','Spend and performance'],projects:['Projects','Masters'],vendors:['Vendors','Masters'],items:['Item catalogue','Masters'],settings:['Settings & backup','Users, site logins, company, email and backups'],account:['My account','Profile and password'],help:['Help & guide','How ProcureHub works'],s_home:['Home','My site'],s_new:['Raise demand','Pick what your site needs'],s_list:['My demands','Live status from HQ'],s_indent:['Material requisition','My demands'],s_incoming:['Receive material','Incoming and outgoing'],s_stock:['Site stock','Material at my site'],done:['Demand sent','Raise demand']};
@@ -418,15 +490,15 @@ function shell(){
   const nav=navItems().map(n=>n.g?`<div class="navg">${n.g}</div>`:`<button data-act="go" data-v="${n.v}" title="${esc(n.l)}" ${isActive(n.v)?'aria-current="page"':''}>${icon(n.i)}<span>${n.l}</span>${n.b?`<span class="badge">${n.b}</span>`:''}</button>`).join('');
   const [title,crumb]=ready?header():['Loading',''];
   const body=ready?view():`<div class="loading in"><div class="spin"></div></div>`;
-  const me=ui.me||{};const al=ready?alerts():[];
-  const themeIc=ui.theme==='dark'?'moon':ui.theme==='light'?'sun':'auto';
+  const me=ui.me||{};const alAll=ready?alerts():[];const al=alAll.filter(a=>!alSeenHas(a));ui._al=al;ui._alSeenN=alAll.length-al.length;
+  const themeIc=ui.theme==='dark'?'moon':ui.theme==='light'?'sun':ui.theme==='spatial'?'layers':ui.theme==='clay'?'box':'auto';const themeNm=({clay:'Clay',spatial:'Spatial (glass)',light:'Classic light',dark:'Classic dark',auto:'Classic, same as device'})[ui.theme]||'Clay';
   return `<div class="app ${ui.role==='site'?'is-site':'is-hq'}">
   <aside class="side ${ui.drawer?'open':''}" aria-label="Main menu">
     ${brandBlock()}
     <nav class="nav">${nav}</nav>
-    ${ui.isHQ&&isAdm()?`<div class="preview"><label for="f-preview">Preview a site's screens</label><select id="f-preview" data-act-change="preview"><option value="">— HQ view —</option>${S.projects.filter(p=>p.active!==false).map(p=>`<option value="${esc(p.id)}" ${ui.preview===p.id?'selected':''}>${esc(p.code||p.name)}</option>`).join('')}</select></div>`:''}
+    ${ui.isHQ&&isAdm()?`<div class="preview"><label for="f-preview">Preview a site's screens</label><select id="f-preview" data-act-change="preview"><option value="">— HQ view —</option>${S.projects.filter(p=>p.active!==false).map(p=>`<option value="${esc(p.id)}" ${ui.preview===p.id?'selected':''}>${esc(p.name||p.code)}</option>`).join('')}</select></div>`:''}
     <div class="side-user"><span class="avatar" style="--h:${hash(me.id)%360}">${esc(initials(me.name))}</span><div><b>${esc(me.name||'')}</b><small>${ui.isHQ?esc(accessSummary(me)):esc(projCode(me.projectId))}</small></div></div>
-    <div class="side-ver" title="ProcureHub version running on the server">ProcureHub ${esc(ui.version||'')}</div>
+    <div class="side-ver" title="ProcureHub version running on the server">ProcureHub ${esc(ui.version||'')}<br>Developed by ${esc(DEVELOPER)}</div>
   </aside>
   <div class="scrim" data-act="drawer"></div>
   <main class="main">
@@ -436,7 +508,7 @@ function shell(){
       <div class="top-tools">
         <div class="search ${ui.pop==='search'?'open':''}">${icon('search')}<input id="f-search" placeholder="${ui.role==='hq'?'Search MR, PO, item, vendor…':'Search demands or items…'}" data-bind="q" data-rerender="1" data-focus-pop="search" value="${esc(ui.q)}" autocomplete="off"><kbd>/</kbd>${ui.pop==='search'&&ui.q.trim().length>=2?searchPanel():''}</div>
         <div class="pop-wrap"><button class="icon-btn" data-act="pop" data-p="bell" aria-label="Notifications">${icon('bell')}${al.length?`<span class="dot">${al.length>9?'9+':al.length}</span>`:''}</button>${ui.pop==='bell'?bellPanel(al):''}</div>
-        <button class="icon-btn" data-act="theme" aria-label="Theme: ${ui.theme||'auto'}" title="Theme: ${ui.theme||'auto'}">${icon(themeIc)}</button>
+        <button class="icon-btn" data-act="theme" aria-label="Look: ${themeNm} — change" title="Look: ${themeNm} (click to change)">${icon(themeIc)}</button>
         <div class="pop-wrap"><button class="avatar-btn" data-act="pop" data-p="user" aria-label="Account"><span class="avatar" style="--h:${hash(me.id)%360}">${esc(initials(me.name))}</span></button>${ui.pop==='user'?userPanel():''}</div>
       </div>
     </header>
@@ -448,8 +520,14 @@ function shell(){
   </div>`;
 }
 function bottomNav(){const p=siteProject();const inc=S.dispatches.filter(d=>(d.projectId===p&&(d.status==='in_transit'||d.status==='ordered'))||(d.fromProjectId===p&&d.status==='to_send')).length;
-  const it=[['s_home','home','Home'],['s_list','inbox','Demands'],['s_new','plus','Raise'],['s_incoming','truck','Receive'],['s_stock','layers','Stock']];
-  return `<nav class="bnav" aria-label="Site menu">${it.map(([v,i,l])=>`<button data-act="go" data-v="${v}" class="${v==='s_new'?'raise':''}" ${isActive(v)?'aria-current="page"':''}>${icon(i)}<span>${l}</span>${v==='s_incoming'&&inc?`<i>${inc}</i>`:''}</button>`).join('')}</nav>`}
+  const sk=typeof isSK==='function'&&isSK(),pm=typeof isPM==='function'&&isPM();
+  const wait=pm?S.siteissues.filter(g=>g.projectId===p&&g.status==='pending').length+S.sitelog.filter(e=>e.projectId===p&&e.status==='pending').length:0;
+  // the storekeeper's middle button issues material; he does not raise demands
+  const it=sk?[['s_home','home','Home'],['s_incoming','truck','Receive'],['gpNew','plus','Issue'],['s_gp','doc','Gate passes'],['s_stock','layers','Stock']]
+    :pm?[['s_home','home','Home'],['s_list','inbox','Demands'],['s_new','plus','Raise'],['s_gp','doc','Approvals'],['s_stock','layers','Stock']]
+    :[['s_home','home','Home'],['s_list','inbox','Demands'],['s_new','plus','Raise'],['s_incoming','truck','Receive'],['s_stock','layers','Stock']];
+  const n=v=>v==='s_incoming'?inc:v==='s_gp'?wait:0;
+  return `<nav class="bnav" aria-label="Site menu">${it.map(([v,i,l])=>`<button ${v==='gpNew'?`data-act="gpNew" data-p="${esc(p)}"`:`data-act="go" data-v="${v}"`} class="${v==='s_new'||v==='gpNew'?'raise':''}" ${isActive(v)?'aria-current="page"':''}>${icon(i)}<span>${l}</span>${n(v)?`<i>${n(v)}</i>`:''}</button>`).join('')}</nav>`}
 function header(){
   const t=TITLES[ui.view]||['',''];
   if(ui.view==='indent'||ui.view==='s_indent'){const i=S.indents.find(x=>x.id===ui.param);return [i?esc(i.no):'Requisition',t[1]]}
@@ -488,7 +566,12 @@ function alerts(){
   }
   return o;
 }
-function bellPanel(al){return `<div class="pop wide"><div class="pop-t">Needs attention</div>${al.length?al.slice(0,12).map(a=>`<button class="pop-n" ${a.act?`data-act="${a.act}" data-id="${a.id}"`:`data-act="go" data-v="${a.v}" ${a.p?`data-p="${a.p}"`:''}`}><span class="n-ic ${a.tone}">${icon(a.i)}</span><span><b>${esc(a.t)}</b><small>${esc(a.s||'')}</small></span></button>`).join(''):`<div class="pop-empty">${ART.x('ok','sm-art')}<span>All caught up.</span></div>`}</div>`}
+// notifications marked as seen (9.48.2): kept on the server for the login, by message text
+const alKey=a=>String(a.t||'')+'|'+String(a.s||'');
+const alSeenHas=a=>!!(ui.alertSeen&&ui.alertSeen[alKey(a)]);
+function bellPanel(al){const seenN=ui._alSeenN||0;
+  return `<div class="pop wide"><div class="pop-t bell-h"><span>Needs attention</span>${al.length>1?`<button class="link" data-act="alSeenAll">Mark all as seen</button>`:''}</div>${al.length?al.slice(0,12).map((a,i)=>`<div class="pop-row"><button class="pop-n" ${a.act?`data-act="${a.act}" data-id="${a.id}"`:`data-act="go" data-v="${a.v}" ${a.p?`data-p="${a.p}"`:''}`}><span class="n-ic ${a.tone}">${icon(a.i)}</span><span><b>${esc(a.t)}</b><small>${esc(a.s||'')}</small></span></button><button class="pop-x" data-act="alSeen" data-i="${i}" title="Seen — remove this message" aria-label="Mark as seen: ${esc(a.t)}">${icon('check')}</button></div>`).join('')+(al.length>12?`<div class="pop-more small muted">${al.length-12} more — mark these as seen to see the rest</div>`:''):`<div class="pop-empty">${ART.x('ok','sm-art')}<span>All caught up.</span></div>`}
+   ${seenN?`<div class="pop-f small muted">${seenN} message${seenN>1?'s':''} marked as seen · <button class="link" data-act="alSeenReset">Show again</button></div>`:''}</div>`}
 function searchPanel(){
   const q=norm(ui.q);const res=[];
   const add=(g,t,s,act)=>{if(res.length<14) res.push({g,t,s,act})};
@@ -521,7 +604,7 @@ function authHtml(){
      ${ui.authErr?`<div class="notice warn">${icon('alert')}<span>${esc(ui.authErr)}</span></div>`:''}
      <button class="btn primary xl" type="submit" ${ui.busy?'disabled':''}>${setup?'Create account and start':'Sign in'}</button>
      ${setup?'':'<p class="muted small">Forgot your password? Ask HQ to set a new one for you.</p>'}
-     ${ui.version?`<p class="muted small ver-line">Version ${esc(ui.version)}</p>`:''}
+     ${ui.version?`<p class="muted small ver-line">Version ${esc(ui.version)} · Developed by ${esc(DEVELOPER)}</p>`:''}
    </form></div>`;
 }
 

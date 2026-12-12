@@ -41,8 +41,10 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "5.7.1"
+const appVersion = "9.57.3"
 const appName = "RGS Infra ProcureHub"
+
+const appDeveloper = "SS Sodhi"
 
 type Doc struct {
 	Data    map[string]any `json:"data,omitempty"`
@@ -64,11 +66,29 @@ type User struct {
 	MustChange bool    `json:"mustChange,omitempty"`
 	LastLogin  int64   `json:"lastLogin,omitempty"`
 	Access     *Access `json:"access,omitempty"`
+	// Director (Procurement): signature-with-stamp image printed on approved POs
+	Sign        string `json:"sign,omitempty"`
+	Designation string `json:"designation,omitempty"`
+	// site login of the site head / project manager, who authenticates consumption
+	SiteHead bool `json:"siteHead,omitempty"`
+	// site login allowed to make cash (counter) purchases; limit per bill in rupees (0 = no limit, HQ users too)
+	CashSpend bool    `json:"cashSpend,omitempty"`
+	CashLimit float64 `json:"cashLimit,omitempty"`
+	// site role (6.6): "pm" project manager, "dpm" deputy project manager (9.21, same rights), "store" storekeeper, "" site user as before; stores given to a storekeeper
+	SiteRole string   `json:"siteRole,omitempty"`
+	Stores   []string `json:"stores,omitempty"`
+	Charges  string   `json:"charges,omitempty"` // logins held by the same person share this (charges.go)
+	Sites    []string `json:"sites,omitempty"`   // more sites one site login manages, besides ProjectID (multisite.go)
+	// notifications marked as seen (9.48.2): message key → when; a message shows again if its text changes
+	AlertSeen map[string]int64 `json:"alertSeen,omitempty"`
+	// fields written by other versions are kept as they are
+	Extra map[string]json.RawMessage `json:"-"`
 }
 
 type Session struct {
-	UserID string `json:"userId"`
-	Seen   int64  `json:"seen"`
+	UserID  string `json:"userId"`
+	Seen    int64  `json:"seen"`
+	Project string `json:"project,omitempty"` // the site a multi-site login is working on now
 }
 
 type SMTPConf struct {
@@ -91,7 +111,11 @@ type State struct {
 	Counters map[string]int64           `json:"counters"`
 	SMTP     SMTPConf                   `json:"smtp"`
 	Backup   BackupConf                 `json:"backup"`
+	MailIn   MailInConf                 `json:"mailIn"`
+	HTTPS    HTTPSConf                  `json:"https"`
 	Audit    []AuditEntry               `json:"audit,omitempty"`
+	// fields written by other versions are kept as they are
+	Extra map[string]json.RawMessage `json:"-"`
 }
 
 var (
@@ -103,17 +127,18 @@ var (
 	filesDir string
 )
 
-var collections = map[string]bool{"projects": true, "vendors": true, "indents": true, "rfqs": true, "pos": true, "grns": true, "dispatches": true, "catalog": true, "config": true, "sitelog": true, "stocklvl": true, "jobwork": true}
+var collections = map[string]bool{"projects": true, "vendors": true, "indents": true, "rfqs": true, "pos": true, "grns": true, "dispatches": true, "catalog": true, "config": true, "sitelog": true, "stocklvl": true, "jobwork": true, "mailquotes": true, "consumption": true, "vreturns": true, "cashbuys": true, "siteissues": true, "corrections": true, "carts": true, "stockvals": true, "msgs": true, "msgacks": true, "loginreqs": true}
 
 var (
 	idRe       = regexp.MustCompile(`^[A-Za-z0-9_.:@+~-]{1,200}$`)
 	usernameRe = regexp.MustCompile(`^[a-z0-9._-]{3,40}$`)
 	prefixRe   = regexp.MustCompile(`^[A-Z]{1,6}$`)
+	seriesRe   = regexp.MustCompile(`^[A-Z]{1,6}(-[A-Z0-9]{1,6})?$`) // PO-RGI: a PO series of another company
 	fyRe       = regexp.MustCompile(`^\d{2}-\d{2}$`)
-	fileIDRe   = regexp.MustCompile(`^[a-f0-9]{24}\.(jpg|png|webp|pdf)$`)
+	fileIDRe   = regexp.MustCompile(`^[a-f0-9]{24}\.(jpg|png|webp|pdf|xlsx|docx)$`)
 )
 
-var fileTypes = map[string]string{".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".pdf": "application/pdf"}
+var fileTypes = map[string]string{".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".pdf": "application/pdf", ".xlsx": xlsxType, ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
 
 const sessionTTL = 30 * 24 * time.Hour
 
@@ -227,7 +252,15 @@ func exportLocked() map[string]any {
 		}
 		cols[c] = m
 	}
-	return map[string]any{"app": "ProcureHub", "version": appVersion, "exportedAt": time.Now().Format(time.RFC3339), "cols": cols, "counters": st.Counters}
+	// 9.44.0: the logins go with the backup (passwords only as salted hashes) so a new
+	// server can be brought back complete; email settings without their password
+	users := map[string]*User{}
+	for id, u := range st.Users {
+		users[id] = u
+	}
+	smtp := st.SMTP
+	smtp.Pass = ""
+	return map[string]any{"app": "ProcureHub", "version": appVersion, "exportedAt": time.Now().Format(time.RFC3339), "cols": cols, "counters": st.Counters, "users": users, "smtp": smtp}
 }
 
 /* ------------------------------ http helpers ------------------------------ */
@@ -281,6 +314,9 @@ func currentUser(r *http.Request) *User {
 	}
 	s.Seen = now.UnixMilli()
 	cp := *u
+	if cp.Role == "site" && s.Project != "" && s.Project != cp.ProjectID && siteAllowed(u, s.Project) {
+		cp.ProjectID = s.Project // works on another of his sites; every site rule follows it
+	}
 	return &cp
 }
 
@@ -308,7 +344,8 @@ func hqOnly(h handler) http.HandlerFunc {
 }
 
 func publicUser(u *User) map[string]any {
-	return map[string]any{"id": u.ID, "username": u.Username, "name": u.Name, "role": u.Role, "projectId": u.ProjectID, "active": u.Active, "created": u.Created, "phone": u.Phone, "mustChange": u.MustChange, "lastLogin": u.LastLogin, "access": u.Access, "admin": isAdmin(u)}
+	return map[string]any{"id": u.ID, "username": u.Username, "name": u.Name, "role": u.Role, "projectId": u.ProjectID, "active": u.Active, "created": u.Created, "phone": u.Phone, "mustChange": u.MustChange, "lastLogin": u.LastLogin, "access": u.Access, "admin": isAdmin(u),
+		"sign": u.Sign, "designation": u.Designation, "siteHead": u.SiteHead, "cashSpend": u.CashSpend, "cashLimit": u.CashLimit, "siteRole": u.SiteRole, "stores": u.Stores, "sites": u.Sites}
 }
 
 func startSession(w http.ResponseWriter, r *http.Request, u *User) {
@@ -337,10 +374,19 @@ func hMe(w http.ResponseWriter, r *http.Request) {
 	logo := configLocked("logo")
 	mu.Unlock()
 	if u == nil {
-		writeJSON(w, 401, map[string]any{"error": "Please sign in.", "setup": setup, "company": company, "logo": logo, "version": appVersion})
+		writeJSON(w, 401, map[string]any{"error": "Please sign in.", "setup": setup, "company": company, "logo": logo, "version": appVersion, "heroPhoto": heroSlot()})
 		return
 	}
 	out := map[string]any{"user": publicUser(u), "company": company, "logo": logo, "version": appVersion}
+	mu.Lock()
+	out["charges"] = chargesOf(u) // his other logins, to switch to
+	out["sites"] = sitesOf(u)     // the sites a multi-site login can work on
+	mu.Unlock()
+	if u.Role == "site" {
+		mu.Lock()
+		out["siteHasStorekeeper"] = hasStorekeeper(u.ProjectID)
+		mu.Unlock()
+	}
 	if isAdmin(u) && len(dataNotes) > 0 {
 		out["dataNotes"] = dataNotes
 	}
@@ -348,6 +394,9 @@ func hMe(w http.ResponseWriter, r *http.Request) {
 		h, _ := os.Hostname()
 		out["net"] = map[string]any{"host": strings.ToLower(h), "ips": lanIPs(), "port": listenPort}
 	}
+	mu.Lock()
+	out["alertSeen"] = u.AlertSeen
+	mu.Unlock()
 	writeJSON(w, 200, out)
 }
 
@@ -521,6 +570,12 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 		var req struct {
 			ID, Username, Name, Role, ProjectID, Password, Phone string
 			Active                                               *bool
+			SiteHead                                             *bool
+			SiteRole                                             *string
+			Stores                                               *[]string
+			Sites                                                *[]string
+			CashSpend                                            *bool
+			CashLimit                                            *float64
 			Access                                               *Access
 		}
 		if !readJSON(w, r, &req, 1<<16) {
@@ -594,6 +649,7 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 						}
 					}
 					a.Projects = pj
+					a.Gates = cleanGates(a.Gates, a.Perms)
 				}
 				acc = &a
 			} else if req.ID == "" || target.Role != "hq" {
@@ -622,6 +678,52 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 		target.ProjectID = ""
 		if req.Role == "site" {
 			target.ProjectID = req.ProjectID
+			if req.SiteHead != nil {
+				target.SiteHead = *req.SiteHead
+			}
+			if req.SiteRole != nil {
+				switch *req.SiteRole {
+				case "", "pm", "dpm", "store":
+					target.SiteRole = *req.SiteRole
+				default:
+					fail(w, 400, "Choose the site role.")
+					return
+				}
+			}
+			if req.Sites != nil { // more sites he manages with the same login
+				var ps []string
+				for _, p := range *req.Sites {
+					if idRe.MatchString(p) && p != req.ProjectID && projectDoc(p) != nil && len(ps) < 50 {
+						ps = append(ps, p)
+					}
+				}
+				target.Sites = ps
+			}
+			if req.Stores != nil {
+				var ss []string
+				for _, s := range *req.Stores {
+					if idRe.MatchString(s) && storeExists(req.ProjectID, s) {
+						ss = append(ss, s)
+					}
+				}
+				target.Stores = ss
+			}
+			switch target.SiteRole {
+			case "pm", "dpm": // the project manager (and his deputy) is the site head
+				target.SiteHead, target.Stores = true, nil
+			case "store":
+				target.SiteHead = false
+			default:
+				target.Stores = nil
+			}
+			if req.CashSpend != nil {
+				target.CashSpend = *req.CashSpend
+			}
+		} else {
+			target.SiteHead, target.CashSpend, target.SiteRole, target.Stores, target.Sites = false, false, "", nil, nil
+		}
+		if req.CashLimit != nil && *req.CashLimit >= 0 {
+			target.CashLimit = *req.CashLimit
 		}
 		if req.Password != "" {
 			if len(req.Password) < 6 {
@@ -702,30 +804,59 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 /* ------------------------------ data sync ------------------------------ */
 
 func visible(u *User, col, id string, d *Doc) bool {
+	if col == "msgs" || col == "msgacks" { // private: not even the administrator sees other people's messages
+		return msgVisible(u, col, id, d)
+	}
+	if ok, handled := fleetVisible(u, col, d); handled {
+		return ok
+	}
+	if ok, handled := siteExpVisible(u, col, d); handled {
+		return ok
+	}
+	if ok, handled := facVisible(u, col, d); handled {
+		return ok
+	}
 	if u.Role == "hq" {
 		if isAdmin(u) || d.Deleted || d.Data == nil {
 			return true
 		}
+		if ok, handled := gateVisible(u, col, d); handled {
+			return ok
+		}
 		switch col {
 		case "projects":
 			return inScope(u, id)
-		case "indents", "sitelog", "stocklvl":
+		case "consumption":
+			return inScope(u, str(d.Data, "projectId")) || inScope(u, str(d.Data, "forProjectId"))
+		case "indents", "sitelog", "stocklvl", "corrections", "loginreqs":
 			return inScope(u, str(d.Data, "projectId"))
+		case "vreturns", "cashbuys", "stockvals":
+			return str(d.Data, "projectId") == "" || inScope(u, str(d.Data, "projectId"))
 		case "dispatches":
 			return inScope(u, str(d.Data, "projectId")) || inScope(u, str(d.Data, "fromProjectId"))
+		case "siteissues":
+			return inScope(u, str(d.Data, "projectId")) || inScope(u, str(d.Data, "toProjectId")) || inScope(u, str(d.Data, "forProjectId"))
 		}
 		return true
 	}
 	if d.Deleted || d.Data == nil {
-		return col != "vendors" && col != "rfqs" && col != "pos" && col != "grns" && col != "jobwork"
+		return col != "vendors" && col != "rfqs" && col != "pos" && col != "grns" && col != "jobwork" && col != "mailquotes"
 	}
 	switch col {
 	case "projects", "catalog", "config":
 		return true
-	case "indents", "sitelog", "stocklvl":
+	case "consumption":
+		return str(d.Data, "projectId") == u.ProjectID || str(d.Data, "forProjectId") == u.ProjectID // booked to him from a shared store
+	case "indents", "sitelog", "stocklvl", "vreturns", "corrections", "stockvals":
 		return str(d.Data, "projectId") == u.ProjectID
+	case "loginreqs":
+		return sitePM(u) && str(d.Data, "projectId") == u.ProjectID
+	case "cashbuys":
+		return str(d.Data, "projectId") == u.ProjectID && str(d.Data, "location") == "site"
 	case "dispatches":
 		return str(d.Data, "projectId") == u.ProjectID || str(d.Data, "fromProjectId") == u.ProjectID
+	case "siteissues":
+		return str(d.Data, "projectId") == u.ProjectID || str(d.Data, "forProjectId") == u.ProjectID // booked to him from a shared store
 	}
 	return false
 }
@@ -784,6 +915,15 @@ var hqLineFields = []string{"approvedQty", "approvedAt", "rfqId", "rfqNo", "rfqA
 
 // siteCheck limits what site accounts may write and returns the data to store.
 func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[string]any, error) {
+	if fleetCols[col] {
+		return fleetSiteCheck(u, op, col, ex, patch, merged)
+	}
+	if col == "siteexp" || col == "sitefund" || col == "expreq" {
+		return siteExpSiteCheck(u, op, col, ex, patch, merged)
+	}
+	if col == "mess" || col == "hotel" {
+		return merged, facCheck(u, op, col, ex, merged)
+	}
 	switch col {
 	case "indents":
 		if op == "set" && ex == nil {
@@ -812,6 +952,12 @@ func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[s
 			}
 			return merged, nil
 		}
+		// sent back by HQ for amendment: the site amends and sends it again (checked in amendGuard)
+		if op == "update" && ex != nil && amendOpen(ex) && str(ex, "projectId") == u.ProjectID {
+			if _, has := patch["amend"]; has {
+				return merged, nil
+			}
+		}
 		if op == "update" || op == "set" {
 			return nil, errors.New("A demand can't be changed from site after it is sent. It is read-only here; ask HQ if something needs to change.")
 		}
@@ -824,10 +970,13 @@ func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[s
 		if str(ex, "projectId") == u.ProjectID && (status == "delivered" || status == "short") {
 			out := shallowCopy(ex)
 			for k, v := range patch {
-				if k != "signedDocs" {
+				if k != "signedDocs" && !(k == "billDocs" && str(ex, "type") == "direct") {
 					return nil, errDeny
 				}
 				if len(anyList(v)) == 0 {
+					if k == "billDocs" {
+						return nil, errors.New("Attach the vendor's bill.")
+					}
 					return nil, errors.New("Attach the signed and stamped challan.")
 				}
 				out[k] = v
@@ -845,9 +994,16 @@ func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[s
 						return nil, errDeny
 					}
 					out[k] = sv
-				case "receivedAt", "receivedByName", "siteRemarks", "photos", "signedDocs", "receiverDesignation", "receivedOn", "declared":
+				case "receivedAt", "receivedByName", "siteRemarks", "photos", "signedDocs", "billDocs", "receiverDesignation", "receivedOn", "declared", "storeId":
+					out[k] = v
+				case "freight":
+					out[k] = cleanFreight(v)
 					out[k] = v
 				case "receivedBy":
+				case "excess", "moreToCome", "vehicle", "vendorChallan", "vendorInvoice", "entered":
+					if siteRecvExtra[k] {
+						out[k] = v
+					}
 				case "lines":
 					nl, _ := v.([]any)
 					ol, _ := ex["lines"].([]any)
@@ -860,6 +1016,12 @@ func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[s
 						m := shallowCopy(om)
 						if nm, ok := nl[i].(map[string]any); ok {
 							m["recvQty"] = nm["recvQty"]
+							// direct from vendor: the vendor's challan quantity for this vehicle
+							if v, has := nm["supQty"]; has && str(ex, "type") == "direct" {
+								if v == nil || fnum(v) >= 0 {
+									m["supQty"] = v
+								}
+							}
 						}
 						cp[i] = m
 					}
@@ -886,8 +1048,10 @@ func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[s
 						return nil, errDeny
 					}
 					out[k] = v
-				case "vehicle", "lrNo", "driver", "shippedAt", "sentByName", "sendRemarks", "sentPhotos":
+				case "vehicle", "lrNo", "driver", "shippedAt", "sentByName", "sendRemarks", "sentPhotos", "fromStoreId":
 					out[k] = v
+				case "freight":
+					out[k] = cleanFreight(v)
 				default:
 					return nil, errDeny
 				}
@@ -913,8 +1077,43 @@ func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[s
 			}
 			merged["createdBy"] = u.ID
 			merged["createdByName"] = u.Name
+			// values of existing stock are entered by HQ
+			delete(merged, "orate")
+			delete(merged, "value")
 			return merged, nil
 		}
+	case "cashbuys": // checked in cashGuard
+		if str(merged, "projectId") != u.ProjectID || (ex != nil && str(ex, "projectId") != u.ProjectID) {
+			return nil, errors.New("You can only enter cash purchases for your own site.")
+		}
+		return merged, nil
+	case "vreturns": // material returned to the vendor from the site
+		if op != "set" || ex != nil || str(merged, "projectId") != u.ProjectID {
+			return nil, errors.New("You can only record a return from your own site.")
+		}
+		merged["from"], merged["status"] = "site", "returned"
+		merged["createdBy"], merged["createdByName"] = u.ID, u.Name
+		return merged, nil
+	case "consumption":
+		if str(merged, "projectId") != u.ProjectID || (ex != nil && str(ex, "projectId") != u.ProjectID) {
+			return nil, errors.New("You can only report consumption for your own project.")
+		}
+		if err := consFor(merged, u.ProjectID); err != nil { // from a shared store, for another project
+			return nil, err
+		}
+		return merged, nil
+	case "stockvals": // value per unit of stock already at site, entered by the project manager
+		if !sitePM(u) {
+			return nil, errors.New("Only the project manager enters the value of stock at site.")
+		}
+		if op != "set" || ex != nil || str(merged, "projectId") != u.ProjectID {
+			return nil, errors.New("You can only enter the value of your own site's stock.")
+		}
+		if err := stockValCheck(merged); err != nil {
+			return nil, err
+		}
+		merged["by"], merged["byName"] = u.ID, u.Name
+		return merged, nil
 	case "stocklvl":
 		if str(merged, "projectId") != u.ProjectID || (ex != nil && str(ex, "projectId") != u.ProjectID) {
 			return nil, errors.New("You can only set stock levels for your own project.")
@@ -979,21 +1178,70 @@ func hWrite(w http.ResponseWriter, r *http.Request, u *User) {
 		fail(w, 400, "Unknown operation.")
 		return
 	}
-	if u.Role != "hq" {
+	isCorr := req.Op == "update" && req.Data["_correction"] != nil // checked against an approved request in corrApply
+	if req.Col == "loginreqs" && u.Role != "hq" {                  // project manager proposes the names of his site's logins (logins.go)
+		out, err := loginReqCheck(u, req.Op, exData, newData)
+		if err != nil {
+			fail(w, 403, err.Error())
+			return
+		}
+		newData = out
+	} else if req.Col == "loginreqs" && !isAdmin(u) {
+		fail(w, 403, "Approve or reject it on the Logins page.")
+		return
+	} else if req.Col == "msgs" || req.Col == "msgacks" { // internal messages (msgs.go), same rules for HQ and sites
+		out, err := msgWriteLocked(u, req.Op, req.Col, req.ID, exData, newData)
+		if err != nil {
+			fail(w, 403, err.Error())
+			return
+		}
+		newData = out
+	} else if req.Col == "corrections" || isCorr {
+		// correction requests and approved corrections of site records (corrections.go)
+		out, err := correctionWriteLocked(u, req.Op, req.Col, req.ID, exData, req.Data, time.Now().UnixMilli())
+		if err != nil {
+			fail(w, 403, err.Error())
+			return
+		}
+		newData = out
+	} else if u.Role != "hq" {
 		if req.Op == "delete" {
-			if !(req.Col == "sitelog" && str(exData, "projectId") == u.ProjectID && str(exData, "createdBy") == u.ID) && !(req.Col == "stocklvl" && str(exData, "projectId") == u.ProjectID) {
+			ownPending := req.Col == "consumption" && str(exData, "projectId") == u.ProjectID && str(exData, "reportedBy") == u.ID && str(exData, "status") == "pending"
+			ownDraft := req.Col == "cashbuys" && str(exData, "projectId") == u.ProjectID && str(exData, "by") == u.ID && str(exData, "status") == "draft"
+			ownLog := req.Col == "sitelog" && str(exData, "projectId") == u.ProjectID && str(exData, "createdBy") == u.ID && str(exData, "issueId") == "" && (!siteStore(u) || str(exData, "status") == "pending")
+			fleetDel := false
+			if fleetCols[req.Col] {
+				_, ferr := fleetSiteCheck(u, "delete", req.Col, exData, nil, nil)
+				fleetDel = ferr == nil
+			}
+			if !ownPending && !ownLog && !ownDraft && !fleetDel && !(req.Col == "stocklvl" && str(exData, "projectId") == u.ProjectID) {
 				fail(w, 403, errDeny.Error())
 				return
 			}
 		} else {
-			var err error
-			newData, err = siteCheck(u, req.Op, req.Col, exData, req.Data, newData)
+			if req.Col == "sitelog" && req.Op == "set" && exData == nil && str(req.Data, "type") == "adjust" && str(req.Data, "convId") == "" {
+				fail(w, 403, "Stock is amended through HQ: use Amend stock (or Physical count) and send it for approval.")
+				return
+			}
+			out, handled, err := siteRoleCheck(u, req.Op, req.Col, req.ID, exData, req.Data, newData)
+			if err == nil && !handled {
+				orate := req.Data["orate"]
+				out, err = siteCheck(u, req.Op, req.Col, exData, req.Data, newData)
+				if err == nil && req.Col == "sitelog" && req.Op == "set" && exData == nil {
+					out["orate"] = orate
+					stockEntryNew(u, out, siteStore(u) || sitePM(u))
+				}
+				if err == nil && req.Col == "dispatches" {
+					holdForPM(u, exData, out)
+				}
+			}
 			if err != nil {
 				fail(w, 403, err.Error())
 				return
 			}
+			newData = out
 		}
-	} else if err := hqCheck(u, req.Op, req.Col, exData, req.Data, newData); err != nil {
+	} else if err := hqCheck(u, req.Op, req.Col, exData, req.Data, newData); err != nil && !siteMgrLists(u, req.Op, req.Col, req.ID, req.Data) {
 		fail(w, 403, err.Error())
 		return
 	} else if req.Col == "indents" && req.Op != "delete" {
@@ -1002,11 +1250,91 @@ func hWrite(w http.ResponseWriter, r *http.Request, u *User) {
 			return
 		}
 	}
+	if req.Col == "config" && req.ID == "photos" && req.Op != "delete" {
+		if err := checkSlotPhotos(newData); err != nil {
+			fail(w, 400, err.Error())
+			return
+		}
+	}
 	if u.Role == "hq" && req.Col == "config" && req.ID == "main" {
 		if err := precheckConfigGuard(exData, newData); err != nil {
 			fail(w, 400, err.Error())
 			return
 		}
+	}
+	// approval by the Director (Procurement), receipts and consumption, for everyone
+	if req.Op != "delete" {
+		if err := approvalGuard(u, req.Op, req.Col, exData, req.Data, newData); err != nil {
+			fail(w, 403, err.Error())
+			return
+		}
+		if err := receiptGuard(req.Col, exData, newData); err != nil {
+			fail(w, 403, err.Error())
+			return
+		}
+		if req.Col == "indents" && exData != nil {
+			if err := amendGuard(u, exData, req.Data, newData); err != nil {
+				fail(w, 403, err.Error())
+				return
+			}
+		}
+		if req.Col == "rfqs" {
+			if err := rfqEstimateGuard(u, exData, req.Data, newData); err != nil {
+				fail(w, 403, err.Error())
+				return
+			}
+		}
+		if req.Col == "siteissues" && !isCorr {
+			if err := issueGuard(u, req.ID, exData, req.Data, newData); err != nil {
+				fail(w, 403, err.Error())
+				return
+			}
+		}
+		if req.Col == "projects" && u.Role == "hq" {
+			if err := checkProjectLists(exData, req.Data, newData); err != nil {
+				fail(w, 400, err.Error())
+				return
+			}
+		}
+		if req.Col == "projects" {
+			if err := checkProjectPhotos(u, exData, req.Data, newData); err != nil {
+				fail(w, 400, err.Error())
+				return
+			}
+		}
+		if req.Col == "cashbuys" {
+			if err := cashGuard(u, exData, req.Data, newData); err != nil {
+				fail(w, 403, err.Error())
+				return
+			}
+		}
+		if req.Col == "vreturns" && exData == nil {
+			ls := anyList(newData["lines"])
+			if len(ls) == 0 || strings.TrimSpace(str(newData, "vendorName")) == "" {
+				fail(w, 400, "Choose the vendor and the material to return.")
+				return
+			}
+			for _, li := range ls {
+				m, _ := li.(map[string]any)
+				if q, _ := m["qty"].(float64); m == nil || !(q > 0) {
+					fail(w, 400, "Enter the quantity to return.")
+					return
+				}
+			}
+			newData["status"], newData["createdBy"], newData["createdByName"] = "returned", u.ID, u.Name
+			if u.Role == "hq" && str(newData, "from") != "site" {
+				newData["from"], newData["projectId"] = "hq", ""
+			}
+		}
+		if req.Col == "consumption" && !isCorr {
+			if err := consumptionGuard(u, req.ID, exData, req.Data, newData); err != nil {
+				fail(w, 403, err.Error())
+				return
+			}
+		}
+	} else if req.Col == "consumption" && str(exData, "status") == "authenticated" && !isAdmin(u) {
+		fail(w, 403, "An authenticated consumption report cannot be deleted.")
+		return
 	}
 	if req.Col == "jobwork" && req.Op != "delete" {
 		if err := checkJobwork(req.ID, newData); err != nil {
@@ -1025,6 +1353,9 @@ func hWrite(w http.ResponseWriter, r *http.Request, u *User) {
 			enrichGrn(newData)
 		}
 	}
+	if req.Col == "dispatches" && req.Op != "delete" && newData != nil {
+		directReceiptLocked(req.ID, newData, exData, time.Now().UnixMilli())
+	}
 	auditLocked(u, req.Op, req.Col, req.ID, firstMap(newData, exData), req.Data)
 	st.Rev++
 	d := &Doc{Rev: st.Rev}
@@ -1034,6 +1365,21 @@ func hWrite(w http.ResponseWriter, r *http.Request, u *User) {
 		d.Data = newData
 	}
 	c[req.ID] = d
+	if req.Col == "indents" && req.Op != "delete" {
+		clubAutoLocked(u, req.ID) // 9.38.0: into the site's running demand
+		if nd := c[req.ID]; nd != nil {
+			d = nd
+		}
+	}
+	if req.Col == "pos" && req.Op != "delete" && newData != nil {
+		poClosedLocked(req.ID, newData, exData, u.Name, time.Now().UnixMilli())
+	}
+	if req.Col == "pos" && req.Op != "delete" && str(exData, "status") != "cancelled" {
+		if mr, ok := emgCancelIndentLocked(req.ID, newData, u.Name, time.Now().UnixMilli()); ok {
+			st.Audit = append(st.Audit, AuditEntry{At: time.Now().UnixMilli(), User: u.Username, Name: u.Name, Col: "indents", ID: str(newData, "indentId"), Op: "update", Ref: mr,
+				Keys: "cancelled with emergency " + str(newData, "no")})
+		}
+	}
 	if err := saveLocked(); err != nil {
 		fail(w, 500, "The server could not save to disk: "+err.Error())
 		return
@@ -1058,16 +1404,16 @@ func hCounter(w http.ResponseWriter, r *http.Request, u *User) {
 	if !readJSON(w, r, &req, 1<<12) {
 		return
 	}
-	if !prefixRe.MatchString(req.Prefix) || !fyRe.MatchString(req.FY) {
+	if !seriesRe.MatchString(req.Prefix) || !fyRe.MatchString(req.FY) {
 		fail(w, 400, "Invalid number series.")
 		return
 	}
-	if u.Role != "hq" && req.Prefix != "MR" {
+	if u.Role != "hq" && req.Prefix != "MR" && req.Prefix != "CR" && req.Prefix != "RTV" && req.Prefix != "CP" && req.Prefix != "OS" && req.Prefix != "AR" && req.Prefix != "EX" && req.Prefix != "ADV" && req.Prefix != "MD" && req.Prefix != "MP" && req.Prefix != "HS" && req.Prefix != "HP" {
 		fail(w, 403, "Not allowed.")
 		return
 	}
 	if u.Role == "hq" {
-		perm := map[string][]string{"MR": {"raise_demand"}, "RFQ": {"rfq_create"}, "PO": {"po_issue"}, "DD": {"po_issue"}, "GRN": {"store"}, "DC": {"store"}, "TR": {"store"}, "JW": {"store", "po_issue"}, "JC": {"store", "po_issue"}}[req.Prefix]
+		perm := map[string][]string{"MR": {"raise_demand"}, "RFQ": {"rfq_create"}, "PO": {"po_issue"}, "DD": {"po_issue"}, "GRN": {"store"}, "DC": {"store"}, "TR": {"store"}, "JW": {"store", "po_issue"}, "JC": {"store", "po_issue"}, "STI": {"store", "po_issue"}, "CR": {"sitestock_edit"}, "OS": {"store", "sitestock_edit"}, "RTV": {"store", "sitestock_edit", "po_issue"}, "CP": {"cash_spend"}, "FT": {"site_accounts"}, "GI": {"gate"}, "GO": {"gate"}}[strings.SplitN(req.Prefix, "-", 2)[0]]
 		if perm != nil {
 			if err := need(u, perm...); err != nil {
 				fail(w, 403, err.Error())
@@ -1106,8 +1452,16 @@ func hUpload(w http.ResponseWriter, r *http.Request, u *User) {
 		return
 	}
 	ext := map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "application/pdf": ".pdf"}[http.DetectContentType(b)]
+	if ext == "" && http.DetectContentType(b) == "application/zip" { // Excel and Word files sent with messages
+		switch n := strings.ToLower(r.URL.Query().Get("name")); {
+		case strings.HasSuffix(n, ".xlsx"):
+			ext = ".xlsx"
+		case strings.HasSuffix(n, ".docx"):
+			ext = ".docx"
+		}
+	}
 	if ext == "" {
-		fail(w, 415, "Only JPG, PNG or WebP photos and PDF files can be uploaded.")
+		fail(w, 415, "Only photos (JPG, PNG, WebP), PDF, Excel (.xlsx) and Word (.docx) files can be uploaded.")
 		return
 	}
 	id := randHex(12) + ext
@@ -1128,7 +1482,7 @@ func hFile(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		logo := configLocked("logo")
 		mu.Unlock()
-		if id != logo {
+		if id != logo && !slotPhotoFile(id) {
 			fail(w, 401, "Please sign in.")
 			return
 		}
@@ -1146,6 +1500,7 @@ func hFile(w http.ResponseWriter, r *http.Request) {
 /* ------------------------------ backup / restore ------------------------------ */
 
 func hBackup(w http.ResponseWriter, r *http.Request, u *User) {
+	noteDownload(u)
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", `attachment; filename="procurehub-backup-`+time.Now().Format("2006-01-02")+`.zip"`)
 	writeFullZip(w)
@@ -1184,9 +1539,12 @@ func writeFullZip(w io.Writer) error {
 }
 
 type restoreReq struct {
-	App      string                               `json:"app"`
-	Cols     map[string]map[string]map[string]any `json:"cols"`
-	Counters map[string]int64                     `json:"counters"`
+	App          string                               `json:"app"`
+	Cols         map[string]map[string]map[string]any `json:"cols"`
+	Counters     map[string]int64                     `json:"counters"`
+	Users        map[string]*User                     `json:"users"`
+	SMTP         *SMTPConf                            `json:"smtp"`
+	RestoreUsers bool                                 `json:"restoreUsers"`
 }
 
 func hRestore(w http.ResponseWriter, r *http.Request, u *User) {
@@ -1270,10 +1628,39 @@ func hRestore(w http.ResponseWriter, r *http.Request, u *User) {
 			st.Counters[k] = v
 		}
 	}
+	// logins from the backup: on a new, empty server (only the setup login), or when asked
+	nu := 0
+	if len(req.Users) > 0 && (len(st.Users) <= 1 || req.RestoreUsers || r.URL.Query().Get("users") == "1") {
+		admins := 0
+		seen := map[string]bool{}
+		clean := map[string]*User{}
+		for id, x := range req.Users {
+			if x == nil || id == "" || x.ID != id || x.Username == "" || x.Hash == "" || seen[strings.ToLower(x.Username)] {
+				continue
+			}
+			seen[strings.ToLower(x.Username)] = true
+			clean[id] = x
+			if x.Active && isAdmin(x) {
+				admins++
+			}
+		}
+		if admins > 0 {
+			st.Users = clean
+			for sid, s := range st.Sessions {
+				if s == nil || st.Users[s.UserID] == nil {
+					delete(st.Sessions, sid)
+				}
+			}
+			nu = len(clean)
+		}
+	}
+	if req.SMTP != nil && st.SMTP.Host == "" && req.SMTP.Host != "" {
+		st.SMTP = *req.SMTP // the password is not in backups: enter it again in Settings
+	}
 	st.Epoch = randHex(8)
 	saveLocked()
 	notifyLocked()
-	writeJSON(w, 200, map[string]any{"ok": true, "records": n, "files": nfiles})
+	writeJSON(w, 200, map[string]any{"ok": true, "records": n, "files": nfiles, "users": nu})
 }
 
 /* ------------------------------ email ------------------------------ */
@@ -1294,10 +1681,10 @@ func b64wrap(s string) string {
 type mailAttachment struct {
 	Name, Type string
 	Data       []byte
+	CID        string // set for an image shown inside the HTML (src="cid:…")
 }
 
 func buildMsg(c SMTPConf, to []string, subject, html, text string, atts ...mailAttachment) []byte {
-	bd := "ph_" + randHex(12)
 	from := c.From
 	if c.FromName != "" {
 		from = mime.QEncoding.Encode("utf-8", clean(c.FromName)) + " <" + c.From + ">"
@@ -1306,31 +1693,49 @@ func buildMsg(c SMTPConf, to []string, subject, html, text string, atts ...mailA
 	if i := strings.LastIndex(c.From, "@"); i >= 0 {
 		domain = c.From[i+1:]
 	}
-	var b strings.Builder
-	mixed := "phm_" + randHex(12)
-	ctype := fmt.Sprintf("multipart/alternative; boundary=\"%s\"", bd)
-	if len(atts) > 0 {
-		ctype = fmt.Sprintf("multipart/mixed; boundary=\"%s\"", mixed)
-	}
-	fmt.Fprintf(&b, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMessage-ID: <%s@%s>\r\nMIME-Version: 1.0\r\nContent-Type: %s\r\n\r\n",
-		from, clean(strings.Join(to, ", ")), mime.BEncoding.Encode("utf-8", clean(subject)), time.Now().Format(time.RFC1123Z), randHex(10), domain, ctype)
-	if len(atts) > 0 {
-		fmt.Fprintf(&b, "--%s\r\nContent-Type: multipart/alternative; boundary=\"%s\"\r\n\r\n", mixed, bd)
+	var inline, regular []mailAttachment
+	for _, a := range atts {
+		if a.CID != "" {
+			inline = append(inline, a)
+		} else {
+			regular = append(regular, a)
+		}
 	}
 	if text == "" {
 		text = "Please view this message in an email program that shows HTML."
 	}
-	fmt.Fprintf(&b, "--%s\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n%s\r\n", bd, b64wrap(text))
+	// text + html alternatives
+	alt := "ph_" + randHex(12)
+	var body strings.Builder
+	fmt.Fprintf(&body, "--%s\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n%s\r\n", alt, b64wrap(text))
 	if html != "" {
-		fmt.Fprintf(&b, "--%s\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n%s\r\n", bd, b64wrap("<!doctype html><html><body>"+html+"</body></html>"))
+		fmt.Fprintf(&body, "--%s\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n%s\r\n", alt, b64wrap("<!doctype html><html><body>"+html+"</body></html>"))
 	}
-	fmt.Fprintf(&b, "--%s--\r\n", bd)
-	for _, a := range atts {
-		fmt.Fprintf(&b, "--%s\r\nContent-Type: %s; name=\"%s\"\r\nContent-Disposition: attachment; filename=\"%s\"\r\nContent-Transfer-Encoding: base64\r\n\r\n%s\r\n", mixed, a.Type, clean(a.Name), clean(a.Name), b64wrapBytes(a.Data))
+	fmt.Fprintf(&body, "--%s--\r\n", alt)
+	ctype, part := fmt.Sprintf("multipart/alternative; boundary=\"%s\"", alt), body.String()
+	if len(inline) > 0 { // images shown inside the mail
+		rel := "phr_" + randHex(12)
+		var b strings.Builder
+		fmt.Fprintf(&b, "--%s\r\nContent-Type: %s\r\n\r\n%s", rel, ctype, part)
+		for _, a := range inline {
+			fmt.Fprintf(&b, "--%s\r\nContent-Type: %s\r\nContent-ID: <%s>\r\nContent-Disposition: inline; filename=\"%s\"\r\nContent-Transfer-Encoding: base64\r\n\r\n%s\r\n", rel, a.Type, clean(a.CID), clean(a.Name), b64wrapBytes(a.Data))
+		}
+		fmt.Fprintf(&b, "--%s--\r\n", rel)
+		ctype, part = fmt.Sprintf("multipart/related; type=\"multipart/alternative\"; boundary=\"%s\"", rel), b.String()
 	}
-	if len(atts) > 0 {
+	if len(regular) > 0 {
+		mixed := "phm_" + randHex(12)
+		var b strings.Builder
+		fmt.Fprintf(&b, "--%s\r\nContent-Type: %s\r\n\r\n%s", mixed, ctype, part)
+		for _, a := range regular {
+			fmt.Fprintf(&b, "--%s\r\nContent-Type: %s; name=\"%s\"\r\nContent-Disposition: attachment; filename=\"%s\"\r\nContent-Transfer-Encoding: base64\r\n\r\n%s\r\n", mixed, a.Type, clean(a.Name), clean(a.Name), b64wrapBytes(a.Data))
+		}
 		fmt.Fprintf(&b, "--%s--\r\n", mixed)
+		ctype, part = fmt.Sprintf("multipart/mixed; boundary=\"%s\"", mixed), b.String()
 	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMessage-ID: <%s@%s>\r\nMIME-Version: 1.0\r\nContent-Type: %s\r\n\r\n%s",
+		from, clean(strings.Join(to, ", ")), mime.BEncoding.Encode("utf-8", clean(subject)), time.Now().Format(time.RFC1123Z), randHex(10), domain, ctype, part)
 	return []byte(b.String())
 }
 
@@ -1451,6 +1856,8 @@ func hMail(w http.ResponseWriter, r *http.Request, u *User) {
 	var req struct {
 		To                  []string
 		Subject, HTML, Text string
+		RfqSheet            struct{ Rfq, Vendor string }
+		PoID                string
 	}
 	if !readJSON(w, r, &req, 4<<20) {
 		return
@@ -1469,7 +1876,40 @@ func hMail(w http.ResponseWriter, r *http.Request, u *User) {
 	mu.Lock()
 	c := st.SMTP
 	mu.Unlock()
-	if err := sendMail(c, to, req.Subject, req.HTML, req.Text); err != nil {
+	var atts []mailAttachment
+	if req.RfqSheet.Rfq != "" { // the quotation sheet the vendor fills in and sends back
+		if err := estimateBlocks(req.RfqSheet.Rfq); err != nil {
+			fail(w, 403, err.Error())
+			return
+		}
+		name, data, err := buildRFQSheet(req.RfqSheet.Rfq, req.RfqSheet.Vendor)
+		if err != nil {
+			fail(w, 400, err.Error())
+			return
+		}
+		atts = append(atts, mailAttachment{Name: name, Type: xlsxType, Data: data})
+	}
+	html := req.HTML
+	if req.RfqSheet.Rfq != "" { // the quotation form in the mail body: the vendor fills rates and replies
+		html, req.Text = addRFQForm(html, req.Text, req.Subject, req.RfqSheet.Rfq, req.RfqSheet.Vendor)
+	}
+	if req.PoID != "" { // a purchase order may go to the vendor only once approved
+		mu.Lock()
+		po := docData("pos", req.PoID)
+		mu.Unlock()
+		if po == nil {
+			fail(w, 404, "Purchase order not found.")
+			return
+		}
+		if !poApproved(po) {
+			fail(w, 403, "This purchase order is waiting for approval by the Director (Procurement). It cannot be sent to the vendor yet.")
+			return
+		}
+		var inl []mailAttachment
+		html, inl = inlineFiles(html)
+		atts = append(atts, inl...)
+	}
+	if err := sendMail(c, to, req.Subject, html, req.Text, atts...); err != nil {
 		fail(w, 502, err.Error())
 		return
 	}
@@ -1499,7 +1939,7 @@ type asset struct {
 
 var assets = map[string]*asset{}
 
-var staticTypes = map[string]string{".jpg": "image/jpeg", ".webp": "image/webp", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json"}
+var staticTypes = map[string]string{".jpg": "image/jpeg", ".webp": "image/webp", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".wasm": "application/wasm", ".gz": "application/octet-stream"}
 
 func loadAssets() {
 	fs.WalkDir(webFS, "web", func(p string, d fs.DirEntry, err error) error {
@@ -1513,7 +1953,7 @@ func loadAssets() {
 		}
 		sum := sha256.Sum256(b)
 		rel := "/" + strings.TrimPrefix(p, "web/")
-		assets[rel] = &asset{b: b, ctype: ct, etag: `"` + hex.EncodeToString(sum[:8]) + `"`, immutable: strings.HasPrefix(rel, "/fonts/")}
+		assets[rel] = &asset{b: b, ctype: ct, etag: `"` + hex.EncodeToString(sum[:8]) + `"`, immutable: strings.HasPrefix(rel, "/fonts/") || strings.HasPrefix(rel, "/ocr/")}
 		return nil
 	})
 }
@@ -1620,7 +2060,10 @@ func main() {
 	noFw := flag.Bool("no-firewall", false, "Windows: do not set up Windows Firewall")
 	installed := flag.Bool("installed", false, "internal: started by an update")
 	here := flag.Bool("here", false, "use this folder's data even if another ProcureHub data folder exists")
+	selftest := flag.Bool("selftest", false, "internal: check that this version opens the data folder, then exit")
+	waitPort := flag.Bool("wait-port", false, "internal: after an update, wait until the old version has freed the port")
 	flag.Parse()
+	selfArgs = append([]string(nil), os.Args[1:]...)
 
 	setTitle(appName)
 	log.SetFlags(log.Ldate | log.Ltime)
@@ -1658,9 +2101,30 @@ func main() {
 	_, statErr := os.Stat(dbPath)
 	freshData := os.IsNotExist(statErr)
 	if err := load(); err != nil {
+		if *selftest {
+			fmt.Println("SELFTEST FAILED:", err)
+			os.Exit(1)
+		}
 		die("%v", err)
 	}
+	if *selftest {
+		fmt.Printf("SELFTEST OK %s %d records\n", appVersion, func() int {
+			n := 0
+			for _, c := range st.Cols {
+				n += len(c)
+			}
+			return n
+		}())
+		return
+	}
+	if n := emgTidyLocked(); n > 0 {
+		log.Printf("Cancelled %d emergency demand(s) whose emergency PO had been cancelled.", n)
+		if err := saveLocked(); err != nil {
+			die("%v", err)
+		}
+	}
 	loadAssets()
+	go archiveVersions() // keep this version, so one can come back to it later
 
 	if *resetPw != "" {
 		name := strings.ToLower(*resetPw)
@@ -1685,23 +2149,68 @@ func main() {
 	mux.HandleFunc("/api/login", hLogin)
 	mux.HandleFunc("/api/logout", hLogout)
 	mux.HandleFunc("/api/password", authed(hPassword))
+	mux.HandleFunc("/api/me/sign", authed(hMySign))
+	mux.HandleFunc("/api/me/seen", authed(hMySeen))
+	mux.HandleFunc("/api/gate/addout", authed(hGateAddOut))
+	mux.HandleFunc("/api/items/rename", permOnly(hItemRename, "masters_items"))
+	mux.HandleFunc("/api/items/delete", adminOnly(hItemDelete))
+	mux.HandleFunc("/api/cash/scan", authed(hCashScan))
+	mux.HandleFunc("/api/cash/quick", authed(hCashQuick))
 	mux.HandleFunc("/api/users", adminOnly(hUsers))
 	mux.HandleFunc("/api/audit", adminOnly(hAudit))
 	mux.HandleFunc("/api/sync", authed(hSync))
 	mux.HandleFunc("/api/write", authed(hWrite))
 	mux.HandleFunc("/api/counter", authed(hCounter))
 	mux.HandleFunc("/api/upload", authed(hUpload))
-	mux.HandleFunc("/api/backup", permOnly(hBackup, "settings"))
-	mux.HandleFunc("/api/backup/status", permOnly(hBackupStatus, "settings"))
+	mux.HandleFunc("/api/people", authed(hPeople))
+	mux.HandleFunc("/api/logins", authed(hLogins))
+	mux.HandleFunc("/api/logins/rename", adminOnly(hLoginsRename))
+	mux.HandleFunc("/api/logins/decide", authed(hLoginDecide))
+	mux.HandleFunc("/api/logins/charges", adminOnly(hCharges))
+	mux.HandleFunc("/api/switch", authed(hSwitch))
+	mux.HandleFunc("/api/site/switch", authed(hSiteSwitch))
+	mux.HandleFunc("/api/demands/purge", authed(hPurgeDemand))
+	mux.HandleFunc("/api/backup", permOnly(hBackup, "settings", "backup_download"))
+	mux.HandleFunc("/api/backup/status", permOnly(hBackupStatus, "settings", "backup_download"))
 	mux.HandleFunc("/api/backup/now", permOnly(hBackupNow, "settings"))
 	mux.HandleFunc("/api/backup/config", permOnly(hBackupConfig, "settings"))
-	mux.HandleFunc("/api/backup/file", permOnly(hBackupFile, "settings"))
+	mux.HandleFunc("/api/backup/file", permOnly(hBackupFile, "settings", "backup_download"))
 	mux.HandleFunc("/api/export.xlsx", permOnly(hExportXLSX, "reports"))
 	mux.HandleFunc("/api/xlsx", authed(hXLSX))
+	mux.HandleFunc("/api/xlsx/read", authed(func(w http.ResponseWriter, r *http.Request, u *User) {
+		// reading a file the person chose: item master, stores, and site logins uploading their stock (9.57.0)
+		if u.Role != "site" && !canAny(u, "masters_items", "store", "sitestock_edit") {
+			fail(w, 403, errNoPerm("masters_items").Error())
+			return
+		}
+		hXLSXRead(w, r, u)
+	}))
 	mux.HandleFunc("/api/restore", adminOnly(hRestore))
+	mux.HandleFunc("/api/update", adminOnly(hUpdate))
+	mux.HandleFunc("/api/update/info", adminOnly(hUpdateInfo))
+	mux.HandleFunc("/api/update/versions", adminOnly(hVersions))
+	mux.HandleFunc("/api/update/switch", adminOnly(hVersionSwitch))
+	mux.HandleFunc("/api/update/keep", adminOnly(hVersionKeep))
 	mux.HandleFunc("/api/smtp", permOnly(hSMTP, "settings"))
+	mux.HandleFunc("/api/https", adminOnly(hHTTPS))
 	mux.HandleFunc("/api/smtp/test", permOnly(hSMTPTest, "settings"))
+	mux.HandleFunc("/api/emergency", authed(hEmergency))
 	mux.HandleFunc("/api/mail", permOnly(hMail, "rfq_create", "po_issue"))
+	mux.HandleFunc("/api/fleet/mail", authed(hFleetMail))
+	mux.HandleFunc("/api/cash/link", authed(hCashLink))
+	mux.HandleFunc("/api/po/rates", authed(hPoRates))
+	mux.HandleFunc("/api/indents/club", authed(hIndentClub))
+	mux.HandleFunc("/api/indents/merge", authed(hIndentMerge))
+	mux.HandleFunc("/api/cb/poll", authed(hCbPoll))
+	mux.HandleFunc("/api/cb/answer", authed(hCbAnswer))
+	mux.HandleFunc("/api/cb/frame", authed(hCbFrame))
+	mux.HandleFunc("/api/cb/end", authed(hCbEnd))
+	mux.HandleFunc("/api/cb/admin", adminOnly(hCbAdmin))
+	mux.HandleFunc("/api/mailin", permOnly(hMailIn, "settings"))
+	mux.HandleFunc("/api/mailin/check", permOnly(hMailInCheck, "quotes_enter", "rfq_create", "settings"))
+	mux.HandleFunc("/api/mailin/assign", permOnly(hMailInAssign, "quotes_enter"))
+	mux.HandleFunc("/api/rfqsheet", permOnly(hRFQSheet, "rfq_create", "quotes_enter"))
+	mux.HandleFunc("/api/ai/vendors", permOnly(hAIVendors, "rfq_create", "masters_vendors", "po_issue", "compare_approve"))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { fail(w, 404, "Not found.") })
 	mux.HandleFunc("/files/", hFile)
 	mux.HandleFunc("/", hStatic)
@@ -1715,6 +2224,10 @@ func main() {
 	}
 	fwStatus := ensureFirewall(*port, *noFw)
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", *port))
+	for i := 0; err != nil && *waitPort && i < 120; i++ {
+		time.Sleep(500 * time.Millisecond)
+		ln, err = net.Listen("tcp", fmt.Sprintf(":%d", *port))
+	}
 	if err != nil {
 		die("port %d is already in use. ProcureHub may already be running in another window.\nTo use another port, start it with:  RGS-ProcureHub.exe --port 8090", *port)
 	}
@@ -1724,6 +2237,7 @@ func main() {
 	}
 	fmt.Println("==============================================================")
 	fmt.Printf("  %s %s is running\n", appName, appVersion)
+	fmt.Printf("  Developed by %s\n", appDeveloper)
 	fmt.Println("==============================================================")
 	fmt.Printf("  On this computer:      %s://localhost:%d\n", scheme, *port)
 	if h, err := os.Hostname(); err == nil && h != "" {
@@ -1734,6 +2248,9 @@ func main() {
 	}
 	if fwStatus != "" {
 		fmt.Printf("  Windows Firewall:      %s\n", fwStatus)
+	}
+	if hc := httpsConf(); hc.On && scheme == "http" {
+		fmt.Printf("  Secure (internet):     https://%s:%d\n", hc.Domain, *port)
 	}
 	fmt.Printf("  Data folder:           %s\n", dataDir)
 	fmt.Printf("  Daily Excel backups:   %s\n", filepath.Join(dataDir, "backups", "excel"))
@@ -1748,6 +2265,7 @@ func main() {
 	fmt.Println("==============================================================")
 
 	go backupLoop()
+	go mailInLoop()
 	go func() {
 		for {
 			time.Sleep(10 * time.Minute)
@@ -1769,9 +2287,11 @@ func main() {
 	}
 	srv := &http.Server{Handler: secure(mux), ReadHeaderTimeout: 15 * time.Second}
 	if scheme == "https" {
+		manualTLS = true
 		err = srv.ServeTLS(ln, *cert, *key)
 	} else {
-		err = srv.Serve(ln)
+		// plain http, and https with a free certificate once Settings → Secure connection is on
+		err = serveBoth(ln, secure(mux))
 	}
 	die("server stopped: %v", err)
 }
