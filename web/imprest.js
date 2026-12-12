@@ -13,7 +13,8 @@
 const impMe=()=>ui.me||{};
 const impIsHolder=()=>!isViewer()&&!!(impMe().imprest||(ui.role==='site'&&!ui.preview&&isPM()));
 const impLinked=()=>isViewer()?[]:(impMe().expFor||[]);
-const impCanUse=()=>impIsHolder()||impLinked().length>0;
+const impAdmAll=()=>isAdm()&&!isRO();
+const impCanUse=()=>impAdmAll()||impIsHolder()||impLinked().length>0;
 const impPeople=()=>{if(!ui.people&&!ui.peopleTried&&typeof msgLoadPeople==='function') msgLoadPeople();return ui.people||[]};
 const impPerson=id=>id===ui.uid&&ui.me?ui.me:(impPeople().find(p=>p.id===id)||(ui.users||[]).find(u=>u.id===id));
 const impIsPmP=p=>!!p&&p.role==='site'&&(p.siteRole==='pm'||p.siteRole==='dpm');
@@ -88,10 +89,15 @@ function impRegister(id,own){const s=impSum(id);const K=impKeys(id);const tab=ui
   return kp+ack+qn+tb+body}
 
 /* ---------- Cash expenses: my imprest, or one I enter for ---------- */
-function impWhoList(){const l=[];if(impIsHolder()) l.push(ui.uid);for(const id of impLinked()) if(!l.includes(id)) l.push(id);return l}
+function impWhoList(){const l=[];if(impIsHolder()) l.push(ui.uid);for(const id of impLinked()) if(!l.includes(id)) l.push(id);
+  if(impAdmAll()) for(const p of impPeopleSorted()) if(!l.includes(p.id)&&p.id!==ui.uid) l.push(p.id);return l}
+// everyone active (not view-only), HQ first, then site by site
+const impPeopleSorted=()=>impPeople().filter(p=>!p.viewer).slice().sort((a,b)=>(a.role==='hq'?'':projCode(a.projectId)).localeCompare(b.role==='hq'?'':projCode(b.projectId))||String(a.name).localeCompare(b.name));
 function vCashExp(){const l=impWhoList();if(!l.length) return `<section class="card">${emptyBox('','You do not hold an imprest','The administrator ticks <b>Holds an imprest</b> in your login (Settings → people) to give you cash for expenses, or links you to people whose expenses you enter.')}</section>`;
   const who=l.includes(ui.f.impWho)?ui.f.impWho:l[0];
-  const pick=l.length>1?`<div class="toolbar imp-who"><label class="small muted" for="imp-who">Whose imprest</label><select class="inp auto" id="imp-who" data-bind="f.impWho" data-rerender="1">${l.map(id=>`<option value="${esc(id)}" ${who===id?'selected':''}>${id===ui.uid?'Mine — '+esc((ui.me&&ui.me.name)||''):esc(impName(id))+' · '+esc(impWhere(id))}</option>`).join('')}</select>${who!==ui.uid?`<span class="chip violet">You are entering for ${esc(impName(who))}</span>`:''}</div>`:'';
+  const grp=id=>{if(id===ui.uid) return 'Mine';const p=impPerson(id);return !p||p.role==='hq'?'Headquarters':projLabel(p.projectId)};const groups=[];for(const id of l){const g=grp(id);let x=groups.find(y=>y[0]===g);if(!x){x=[g,[]];groups.push(x)}x[1].push(id)}
+  const opt=id=>`<option value="${esc(id)}" ${who===id?'selected':''}>${id===ui.uid?'Mine — '+esc((ui.me&&ui.me.name)||''):esc(impName(id))+(impPerson(id)&&impPerson(id).designation?' · '+esc(impPerson(id).designation):'')+(impPerson(id)&&impPerson(id).impSite?' · imprest for '+esc(impPlaceLbl(impPerson(id).impSite)):'')}</option>`;
+  const pick=l.length>1?`<div class="toolbar imp-who"><label class="small muted" for="imp-who">${impAdmAll()?'Person':'Whose imprest'}</label><select class="inp auto" id="imp-who" data-bind="f.impWho" data-rerender="1">${groups.length>1?groups.map(([g,ids])=>`<optgroup label="${esc(g)}">${ids.map(opt).join('')}</optgroup>`).join(''):l.map(opt).join('')}</select>${who!==ui.uid?`<span class="chip violet">You are entering for ${esc(impName(who))} · ${esc(impWhere(who))}</span>`:''}${impAdmAll()&&who!==ui.uid&&!(impPerson(who)||{}).imprest?'<small class="muted">Not ticked "Holds an imprest" — he will see these entries once it is ticked in his login.</small>':''}</div>`:'';
   return pick+impRegister(who,true)}
 
 A.impExpNew=d=>{openModal({type:'expNew',hid:d.h,d:{date:today(),head:'',amount:'',paidTo:'',desc:'',billNo:'',payMode:'Cash',photos:[],answer:''}})};
@@ -137,7 +143,7 @@ A.impXlsx=d=>{const id=d.h;const K=impKeys(id);const L=impLedger(id);saveXlsx('i
 {const prev=vSiteAcc;vSiteAcc=function(){const by=ui.f.exby||'person';
   const sw=`<div class="toolbar">${seg('exby',[['person','By person (imprest holders)'],['site','By site']],by)}</div>`;
   if(by==='site') return sw+prev.apply(this,arguments);
-  if(ui.f.exwho){const id=ui.f.exwho;return `<div class="toolbar"><button class="btn ghost" data-act="impWho" data-h="">${icon('back')} All holders</button><h2 style="margin:0">${esc(impName(id))}</h2><span class="muted">${esc(impWhere(id))}</span></div>`+impRegister(id,false)}
+  if(ui.f.exwho){const id=ui.f.exwho;return `<div class="toolbar"><button class="btn ghost" data-act="impWho" data-h="">${icon('back')} All holders</button><h2 style="margin:0">${esc(impName(id))}</h2><span class="muted">${esc(impWhere(id))}</span>${impAdmAll()&&!id.startsWith('pm:')?`<span class="spacer"></span><button class="btn" data-act="expFund" data-h="${esc(id)}">${icon('dl')} Send money</button><button class="btn primary" data-act="impExpNew" data-h="${esc(id)}">${icon('plus')} Add expense for him</button>`:''}</div>`+impRegister(id,false)}
   const rows=impAllHolders().map(id=>Object.assign({id},impSum(id))).filter(r=>ui.f.exall||r.recv||r.spent||r.other||r.mrq||impPerson(r.id)).filter(r=>{const p=impPerson(r.id);const pid=r.id.startsWith('pm:')?r.id.slice(3):(p&&p.role==='site'?p.projectId:'');return !pid||isAdm()||inScopeC(pid)});
   const tot=k=>sum(rows,r=>r[k]);const todo=S.siteexp.filter(e=>e.status==='submitted').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const mrqOpen=S.expreq.filter(r=>['pending','forwarded','approved','returned'].includes(r.status));
@@ -156,7 +162,7 @@ A.impXlsx=d=>{const id=d.h;const K=impKeys(id);const L=impLedger(id);saveXlsx('i
 A.impWho=d=>{ui.f.exwho=d.h||'';ui.f.imtab='exp';ui.f.imst='';render()};
 // money sent directly by the administrator: to a person
 A.expFund=d=>{impPeople();openModal({type:'expFund',d:{holderId:(d&&d.h)||ui.f.exwho||'',projectId:(d&&d.p)||'',date:today(),amount:'',mode:'NEFT',ref:'',note:''}})};
-{const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(!m||m.type!=='expFund') return prev.apply(this,arguments);const d=m.d;const busy=ui.busy?'disabled':'';const hs=impPeople().filter(p=>p.imprest);const s=d.holderId?impSum(d.holderId):null;
+{const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(!m||m.type!=='expFund') return prev.apply(this,arguments);const d=m.d;const busy=ui.busy?'disabled':'';const hs=impPeopleSorted().filter(p=>p.imprest||isAdm());const s=d.holderId?impSum(d.holderId):null;
   return wrap('Send money to an imprest holder',`<p class="small muted">The administrator can send money directly. Otherwise the accountant sends it against a money requisition approved at HQ.</p><div class="fields"><div class="f full"><label for="ef-holder">Person *</label><select class="inp" id="ef-holder" data-bind="modal.d.holderId" data-rerender="1"><option value="">— choose —</option>${hs.map(p=>`<option value="${esc(p.id)}" ${d.holderId===p.id?'selected':''}>${esc(p.name)} · ${esc(p.role==='site'?projCode(p.projectId):'HQ')}${p.designation?' · '+esc(p.designation):''}</option>`).join('')}</select>
      ${s?`<small class="muted">Cash in hand now: <b class="${s.bal<0?'t-red':''}">${s.bal<0?'− ':''}${expM(Math.abs(s.bal))}</b> · ${s.tocheck} expense${s.tocheck===1?'':'s'} to check</small>`:''}${!hs.length?'<small class="t-amber">Nobody holds an imprest yet — tick it in a login first.</small>':''}</div>
     ${field('Date *','modal.d.date',d.date,'type="date"')}${field('Amount (₹) *','modal.d.amount',d.amount,'inputmode="decimal"')}
@@ -175,7 +181,7 @@ A.expFundSave=async()=>{const d=ui.modal.d;const amt=num(d.amount);if(!d.holderI
 
 /* ---------- screens and menu ---------- */
 HQ_VIEWS.push('cashexp');SITE_VIEWS.push('s_cashexp');VIEW_PERM.siteacc=['site_accounts','reports','advance_approve','expense_control'];
-Object.assign(TITLES,{cashexp:['Cash expenses','Your imprest: expenses, money received and requisitions'],s_cashexp:['Cash expenses','Your imprest: expenses, money received and requisitions']});
+Object.assign(TITLES,{cashexp:['Cash expenses','Imprest: expenses, money received and requisitions'],s_cashexp:['Cash expenses','Imprest: expenses, money received and requisitions']});
 TITLES.siteacc=['Expenses','Every imprest holder and site: expenses, money sent, requisitions and cash in hand'];
 PERM_GROUPS.find(g=>g[0]==='Accounts')[1].push(['expense_control','Expense control','Monitor every imprest holder and site; verify, query or reject expenses; forward money requisitions to HQ for approval']);PERM_LABEL.expense_control='Expense control';
 {const g=PERM_GROUPS.find(g=>g[0]==='Accounts')[1].find(x=>x[0]==='advance_approve');if(g){g[1]='Approve money requisitions';g[2]='Approve (full or less) or reject money requisitions forwarded by the expense controller'}PERM_LABEL.advance_approve='Approve money requisitions'}

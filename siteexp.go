@@ -158,6 +158,13 @@ func expNewHolder(u *User, merged map[string]any, key string) (*User, error) {
 		hid = u.ID
 	}
 	h := st.Users[hid]
+	// 9.60.0: the administrator may charge any active person (HQ or site), imprest ticked or not
+	if isAdmin(u) && h != nil && h.Active && !isViewer(h) {
+		merged[key] = h.ID
+		merged[key+"Name"] = h.Name
+		merged["projectId"] = expSiteOf(h, str(merged, "projectId"))
+		return h, nil
+	}
 	if !expHolderOK(h) {
 		if hid == u.ID {
 			return nil, errors.New("You do not hold an imprest. Ask the administrator to tick \"Holds an imprest\" in your login.")
@@ -306,7 +313,7 @@ func expFundCheck(u *User, op string, ex, patch, merged map[string]any) error {
 	// new: to a person
 	if str(merged, "holderId") != "" {
 		h := st.Users[str(merged, "holderId")]
-		if !expHolderOK(h) {
+		if !expHolderOK(h) && !(isAdmin(u) && h != nil && h.Active && !isViewer(h)) {
 			return errors.New("Choose a person who holds an imprest.")
 		}
 		merged["holderName"] = h.Name

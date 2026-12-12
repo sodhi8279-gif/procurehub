@@ -208,7 +208,7 @@ func hPeople(w http.ResponseWriter, r *http.Request, u *User) {
 				des = "Site engineer"
 			}
 		}
-		out = append(out, map[string]any{"id": x.ID, "name": x.Name, "role": x.Role, "projectId": x.ProjectID, "designation": des, "siteRole": x.SiteRole, "projects": ps, "phone": x.Phone, "imprest": expHolderOK(x), "impSite": x.ImpSite})
+		out = append(out, map[string]any{"id": x.ID, "name": x.Name, "role": x.Role, "projectId": x.ProjectID, "designation": des, "siteRole": x.SiteRole, "projects": ps, "phone": x.Phone, "imprest": expHolderOK(x), "impSite": x.ImpSite, "viewer": isViewer(x)})
 	}
 	mu.Unlock()
 	sort.Slice(out, func(i, j int) bool {
