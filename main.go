@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.58.0"
+const appVersion = "9.59.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -84,6 +84,10 @@ type User struct {
 	// 9.58.0: holds an imprest (cash for expenses), and the imprest holders whose expenses he may enter
 	Imprest bool     `json:"imprest,omitempty"`
 	ExpFor  []string `json:"expFor,omitempty"`
+	ImpSite string   `json:"impSite,omitempty"` // 9.59.0: an HQ person's imprest is for this site (e.g. the factory); empty = HQ
+	// set only on the copy made for a "view as" session (never saved)
+	ViewBy     string `json:"-"`
+	ViewByName string `json:"-"`
 	// fields written by other versions are kept as they are
 	Extra map[string]json.RawMessage `json:"-"`
 }
@@ -92,6 +96,8 @@ type Session struct {
 	UserID  string `json:"userId"`
 	Seen    int64  `json:"seen"`
 	Project string `json:"project,omitempty"` // the site a multi-site login is working on now
+	ViewAs  string `json:"viewAs,omitempty"`  // 9.59.0: the administrator looking through this login, read-only
+	Back    string `json:"back,omitempty"`    // his own session, to return to
 }
 
 type SMTPConf struct {
@@ -317,6 +323,15 @@ func currentUser(r *http.Request) *User {
 	}
 	s.Seen = now.UnixMilli()
 	cp := *u
+	if s.ViewAs != "" {
+		a := st.Users[s.ViewAs]
+		if a == nil || !a.Active || !isAdmin(a) {
+			delete(st.Sessions, c.Value)
+			return nil
+		}
+		cp.ViewBy, cp.ViewByName = a.ID, a.Name
+		cp.MustChange = false // looking through his login, not signing in as him
+	}
 	if cp.Role == "site" && s.Project != "" && s.Project != cp.ProjectID && siteAllowed(u, s.Project) {
 		cp.ProjectID = s.Project // works on another of his sites; every site rule follows it
 	}
@@ -332,9 +347,15 @@ func authed(h handler) http.HandlerFunc {
 			fail(w, 401, "Please sign in.")
 			return
 		}
-		if isViewer(u) && r.Method != http.MethodGet && r.Method != http.MethodHead && !viewerMayPost[r.URL.Path] {
-			fail(w, 403, viewerNo)
-			return
+		if readOnly(u) && r.Method != http.MethodGet && r.Method != http.MethodHead {
+			if u.ViewBy != "" && !viewAsMayPost[r.URL.Path] {
+				fail(w, 403, "You are viewing this login read-only. Go back to your own login to make changes.")
+				return
+			}
+			if u.ViewBy == "" && !viewerMayPost[r.URL.Path] {
+				fail(w, 403, viewerNo)
+				return
+			}
 		}
 		h(w, r, u)
 	}
@@ -353,7 +374,8 @@ func hqOnly(h handler) http.HandlerFunc {
 func publicUser(u *User) map[string]any {
 	return map[string]any{"id": u.ID, "username": u.Username, "name": u.Name, "role": u.Role, "projectId": u.ProjectID, "active": u.Active, "created": u.Created, "phone": u.Phone, "mustChange": u.MustChange, "lastLogin": u.LastLogin, "access": u.Access, "admin": isAdmin(u),
 		"sign": u.Sign, "designation": u.Designation, "siteHead": u.SiteHead, "cashSpend": u.CashSpend, "cashLimit": u.CashLimit, "siteRole": u.SiteRole, "stores": u.Stores, "sites": u.Sites,
-		"imprest": u.Imprest, "expFor": u.ExpFor, "viewer": isViewer(u)}
+		"imprest": u.Imprest, "expFor": u.ExpFor, "viewer": isViewer(u), "impSite": u.ImpSite,
+		"viewAs": u.ViewBy != "", "viewByName": u.ViewByName}
 }
 
 func startSession(w http.ResponseWriter, r *http.Request, u *User) {
@@ -587,6 +609,7 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 			Access                                               *Access
 			Imprest                                              *bool
 			ExpFor                                               *[]string
+			ImpSite                                              *string
 		}
 		if !readJSON(w, r, &req, 1<<16) {
 			return
@@ -746,8 +769,17 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 			}
 			target.ExpFor = ids
 		}
+		if req.ImpSite != nil {
+			target.ImpSite = ""
+			if p := *req.ImpSite; p != "" && p != "hq" && docData("projects", p) != nil {
+				target.ImpSite = p
+			}
+		}
+		if target.Role != "hq" {
+			target.ImpSite = ""
+		}
 		if target.Access != nil && target.Access.Viewer {
-			target.Imprest, target.ExpFor = false, nil
+			target.Imprest, target.ExpFor, target.ImpSite = false, nil, ""
 		}
 		if req.CashLimit != nil && *req.CashLimit >= 0 {
 			target.CashLimit = *req.CashLimit
@@ -1168,6 +1200,10 @@ func hWrite(w http.ResponseWriter, r *http.Request, u *User) {
 	}
 	if !collections[req.Col] || !idRe.MatchString(req.ID) {
 		fail(w, 400, "Invalid record.")
+		return
+	}
+	if u.ViewBy != "" {
+		fail(w, 403, "You are viewing this login read-only. Go back to your own login to make changes.")
 		return
 	}
 	if isViewer(u) && req.Col != "msgacks" { // a view-only login may only tick or clear his own notes
@@ -2198,6 +2234,8 @@ func main() {
 	mux.HandleFunc("/api/upload", authed(hUpload))
 	mux.HandleFunc("/api/people", authed(hPeople))
 	mux.HandleFunc("/api/logins", authed(hLogins))
+	mux.HandleFunc("/api/viewas", authed(hViewAs))
+	mux.HandleFunc("/api/viewas/end", authed(hViewAsEnd))
 	mux.HandleFunc("/api/logins/rename", adminOnly(hLoginsRename))
 	mux.HandleFunc("/api/logins/decide", authed(hLoginDecide))
 	mux.HandleFunc("/api/logins/charges", adminOnly(hCharges))

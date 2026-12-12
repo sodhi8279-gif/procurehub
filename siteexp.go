@@ -142,6 +142,9 @@ func expSiteOf(h *User, given string) string {
 	if h != nil && h.Role == "site" {
 		return h.ProjectID
 	}
+	if h != nil && h.ImpSite != "" && docData("projects", h.ImpSite) != nil {
+		return h.ImpSite // an HQ person holding the imprest for the factory or another site
+	}
 	if given != "" && given != "hq" && docData("projects", given) != nil {
 		return given
 	}

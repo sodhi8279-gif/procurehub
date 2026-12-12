@@ -190,3 +190,7 @@ html,body,body *:not(svg):not(path):not(use){font-family:Cambria,Caladea,Georgia
 .imp-user{margin-top:6px}.imp-user .imp-for{margin-top:8px}.imp-user .proj-pick{max-height:220px;overflow:auto}
 .imp-who{gap:10px;align-items:center}.t-violet{color:#6a4fc4}
 .adv-acts{white-space:normal;min-width:170px}.adv-acts .btn{margin:2px 0 2px 4px}
+/* view as (9.59.0) */
+#viewas-bar{position:fixed;bottom:0;left:0;right:0;z-index:950;display:flex;gap:12px;align-items:center;justify-content:center;padding:7px 14px;background:#3d2f8f;color:#fff;font-size:13.5px;box-shadow:0 3px 14px rgba(40,30,110,.3)}
+#viewas-bar .btn{background:#fff;color:#3d2f8f;border:0}#viewas-bar svg{width:16px;height:16px}
+body.viewas{padding-bottom:46px}

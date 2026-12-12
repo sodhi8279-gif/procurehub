@@ -111,7 +111,7 @@ func fleetValid(col string, m map[string]any) error {
 		return fleetNum(m, "dieselRate", "petrolRate", "openBal", "creditDays")
 	case "fuel":
 		switch str(m, "kind") {
-		case "slip", "tankin", "issue":
+		case "slip", "tankin", "issue", "opening":
 		default:
 			return errors.New("Unknown fuel entry.")
 		}

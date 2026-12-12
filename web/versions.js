@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.59.0':'View as: the administrator opens any HQ or site login read-only from Logins or Settings (Back to my login); opening fuel in the site tank; administrator can add infrastructure (and all site work) while previewing a site; HQ person can hold the imprest for HQ, the factory or any site, shown in every Can enter for list',
   '9.58.0':'Cash expenses for anyone holding an imprest (person, not only the PM); enter expenses for others (Can enter for); HQ Expense controller verifies expenses and forwards money requisitions (MRQ) to HQ approval, then the accountant sends the money; view-only login that sees everything and changes nothing',
   '9.57.3':'Messages: delete a message from your own list (bin on each note), or Delete done / Delete all; others keep their copies. Infrastructure: one drop-down — the category (IT, Office furniture, Machinery, Containers, Generators …)',
   '9.57.2':'Mess and Guest hotels always in the administrator\'s menu (Site facilities): he runs them at HQ and at any site, switched on or not; Site facilities now only decides who else runs them',

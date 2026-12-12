@@ -26,7 +26,7 @@ const FL_RIGHTS=[['slip','Issue fuel slips','Make a fuel slip for a pump, send i
 const FL_RDEF={slip:['pm','dpm','store','se'],fill:['pm','dpm','store','se'],tank:['pm','dpm','store','se'],edit:['pm','dpm'],assets:['pm','dpm'],pump:['pm','dpm'],pay:['pm','dpm']};
 const flRoles=r=>{const c=S.config&&S.config.fleetRights;return c&&Array.isArray(c[r])?c[r]:FL_RDEF[r]};
 const flMyRole=()=>{const m=ui.me||{};return m.siteHead||m.siteRole==='pm'?'pm':['dpm','store'].includes(m.siteRole)?m.siteRole:'se'};
-const flR=r=>ui.role==='site'&&flRoles(r).includes(flMyRole());
+const flR=r=>ui.role==='site'&&((ui.preview&&isAdm()&&!isViewer())||flRoles(r).includes(flMyRole()));
 const flCan={view:()=>ui.role==='site'||['fleet_view','fleet_edit','fuel','fleet_pay'].some(can),edit:()=>ui.role==='site'?flR('assets'):can('fleet_edit'),
   fuel:()=>ui.role==='site'?flR('slip')||flR('tank')||flR('fill'):can('fuel')||can('fleet_edit'),slip:()=>ui.role==='site'?flR('slip'):can('fuel')||can('fleet_edit'),
   tank:()=>ui.role==='site'?flR('tank'):can('fuel')||can('fleet_edit'),fill:()=>ui.role==='site'?flR('fill'):can('fuel')||can('fleet_edit'),
@@ -103,7 +103,7 @@ function flPumpStmt(p,m,pid){const deb=flPumpDebits(p,pid);const pays=S.fleetpay
 function flPumpBal(p,pid){const deb=flPumpDebits(p,pid).reduce((s,x)=>s+flAmt(x),0);const paid=S.fleetpay.filter(x=>x.to==='pump'&&x.pumpId===p.id&&flIn(x,pid)).reduce((s,x)=>s+num(x.amount)+num(x.tds),0);return (pid?0:num(p.openBal))+deb-paid}
 
 /* ---------- site tank ---------- */
-function flTank(pid){const t={};for(const x of S.fuel){if(!flIn(x,pid)||x.status==='cancelled') continue;const f=x.fuelType||'Diesel';if(x.kind==='tankin') t[f]=(t[f]||0)+num(x.litres);if(x.kind==='issue') t[f]=(t[f]||0)-num(x.litres)}return t}
+function flTank(pid){const t={};for(const x of S.fuel){if(!flIn(x,pid)||x.status==='cancelled') continue;const f=x.fuelType||'Diesel';if(x.kind==='tankin'||x.kind==='opening') t[f]=(t[f]||0)+num(x.litres);if(x.kind==='issue') t[f]=(t[f]||0)-num(x.litres)}return t}
 
 /* ---------- the page ---------- */
 /* ---------- HQ, all sites: one line per site; click a site for its full detail (9.32.4) ---------- */
@@ -250,11 +250,11 @@ function mFlLog(m){const a=flAsset(m.id);if(!a) return '';const rows=flLogRows(a
    <tfoot><tr><th colspan="2">Total</th><th class="num">${fq(Math.round(lit*100)/100)} L</th><th class="num">${money(amt)}</th><th colspan="3"></th></tr></tfoot></table></div>`:'<p class="muted">No fuel recorded yet.</p>'}`,`<button class="btn" data-act="closeModal">Close</button>`,'wide')}
 
 /* ---------- daily fuel register ---------- */
-const FL_KIND={slip:['Fuel slip','blue'],tankin:['Into site tank','green'],issue:['From site tank','amber']};
-function flUse(x){const a=flAsset(x.assetId);return a?esc(flAName(a)):x.kind==='tankin'?'Site tank / barrels':`${esc(x.use||'—')}${x.use?' <span class="chip amber plain">other</span>':''}${x.useBy?`<small class="block">${esc(x.useBy)}</small>`:''}${x.reason?`<small class="block muted">Reason: ${esc(x.reason)}</small>`:''}`}
+const FL_KIND={slip:['Fuel slip','blue'],tankin:['Into site tank','green'],issue:['From site tank','amber'],opening:['Opening stock in tank','violet']};
+function flUse(x){const a=flAsset(x.assetId);return a?esc(flAName(a)):x.kind==='tankin'?'Site tank / barrels':x.kind==='opening'?'Fuel already in the site tank / barrels'+(x.note?' — '+esc(x.note):''):`${esc(x.use||'—')}${x.use?' <span class="chip amber plain">other</span>':''}${x.useBy?`<small class="block">${esc(x.useBy)}</small>`:''}${x.reason?`<small class="block muted">Reason: ${esc(x.reason)}</small>`:''}`}
 function vFlReg(){const pid=flPid();const m=flMonth();const es=S.fuel.filter(x=>flIn(x,pid)&&mOf(x.date)===m&&x.status!=='cancelled').sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.at||0)-(a.at||0));
   const tank=flTank(pid);const tot=k=>es.filter(x=>x.kind===k&&(k!=='slip'||x.status==='filled')).reduce((s,x)=>s+num(x.litres),0);const amt=es.filter(x=>x.kind!=='issue'&&(x.kind!=='slip'||x.status==='filled')).reduce((s,x)=>s+flAmt(x),0);
-  const acts=(flCan.slip()?`<button class="btn primary" data-act="flFuel" data-kind="slip">${icon('doc')} Issue fuel slip</button>`:'')+(flCan.tank()?`<button class="btn" data-act="flFuel" data-kind="tankin">${icon('plus')} Fuel into site tank</button><button class="btn" data-act="flFuel" data-kind="issue">${icon('truck')} Issue from site tank</button>`:'');
+  const acts=(flCan.slip()?`<button class="btn primary" data-act="flFuel" data-kind="slip">${icon('doc')} Issue fuel slip</button>`:'')+(flCan.tank()?`<button class="btn" data-act="flFuel" data-kind="tankin">${icon('plus')} Fuel into site tank</button><button class="btn" data-act="flFuel" data-kind="issue">${icon('truck')} Issue from site tank</button><button class="btn" data-act="flOpen">${icon('box')} Opening fuel in tank</button>`:'');
   const bar=flSiteBar(`${flMonthBox()}<div class="fl-acts">${acts}<button class="btn" data-act="flRegXlsx">${icon('dl')} Excel</button></div>`);
   const tk=Object.entries(tank).filter(([,v])=>Math.abs(v)>0.001);
   const kp=`<div class="kpis">${flKpi('Filled at pumps',fq(Math.round(tot('slip')*100)/100)+' L',mLabel(m)+' · on slips')}${flKpi('Into site tank',fq(Math.round(tot('tankin')*100)/100)+' L','bought this month')}${flKpi('Issued from tank',fq(Math.round(tot('issue')*100)/100)+' L','to vehicles and machines')}${flKpi('Fuel cost',money0(amt),'slips filled + tank purchases')}${flKpi('Site tank now',tk.length?tk.map(([f,v])=>`${fq(Math.round(v*100)/100)} L`).join(' · '):'0 L',tk.length?tk.map(([f])=>f).join(' · '):'balance in tank / barrels')}</div>`;
@@ -482,3 +482,24 @@ A.flSavePumpBill=async()=>{const m=ui.modal,d=m.d;const pid=flPid(),mo=flMonth()
   case 'flAsset':return mFlAsset(m,busy);case 'flLog':return mFlLog(m);case 'flFuel':return mFlFuel(m,busy);case 'flFill':return mFlFill(m,busy);case 'flPumpM':return mFlPump(m,busy);
   case 'flPayM':return mFlPay(m,busy);case 'flRentBill':return mFlRentBill(m,busy);case 'flPumpBillRec':return mFlPumpBillRec(m,busy)}
   return prev.apply(this,arguments)}}
+
+/* ---------- opening fuel in the site tank (9.59.0) ----------
+   The diesel / petrol already lying in the site tank or barrels when ProcureHub starts being used there
+   (or found on a physical check). It adds to the tank balance; no pump, no cost. */
+A.flOpen=d=>{const x=d&&d.id?S.fuel.find(y=>y.id===d.id):null;const pid=x?x.projectId:flPid();const t=flTank(pid||'');
+  openModal({type:'flOpen',id:x?x.id:null,d:{projectId:pid||'',date:x?x.date:today(),fuelType:x?x.fuelType||'Diesel':'Diesel',litres:x?String(x.litres):'',note:x?x.note||'':''},tank:t})};
+{const prev=A.flFuel;A.flFuel=function(d){const x=d&&d.id?S.fuel.find(y=>y.id===d.id):null;if(x&&x.kind==='opening') return A.flOpen({id:x.id});return prev.apply(this,arguments)}}
+A.flOpenFuel=d=>{ui.modal.d.fuelType=d.val;render()};
+{const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(!m||m.type!=='flOpen') return prev.apply(this,arguments);const d=m.d;const hq=ui.role==='hq';const t=flTank(d.projectId||'');const now=num(t[d.fuelType]);
+  const sites=S.projects.filter(p=>p.active!==false);
+  return wrap(m.id?'Opening fuel in tank':'Opening fuel in the site tank',`<p class="small muted">Fuel already lying in the site tank or barrels — when you start using ProcureHub at this site, or after a physical check. It is added to the tank balance; there is no pump and no cost.</p>
+   <div class="fields">${hq?`<div class="f full"><label for="flo-site">Site *</label><select class="inp" id="flo-site" data-bind="modal.d.projectId" data-rerender="1"><option value="">— choose —</option>${sites.map(p=>`<option value="${esc(p.id)}" ${d.projectId===p.id?'selected':''}>${esc(p.code||'')} · ${esc(p.name||'')}</option>`).join('')}</select></div>`:''}
+    <div class="f full"><label>Fuel</label>${seg('flofuel',[['Diesel','Diesel'],['Petrol','Petrol']],d.fuelType,'flOpenFuel')}</div>
+    ${field('As on date *','modal.d.date',d.date,'type="date"')}${field('Litres in the tank *','modal.d.litres',d.litres,'inputmode="decimal" placeholder="e.g. 850"')}${field('Note','modal.d.note',d.note,'placeholder="e.g. measured by dip rod, 2 barrels + tank"')}</div>
+   ${d.projectId||!hq?`<p class="small">Tank now (${esc(d.fuelType)}): <b>${fq(Math.round(now*100)/100)} L</b>${num(d.litres)>0&&!m.id?` → after this <b>${fq(Math.round((now+num(d.litres))*100)/100)} L</b>`:''}</p>`:''}`,
+   `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="flOpenSave" ${ui.busy?'disabled':''}>${icon('check')} Save</button>`)}}
+A.flOpenSave=async()=>{const m=ui.modal,d=m.d;const pid=ui.role==='site'?siteProject():d.projectId;const L=num(d.litres);
+  if(ui.role==='hq'&&!pid) return toast('Choose the site.','err');if(!(L>0)) return toast('Enter the litres in the tank.','err');if(!d.date) return toast('Enter the date.','err');
+  const body={kind:'opening',projectId:pid,date:d.date,fuelType:d.fuelType||'Diesel',litres:L,note:String(d.note||'').trim(),by:ui.uid,byName:(ui.me&&ui.me.name)||'',at:Date.now()};
+  if(await run(()=>m.id?updDoc('fuel',m.id,body):setDoc('fuel',newId(),body),`Opening fuel saved — ${fq(L)} L ${body.fuelType}`)) closeModal()};
+Object.assign(ACT_PERM,{flOpen:['fuel','fleet_edit'],flOpenSave:['fuel','fleet_edit']});
