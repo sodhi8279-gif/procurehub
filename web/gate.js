@@ -26,7 +26,7 @@ const gateScope=()=>{const g=myGates();return (!isAdm()&&can('gate')&&g.length)?
 HQ_VIEWS.push('gate');VIEW_PERM.gate=['gate','store','reports'];
 TITLES.gate=['Gate register','Material coming in and going out at the headquarters gate'];
 Object.assign(ACT_PERM,{gateNew:'gate',gateSave:'gate',gateCancel:'gate',gateCancelGo:'gate',gateStoreIn:['store','gate'],gateReturned:['gate','store']});
-const gateOnly=()=>{const me=ui.me;if(!me||me.role!=='hq'||me.admin) return false;const ps=((me.access&&me.access.perms)||[]).filter(p=>p!=='gate'&&p!=='gate_addstock');return can('gate')&&!ps.length};
+const gateOnly=()=>{const me=ui.me;if(!me||me.role!=='hq'||me.admin||me.viewer) return false;const ps=((me.access&&me.access.perms)||[]).filter(p=>p!=='gate'&&p!=='gate_addstock');return can('gate')&&!ps.length};
 
 const GATE_DOCS=['Delivery challan','Tax invoice','Store challan (DC)','E-way bill','Gate pass','Returnable challan','Without document'];
 const gateMine=()=>{const sc=gateScope();return sc?S.gate.filter(g=>sc.includes(g.gate)):S.gate};

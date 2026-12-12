@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-var cashEditable = map[string]bool{"date": true, "shop": true, "shopGstin": true, "vendorId": true, "billNo": true, "billDate": true, "payMode": true, "payRef": true, "purpose": true, "lines": true, "photos": true, "useRemarks": true, "at": true, "charges": true, "roundAuto": true, "roundOff": true, "scanned": true, "billType": true, "payTerm": true, "dueDate": true, "paidFrom": true}
+var cashEditable = map[string]bool{"date": true, "shop": true, "shopGstin": true, "vendorId": true, "billNo": true, "billDate": true, "payMode": true, "payRef": true, "purpose": true, "lines": true, "photos": true, "useRemarks": true, "at": true, "charges": true, "roundAuto": true, "roundOff": true, "scanned": true, "billType": true, "payTerm": true, "dueDate": true, "paidFrom": true, "imprestOf": true}
 
 func cashMaySpend(u *User, d map[string]any) bool {
 	if u.Role == "site" {

@@ -208,13 +208,23 @@ func hPeople(w http.ResponseWriter, r *http.Request, u *User) {
 				des = "Site engineer"
 			}
 		}
-		out = append(out, map[string]any{"id": x.ID, "name": x.Name, "role": x.Role, "projectId": x.ProjectID, "designation": des, "siteRole": x.SiteRole, "projects": ps, "phone": x.Phone})
+		out = append(out, map[string]any{"id": x.ID, "name": x.Name, "role": x.Role, "projectId": x.ProjectID, "designation": des, "siteRole": x.SiteRole, "projects": ps, "phone": x.Phone, "imprest": expHolderOK(x)})
 	}
 	mu.Unlock()
 	sort.Slice(out, func(i, j int) bool {
 		return strings.ToLower(out[i]["name"].(string)) < strings.ToLower(out[j]["name"].(string))
 	})
-	writeJSON(w, 200, map[string]any{"people": out})
+	ctl := false // 9.58.0: is anyone the expense controller? (until then the accountant checks expenses)
+	mu.Lock()
+	for _, x := range st.Users {
+		if x.Active && x.Role == "hq" && x.Access != nil && !x.Access.Admin && !x.Access.Viewer {
+			for _, p := range x.Access.Perms {
+				ctl = ctl || p == "expense_control"
+			}
+		}
+	}
+	mu.Unlock()
+	writeJSON(w, 200, map[string]any{"people": out, "expCtl": ctl})
 }
 
 // colours of the subject and the message text, and the size of the note (9.23.0)

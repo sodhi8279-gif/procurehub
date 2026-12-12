@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.57.3"
+const appVersion = "9.58.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -81,6 +81,9 @@ type User struct {
 	Sites    []string `json:"sites,omitempty"`   // more sites one site login manages, besides ProjectID (multisite.go)
 	// notifications marked as seen (9.48.2): message key → when; a message shows again if its text changes
 	AlertSeen map[string]int64 `json:"alertSeen,omitempty"`
+	// 9.58.0: holds an imprest (cash for expenses), and the imprest holders whose expenses he may enter
+	Imprest bool     `json:"imprest,omitempty"`
+	ExpFor  []string `json:"expFor,omitempty"`
 	// fields written by other versions are kept as they are
 	Extra map[string]json.RawMessage `json:"-"`
 }
@@ -329,6 +332,10 @@ func authed(h handler) http.HandlerFunc {
 			fail(w, 401, "Please sign in.")
 			return
 		}
+		if isViewer(u) && r.Method != http.MethodGet && r.Method != http.MethodHead && !viewerMayPost[r.URL.Path] {
+			fail(w, 403, viewerNo)
+			return
+		}
 		h(w, r, u)
 	}
 }
@@ -345,7 +352,8 @@ func hqOnly(h handler) http.HandlerFunc {
 
 func publicUser(u *User) map[string]any {
 	return map[string]any{"id": u.ID, "username": u.Username, "name": u.Name, "role": u.Role, "projectId": u.ProjectID, "active": u.Active, "created": u.Created, "phone": u.Phone, "mustChange": u.MustChange, "lastLogin": u.LastLogin, "access": u.Access, "admin": isAdmin(u),
-		"sign": u.Sign, "designation": u.Designation, "siteHead": u.SiteHead, "cashSpend": u.CashSpend, "cashLimit": u.CashLimit, "siteRole": u.SiteRole, "stores": u.Stores, "sites": u.Sites}
+		"sign": u.Sign, "designation": u.Designation, "siteHead": u.SiteHead, "cashSpend": u.CashSpend, "cashLimit": u.CashLimit, "siteRole": u.SiteRole, "stores": u.Stores, "sites": u.Sites,
+		"imprest": u.Imprest, "expFor": u.ExpFor, "viewer": isViewer(u)}
 }
 
 func startSession(w http.ResponseWriter, r *http.Request, u *User) {
@@ -577,6 +585,8 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 			CashSpend                                            *bool
 			CashLimit                                            *float64
 			Access                                               *Access
+			Imprest                                              *bool
+			ExpFor                                               *[]string
 		}
 		if !readJSON(w, r, &req, 1<<16) {
 			return
@@ -630,7 +640,9 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 			acc = target.Access
 			if req.Access != nil {
 				a := *req.Access
-				if a.Admin {
+				if a.Viewer { // 9.58.0: sees everything, changes nothing
+					a.Admin, a.Perms, a.Projects, a.Gates, a.Role = false, nil, nil, nil, "View only"
+				} else if a.Admin {
 					a.Perms, a.Projects = nil, nil
 				} else {
 					var ps []string
@@ -722,6 +734,21 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 		} else {
 			target.SiteHead, target.CashSpend, target.SiteRole, target.Stores, target.Sites = false, false, "", nil, nil
 		}
+		if req.Imprest != nil {
+			target.Imprest = *req.Imprest
+		}
+		if req.ExpFor != nil {
+			var ids []string
+			for _, id := range *req.ExpFor {
+				if x := st.Users[id]; x != nil && id != target.ID && len(ids) < 200 {
+					ids = append(ids, id)
+				}
+			}
+			target.ExpFor = ids
+		}
+		if target.Access != nil && target.Access.Viewer {
+			target.Imprest, target.ExpFor = false, nil
+		}
 		if req.CashLimit != nil && *req.CashLimit >= 0 {
 			target.CashLimit = *req.CashLimit
 		}
@@ -806,6 +833,9 @@ func hUsers(w http.ResponseWriter, r *http.Request, u *User) {
 func visible(u *User, col, id string, d *Doc) bool {
 	if col == "msgs" || col == "msgacks" { // private: not even the administrator sees other people's messages
 		return msgVisible(u, col, id, d)
+	}
+	if isViewer(u) {
+		return true
 	}
 	if ok, handled := fleetVisible(u, col, d); handled {
 		return ok
@@ -1140,6 +1170,10 @@ func hWrite(w http.ResponseWriter, r *http.Request, u *User) {
 		fail(w, 400, "Invalid record.")
 		return
 	}
+	if isViewer(u) && req.Col != "msgacks" { // a view-only login may only tick or clear his own notes
+		fail(w, 403, viewerNo)
+		return
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	c := st.Cols[req.Col]
@@ -1408,7 +1442,7 @@ func hCounter(w http.ResponseWriter, r *http.Request, u *User) {
 		fail(w, 400, "Invalid number series.")
 		return
 	}
-	if u.Role != "hq" && req.Prefix != "MR" && req.Prefix != "CR" && req.Prefix != "RTV" && req.Prefix != "CP" && req.Prefix != "OS" && req.Prefix != "AR" && req.Prefix != "EX" && req.Prefix != "ADV" && req.Prefix != "MD" && req.Prefix != "MP" && req.Prefix != "HS" && req.Prefix != "HP" {
+	if u.Role != "hq" && req.Prefix != "MR" && req.Prefix != "CR" && req.Prefix != "RTV" && req.Prefix != "CP" && req.Prefix != "OS" && req.Prefix != "AR" && req.Prefix != "EX" && req.Prefix != "ADV" && req.Prefix != "MRQ" && req.Prefix != "MD" && req.Prefix != "MP" && req.Prefix != "HS" && req.Prefix != "HP" {
 		fail(w, 403, "Not allowed.")
 		return
 	}

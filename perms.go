@@ -16,9 +16,18 @@ type Access struct {
 	Admin    bool     `json:"admin"`
 	Role     string   `json:"role,omitempty"` // preset name shown in the UI
 	Perms    []string `json:"perms"`
-	Projects []string `json:"projects"`        // empty = all sites
-	Gates    []string `json:"gates,omitempty"` // gate executive: the gates he records (HQ, Factory, Warehouse …) (9.49.1)
+	Projects []string `json:"projects"`         // empty = all sites
+	Gates    []string `json:"gates,omitempty"`  // gate executive: the gates he records (HQ, Factory, Warehouse …) (9.49.1)
+	Viewer   bool     `json:"viewer,omitempty"` // 9.58.0: view-only login — sees everything the administrator sees, changes nothing
 }
+
+// isViewer: the view-only login (auditor). Every write is refused for him in authed() and hWrite().
+func isViewer(u *User) bool { return u != nil && u.Role == "hq" && u.Access != nil && u.Access.Viewer }
+
+const viewerNo = "This is a view-only login: you can see everything but cannot change, enter or approve anything."
+
+// what a view-only login may still POST: his own password, notifications seen, building an Excel download, switching login
+var viewerMayPost = map[string]bool{"/api/password": true, "/api/me/seen": true, "/api/xlsx": true, "/api/write": true, "/api/switch": true, "/api/site/switch": true}
 
 var permLabels = map[string]string{
 	"demands_view":       "see site demands",
@@ -55,6 +64,9 @@ func isAdmin(u *User) bool { return u != nil && u.Role == "hq" && (u.Access == n
 func can(u *User, p string) bool {
 	if u == nil || u.Role != "hq" {
 		return false
+	}
+	if isViewer(u) { // sees what any right shows; writes are refused elsewhere
+		return true
 	}
 	if isAdmin(u) {
 		// separate duties: administrators do not approve purchase orders or authenticate site
@@ -124,7 +136,7 @@ func permOnly(h handler, ps ...string) http.HandlerFunc {
 
 func adminOnly(h handler) http.HandlerFunc {
 	return authed(func(w http.ResponseWriter, r *http.Request, u *User) {
-		if !isAdmin(u) {
+		if !isAdmin(u) && !(isViewer(u) && (r.Method == http.MethodGet || r.Method == http.MethodHead)) {
 			fail(w, 403, "Only administrators can do this.")
 			return
 		}

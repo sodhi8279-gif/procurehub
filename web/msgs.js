@@ -19,7 +19,7 @@ const msgInkSel=(act,val)=>`<div class="row tight msg-inks">${MSG_INKS.map(([c,l
 // people a note can go to (/api/people), fetched once a session and when composing
 ui.people=null;
 async function msgLoadPeople(force){if(ui.peopleBusy||(!force&&(ui.people||ui.peopleTried))) return;ui.peopleBusy=true;ui.peopleTried=true;
-  try{const r=await fetch('/api/people',{credentials:'same-origin'});const j=await r.json();if(r.ok) ui.people=j.people||[]}catch(e){}ui.peopleBusy=false;render()}
+  try{const r=await fetch('/api/people',{credentials:'same-origin'});const j=await r.json();if(r.ok){ui.people=j.people||[];ui.expCtlTaken=!!j.expCtl}}catch(e){}ui.peopleBusy=false;render()}
 const msgPerson=id=>(ui.people||[]).find(p=>p.id===id);
 const msgWhere=p=>p?(p.role==='hq'?'HQ':projCodeOnly(p.projectId)||projCode(p.projectId)||'Site'):'';
 const msgWho=p=>p?p.name+(p.designation?' · '+p.designation:p.role==='site'?' · '+(typeof LG_ROLE!=='undefined'&&LG_ROLE[p.siteRole||'']?LG_ROLE[p.siteRole||''][1]:'Site'):''):'';

@@ -23,10 +23,13 @@ func init() {
 	collections["sitefund"] = true
 	collections["expreq"] = true // 9.56.0: the project manager asks HQ for an advance
 	permLabels["site_accounts"] = "look after the site expense registers: send money to project managers and check their daily expenses"
-	permLabels["advance_approve"] = "approve advance requests of project managers forwarded by the accountant"
+	permLabels["advance_approve"] = "approve money requisitions forwarded by the expense controller"
+	permLabels["expense_control"] = "monitor all imprest holders: verify, query or reject expenses and forward money requisitions to HQ for approval"
 }
 
-// siteExpVisible: a site sees only its own register (project manager); at HQ the accountant, reports and the administrator.
+// siteExpVisible (9.58.0): the imprest holder, whoever entered it and whoever may enter for that holder see an entry;
+// at HQ the administrator, the expense controller, the accountant and reports (within their sites); a site's project
+// manager still sees his own site's register.
 func siteExpVisible(u *User, col string, d *Doc) (bool, bool) {
 	if col != "siteexp" && col != "sitefund" && col != "expreq" {
 		return false, false
@@ -34,6 +37,11 @@ func siteExpVisible(u *User, col string, d *Doc) (bool, bool) {
 	if d.Deleted || d.Data == nil {
 		return true, true
 	}
+	h := expHolderOf(d.Data)
+	if str(d.Data, "by") == u.ID || expMyKey(u, h) || expLinked(u, h) {
+		return true, true
+	}
+	pid := str(d.Data, "projectId")
 	if u.Role == "hq" {
 		if isAdmin(u) {
 			return true, true
@@ -41,12 +49,61 @@ func siteExpVisible(u *User, col string, d *Doc) (bool, bool) {
 		if col == "expreq" && can(u, "advance_approve") {
 			return true, true
 		}
-		return canAny(u, "site_accounts", "reports") && inScope(u, str(d.Data, "projectId")), true
+		return canAny(u, "site_accounts", "reports", "expense_control") && (pid == "hq" || inScope(u, pid)), true
 	}
-	return expPM(u) && str(d.Data, "projectId") == u.ProjectID, true
+	return expPM(u) && pid == u.ProjectID, true
 }
 
-// the project manager, his deputy or the site head keeps the register
+// the imprest holder of an entry: spentBy (expense) or holderId (money sent, requisition); entries made before
+// 9.58.0 belong to the project manager of their site ("pm:<site>")
+func expHolderOf(d map[string]any) string {
+	if h := firstNonEmpty(str(d, "spentBy"), str(d, "holderId")); h != "" {
+		return h
+	}
+	if p := str(d, "projectId"); p != "" && p != "hq" {
+		return "pm:" + p
+	}
+	return ""
+}
+
+// is holder key h this login's own imprest?
+func expMyKey(u *User, h string) bool {
+	return h != "" && (h == u.ID || (expPM(u) && h == "pm:"+u.ProjectID))
+}
+
+// may u enter for holder h (linked to him under "Can enter for")?
+func expLinked(u *User, h string) bool {
+	for _, x := range u.ExpFor {
+		if x == h {
+			return true
+		}
+	}
+	return false
+}
+
+// a login can hold an imprest: ticked "Holds an imprest", or a site's project manager / deputy
+func expHolderOK(h *User) bool { return h != nil && h.Active && (h.Imprest || expPM(h)) }
+
+// the HQ expense controller checks expenses and forwards requisitions; while nobody has that right, the accountant does it as before
+func expController(u *User) bool {
+	if isAdmin(u) || can(u, "expense_control") {
+		return true
+	}
+	if !can(u, "site_accounts") {
+		return false
+	}
+	for _, x := range st.Users {
+		if x.Active && x.Role == "hq" && x.Access != nil && !x.Access.Admin && !x.Access.Viewer {
+			for _, p := range x.Access.Perms {
+				if p == "expense_control" {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
 func expPM(u *User) bool { return sitePM(u) || (u != nil && u.Role == "site" && u.SiteRole == "dpm") }
 
 func expAmt(m map[string]any) (float64, error) {
@@ -61,63 +118,122 @@ func expAmt(m map[string]any) (float64, error) {
 var expSiteKeys = map[string]bool{"date": true, "head": true, "amount": true, "paidTo": true, "desc": true, "billNo": true, "payMode": true, "photos": true, "status": true, "answer": true, "at": true}
 var expAcctKeys = map[string]bool{"status": true, "acctNote": true, "checkedBy": true, "checkedByName": true, "checkedAt": true, "head": true, "at": true}
 
-// the project manager writes his expenses and confirms money received
+// site logins and HQ logins go through the same rules (9.58.0)
 func siteExpSiteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[string]any, error) {
-	if !expPM(u) {
-		return nil, errors.New("Only the project manager keeps the site expense register.")
+	return merged, expWrite(u, op, col, ex, patch, merged)
+}
+
+func siteExpHqCheck(u *User, op, col string, ex, patch, merged map[string]any) error {
+	return expWrite(u, op, col, ex, patch, merged)
+}
+
+func expWrite(u *User, op, col string, ex, patch, merged map[string]any) error {
+	switch col {
+	case "siteexp":
+		return expEntryCheck(u, op, ex, patch, merged)
+	case "sitefund":
+		return expFundCheck(u, op, ex, patch, merged)
 	}
-	if (merged != nil && str(merged, "projectId") != u.ProjectID) || (ex != nil && str(ex, "projectId") != u.ProjectID) {
-		return nil, errors.New("This belongs to another site.")
+	return mrqCheck(u, op, ex, patch, merged)
+}
+
+// where an imprest holder's entries are charged: his site, or HQ
+func expSiteOf(h *User, given string) string {
+	if h != nil && h.Role == "site" {
+		return h.ProjectID
 	}
-	if col == "expreq" {
-		return advSiteCheck(u, op, ex, patch, merged)
+	if given != "" && given != "hq" && docData("projects", given) != nil {
+		return given
 	}
-	if col == "sitefund" {
-		if op != "update" || ex == nil {
-			return nil, errors.New("Money is sent by HQ.")
+	return "hq"
+}
+
+// resolve and check the holder named on a new entry; u enters it
+func expNewHolder(u *User, merged map[string]any, key string) (*User, error) {
+	hid := str(merged, key)
+	if hid == "" || hid == "pm:"+u.ProjectID {
+		hid = u.ID
+	}
+	h := st.Users[hid]
+	if !expHolderOK(h) {
+		if hid == u.ID {
+			return nil, errors.New("You do not hold an imprest. Ask the administrator to tick \"Holds an imprest\" in your login.")
 		}
-		for k := range patch {
-			if k != "ackAt" && k != "ackBy" && k != "ackByName" && k != "ackNote" && k != "at" {
-				return nil, errors.New("You can only confirm that you received it.")
-			}
-		}
-		merged["ackBy"], merged["ackByName"] = u.ID, u.Name
-		if _, ok := merged["ackAt"]; !ok {
-			merged["ackAt"] = float64(time.Now().UnixMilli())
-		}
-		return merged, nil
+		return nil, errors.New("That person does not hold an imprest.")
 	}
-	// siteexp
+	if hid != u.ID && !isAdmin(u) && !expLinked(u, hid) {
+		return nil, errors.New("You may enter only for yourself and the people linked to you under \"Can enter for\".")
+	}
+	merged[key] = h.ID
+	merged[key+"Name"] = h.Name
+	merged["projectId"] = expSiteOf(h, str(merged, "projectId"))
+	return h, nil
+}
+
+// may u change this entry as its holder or as the person who entered it (or who may enter for the holder)?
+func expOwnerSide(u *User, d map[string]any) bool {
+	h := expHolderOf(d)
+	return str(d, "by") == u.ID || expMyKey(u, h) || expLinked(u, h)
+}
+
+func expEntryCheck(u *User, op string, ex, patch, merged map[string]any) error {
 	if op == "delete" {
-		if ex != nil && str(ex, "status") == "submitted" && str(ex, "by") == u.ID {
-			return merged, nil
+		if isAdmin(u) || (ex != nil && str(ex, "status") == "submitted" && expOwnerSide(u, ex)) {
+			return nil
 		}
-		return nil, errors.New("A checked expense cannot be deleted.")
+		return errors.New("A checked expense cannot be deleted.")
 	}
-	if ex != nil {
-		st := str(ex, "status")
-		if st != "submitted" && st != "query" {
-			return nil, errors.New("This expense has been checked by the accountant; it can no longer be changed.")
+	if ex == nil {
+		if _, err := expNewHolder(u, merged, "spentBy"); err != nil {
+			return err
 		}
-		for k := range patch {
-			if !expSiteKeys[k] {
-				return nil, errors.New("Not allowed.")
-			}
-		}
-		if s := str(merged, "status"); s != "submitted" && s != "query" {
-			return nil, errors.New("Not allowed.")
-		}
-		if st == "query" && str(merged, "status") == "query" && len(patch) > 1 {
-			merged["status"] = "submitted" // answered: back to the accountant
-		}
-	} else {
 		merged["status"] = "submitted"
 		merged["by"], merged["byName"] = u.ID, u.Name
-		delete(merged, "checkedBy")
-		delete(merged, "checkedAt")
-		delete(merged, "acctNote")
+		for _, k := range []string{"checkedBy", "checkedByName", "checkedAt", "acctNote"} {
+			delete(merged, k)
+		}
+		return expValid(merged)
 	}
-	return merged, expValid(merged)
+	// checking: the expense controller (or the administrator)
+	to, from := str(merged, "status"), str(ex, "status")
+	if to != from && (to == "verified" || to == "rejected" || to == "query" || (to == "submitted" && (from == "verified" || from == "rejected"))) {
+		if !expController(u) {
+			return errNoPerm("expense_control")
+		}
+		if u.Role == "hq" && !isAdmin(u) && str(ex, "projectId") != "hq" && !inScope(u, str(ex, "projectId")) {
+			return errors.New("This site is not in your list.")
+		}
+		for k := range patch {
+			if !expAcctKeys[k] {
+				return errors.New("The expense controller checks an expense; the person who spent it changes it.")
+			}
+		}
+		if (to == "query" || to == "rejected") && strings.TrimSpace(str(merged, "acctNote")) == "" {
+			return errors.New("Write the reason for the person who spent it.")
+		}
+		return expValid(merged)
+	}
+	// the holder's side: change it, or answer a query
+	if !expOwnerSide(u, ex) && !isAdmin(u) {
+		return errors.New("Only the person who spent it, or who entered it, can change this expense.")
+	}
+	stEx := str(ex, "status")
+	if stEx != "submitted" && stEx != "query" && !isAdmin(u) {
+		return errors.New("This expense has been checked; it can no longer be changed.")
+	}
+	for k := range patch {
+		if !expSiteKeys[k] && !isAdmin(u) {
+			return errors.New("Not allowed.")
+		}
+	}
+	if s := str(merged, "status"); s != "submitted" && s != "query" && !isAdmin(u) {
+		return errors.New("Not allowed.")
+	}
+	if stEx == "query" && len(patch) > 1 {
+		merged["status"] = "submitted" // answered: back to the controller
+	}
+	merged["spentBy"], merged["spentByName"], merged["by"], merged["byName"] = ex["spentBy"], ex["spentByName"], ex["by"], ex["byName"]
+	return expValid(merged)
 }
 
 func expValid(m map[string]any) error {
@@ -139,43 +255,44 @@ func expValid(m map[string]any) error {
 	return nil
 }
 
-// HQ: the accountant (or administrator) sends money and checks expenses
-func siteExpHqCheck(u *User, op, col string, ex, patch, merged map[string]any) error {
-	if isAdmin(u) {
-		if col == "siteexp" && merged != nil {
-			return expValid(merged)
-		}
-		return nil
-	}
-	if err := need(u, "site_accounts"); err != nil {
-		return err
-	}
-	pid := str(merged, "projectId")
-	if merged == nil && ex != nil {
-		pid = str(ex, "projectId")
-	}
-	if !inScope(u, pid) {
-		return errors.New("This site is not in your list.")
-	}
-	if col == "expreq" {
-		return advHqCheck(u, op, ex, patch, merged)
-	}
-	if col == "sitefund" {
-		if op == "delete" {
-			if ex != nil && ex["ackAt"] == nil {
-				return nil
+// money sent to an imprest holder: the accountant (or administrator) records it against an approved requisition;
+// the holder confirms he received it
+func expFundCheck(u *User, op string, ex, patch, merged map[string]any) error {
+	if ex != nil && op == "update" && expMyKey(u, expHolderOf(ex)) {
+		ackOnly := true
+		for k := range patch {
+			if k != "ackAt" && k != "ackBy" && k != "ackByName" && k != "ackNote" && k != "at" {
+				ackOnly = false
 			}
-			return errors.New("The project manager has confirmed this money; it cannot be deleted.")
 		}
-		if ex != nil && ex["ackAt"] != nil {
+		if ackOnly {
+			merged["ackBy"], merged["ackByName"] = u.ID, u.Name
+			if _, ok := merged["ackAt"]; !ok {
+				merged["ackAt"] = float64(time.Now().UnixMilli())
+			}
+			return nil
+		}
+	}
+	acct := isAdmin(u) || can(u, "site_accounts")
+	if !acct {
+		if u.Role == "site" {
+			return errors.New("Money is sent by HQ; you can only confirm that you received it.")
+		}
+		return errNoPerm("site_accounts")
+	}
+	if op == "delete" {
+		if ex != nil && ex["ackAt"] == nil {
+			return nil
+		}
+		return errors.New("The holder has confirmed this money; it cannot be deleted.")
+	}
+	if ex != nil {
+		if ex["ackAt"] != nil {
 			for k := range patch {
 				if k != "note" && k != "at" {
-					return errors.New("The project manager has confirmed this money; only the note can be changed.")
+					return errors.New("The holder has confirmed this money; only the note can be changed.")
 				}
 			}
-		}
-		if str(merged, "projectId") == "" || docData("projects", str(merged, "projectId")) == nil {
-			return errors.New("Choose the site.")
 		}
 		if !dateRe.MatchString(str(merged, "date")) {
 			return errors.New("Enter the date.")
@@ -183,113 +300,132 @@ func siteExpHqCheck(u *User, op, col string, ex, patch, merged map[string]any) e
 		_, err := expAmt(merged)
 		return err
 	}
-	// siteexp: HQ only checks
-	if op == "delete" || ex == nil {
-		return errors.New("Expenses are entered by the project manager.")
+	// new: to a person
+	if str(merged, "holderId") != "" {
+		h := st.Users[str(merged, "holderId")]
+		if !expHolderOK(h) {
+			return errors.New("Choose a person who holds an imprest.")
+		}
+		merged["holderName"] = h.Name
+		merged["projectId"] = expSiteOf(h, str(merged, "projectId"))
+	} else if p := str(merged, "projectId"); p == "" || docData("projects", p) == nil {
+		return errors.New("Choose the person to send money to.")
 	}
-	for k := range patch {
-		if !expAcctKeys[k] {
-			return errors.New("The accountant checks an expense; the project manager changes it.")
+	if pid := str(merged, "projectId"); u.Role == "hq" && !isAdmin(u) && pid != "hq" && !inScope(u, pid) {
+		return errors.New("This site is not in your list.")
+	}
+	if !isAdmin(u) { // 9.58.0: only against a money requisition approved at HQ
+		rq := docData("expreq", str(merged, "reqId"))
+		if rq == nil || str(rq, "status") != "approved" {
+			return errors.New("Money is sent against an approved money requisition. Ask the holder to raise one; the administrator can send money directly.")
+		}
+		if expHolderOf(rq) != expHolderOf(merged) && !(str(merged, "holderId") == "" && str(rq, "projectId") == str(merged, "projectId")) {
+			return errors.New("This requisition is for another person.")
 		}
 	}
-	switch str(merged, "status") {
-	case "verified", "query", "rejected", "submitted":
-	default:
-		return errors.New("Unknown status.")
+	if !dateRe.MatchString(str(merged, "date")) {
+		return errors.New("Enter the date.")
 	}
-	if (str(merged, "status") == "query" || str(merged, "status") == "rejected") && strings.TrimSpace(str(merged, "acctNote")) == "" {
-		return errors.New("Write the reason for the project manager.")
-	}
-	return expValid(merged)
+	_, err := expAmt(merged)
+	return err
 }
 
-// ---------- advance requests (9.56.0) ----------
-// The project manager asks for money (ADV/26-27/0001): amount, needed by, what for, a break-up by head.
-// The accountant processes it: sends money (a sitefund entry linked to the request) or rejects it.
-
-func advSiteCheck(u *User, op string, ex, patch, merged map[string]any) (map[string]any, error) {
-	if op == "delete" {
-		return nil, errors.New("Cancel the request instead.")
-	}
-	if ex == nil {
-		merged["status"] = "pending"
-		merged["by"], merged["byName"] = u.ID, u.Name
-		for _, k := range []string{"paidAmount", "fundId", "fundNo", "acctNote", "doneBy", "doneByName", "doneAt"} {
-			delete(merged, k)
-		}
-		if _, err := expAmt(merged); err != nil {
-			return nil, err
-		}
-		if strings.TrimSpace(str(merged, "purpose")) == "" {
-			return nil, errors.New("Write what the money is needed for.")
-		}
-		if !dateRe.MatchString(str(merged, "date")) {
-			return nil, errors.New("Enter the date.")
-		}
-		return merged, nil
-	}
-	if str(ex, "status") != "pending" {
-		return nil, errors.New("The accountant has already processed this request.")
-	}
-	for k := range patch {
-		if k != "status" && k != "cancelNote" && k != "at" {
-			return nil, errors.New("A request can only be cancelled; make a new one for a different amount.")
-		}
-	}
-	if str(merged, "status") != "cancelled" {
-		return nil, errors.New("Not allowed.")
-	}
-	return merged, nil
-}
-
-func advHqCheck(u *User, op string, ex, patch, merged map[string]any) error {
+// ---------- money requisitions (MRQ, 9.58.0; ADV before) ----------
+// holder: requested → (expense controller) forwarded / returned / rejected → (HQ approver) approved / rejected
+// → (accountant) paid. Returned goes back to the holder, who changes it and sends it again.
+func mrqCheck(u *User, op string, ex, patch, merged map[string]any) error {
 	if op == "delete" {
 		if isAdmin(u) {
 			return nil
 		}
-		return errors.New("A request is not deleted.")
+		return errors.New("A requisition is not deleted; cancel it instead.")
 	}
 	if ex == nil {
-		return errors.New("The project manager asks for an advance.")
+		if _, err := expNewHolder(u, merged, "holderId"); err != nil {
+			return err
+		}
+		merged["status"] = "pending"
+		merged["by"], merged["byName"] = u.ID, u.Name
+		for _, k := range []string{"paidAmount", "fundId", "fundNo", "acctNote", "doneBy", "doneByName", "doneAt", "fwdAmount", "fwdNote", "fwdBy", "fwdByName", "fwdAt", "apprAmount", "apprNote", "apprBy", "apprByName", "apprAt"} {
+			delete(merged, k)
+		}
+		if _, err := expAmt(merged); err != nil {
+			return err
+		}
+		if strings.TrimSpace(str(merged, "purpose")) == "" {
+			return errors.New("Write what the money is needed for.")
+		}
+		if !dateRe.MatchString(str(merged, "date")) {
+			return errors.New("Enter the date.")
+		}
+		return nil
+	}
+	from, to := str(ex, "status"), str(merged, "status")
+	owner := expOwnerSide(u, ex)
+	// the holder: cancel, or change and send again after it was returned
+	if owner && (to == "cancelled" || (from == "returned" && to == "pending")) {
+		if to == "cancelled" {
+			if from != "pending" && from != "returned" {
+				return errors.New("HQ has already taken this requisition up.")
+			}
+			return nil
+		}
+		for k := range patch {
+			switch k {
+			case "status", "amount", "purpose", "needBy", "breakup", "answer", "balThen", "at":
+			default:
+				return errors.New("Not allowed.")
+			}
+		}
+		_, err := expAmt(merged)
+		return err
+	}
+	if owner && !expController(u) && !can(u, "advance_approve") && !can(u, "site_accounts") {
+		return errors.New("A requisition with HQ can only be cancelled; make a new one for a different amount.")
 	}
 	for k := range patch {
 		switch k {
 		case "status", "paidAmount", "fundId", "fundNo", "acctNote", "doneBy", "doneByName", "doneAt", "at",
 			"fwdAmount", "fwdNote", "fwdBy", "fwdByName", "fwdAt", "apprAmount", "apprNote", "apprBy", "apprByName", "apprAt":
 		default:
-			return errors.New("The accountant only processes a request.")
+			return errors.New("HQ only processes a requisition.")
 		}
 	}
-	from, to := str(ex, "status"), str(merged, "status")
-	acct := isAdmin(u) || (can(u, "site_accounts") && inScope(u, str(ex, "projectId")))
+	scoped := isAdmin(u) || str(ex, "projectId") == "hq" || inScope(u, str(ex, "projectId"))
+	ctl := expController(u) && scoped
+	acct := (isAdmin(u) || can(u, "site_accounts")) && scoped
 	appr := isAdmin(u) || can(u, "advance_approve")
-	// 9.57.0: pending → forwarded (accountant) → approved / rejected (HQ approver) → paid (accountant)
 	switch {
 	case from == "pending" && to == "forwarded":
-		if !acct {
-			return errNoPerm("site_accounts")
+		if !ctl {
+			return errNoPerm("expense_control")
 		}
 		if a, ok := merged["fwdAmount"].(float64); !ok || a <= 0 {
 			return errors.New("Enter the amount you recommend.")
 		}
+		merged["fwdBy"], merged["fwdByName"] = u.ID, u.Name
+	case from == "pending" && (to == "returned" || to == "rejected"):
+		if !ctl {
+			return errNoPerm("expense_control")
+		}
+		if strings.TrimSpace(str(merged, "acctNote")) == "" {
+			return errors.New("Write the reason for the holder.")
+		}
 	case from == "forwarded" && (to == "approved" || to == "rejected"):
 		if !appr {
 			return errNoPerm("advance_approve")
+		}
+		if !isAdmin(u) && str(ex, "fwdBy") == u.ID {
+			return errors.New("You forwarded this requisition; another person at HQ approves it.")
 		}
 		if to == "approved" {
 			if a, ok := merged["apprAmount"].(float64); !ok || a <= 0 {
 				return errors.New("Enter the amount approved.")
 			}
 		} else if strings.TrimSpace(str(merged, "apprNote")) == "" {
-			return errors.New("Write the reason for the project manager.")
+			return errors.New("Write the reason for the holder.")
 		}
-	case from == "pending" && to == "rejected":
-		if !acct {
-			return errNoPerm("site_accounts")
-		}
-		if strings.TrimSpace(str(merged, "acctNote")) == "" {
-			return errors.New("Write the reason for the project manager.")
-		}
+		merged["apprBy"], merged["apprByName"] = u.ID, u.Name
 	case (from == "approved" || (from == "pending" && isAdmin(u))) && to == "paid":
 		if !acct {
 			return errNoPerm("site_accounts")
@@ -298,12 +434,12 @@ func advHqCheck(u *User, op string, ex, patch, merged map[string]any) error {
 			return errors.New("Record the money sent first.")
 		}
 	case from == to:
-		if !acct && !appr {
+		if !acct && !appr && !ctl {
 			return errNoPerm("site_accounts")
 		}
 	default:
 		if from == "pending" && to == "paid" {
-			return errors.New("Forward the request for approval first; it is paid after HQ approves it.")
+			return errors.New("The requisition goes to the expense controller and HQ approval first; it is paid after HQ approves it.")
 		}
 		return errors.New("This step is not allowed now.")
 	}
