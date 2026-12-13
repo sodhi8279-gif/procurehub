@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.67.0':'New look Oxblood · oat · sun (60 / 30 / 10), now the default: oxblood room and sidebar, oat cards and tables, sun for the chosen menu item, main buttons and badges. The other looks stay on the look button',
   '9.66.1':'Fits the window: the stock register (site stock, HQ store) is compact — smaller buttons, pictures and spacing — so all columns show without scrolling; people cards in Settings are compact, with name, role and rights across the card and the buttons in a row below',
   '9.66.0':'Project manager: Set up your site on his home page — add existing store items (many / from Excel), vehicles, infrastructure, opening fuel; he always keeps vehicles & infrastructure. Expenses: opening balance — the first time, each imprest holder says whether he already has an advance or money is due to him (negative); the expense controller confirms it',
   '9.65.0':'Company assets: one page with everything the company has — material in the HQ store and every site / factory store, infrastructure and vehicles — shown all at once with quantity and store; narrows as you type (item, size, category, store, site, number); filter by kind or place; download',
