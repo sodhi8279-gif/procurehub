@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.68.0':'Merge items: Find items → tick two or more items that are the same (NIPPLE, Nipples, GI Nipple …) → Merge items into one → choose or correct the name to keep; the others are changed into it in every demand, quotation, PO, receipt, challan, stock and consumption, so their stock adds up under one name',
   '9.67.1':'Oxblood look: the page title bar is solid oxblood with a sun line, so "Headquarters · Dashboard" stays readable when cards scroll under it',
   '9.67.0':'New look Oxblood · oat · sun (60 / 30 / 10), now the default: oxblood room and sidebar, oat cards and tables, sun for the chosen menu item, main buttons and badges. The other looks stay on the look button',
   '9.66.1':'Fits the window: the stock register (site stock, HQ store) is compact — smaller buttons, pictures and spacing — so all columns show without scrolling; people cards in Settings are compact, with name, role and rights across the card and the buttons in a row below',

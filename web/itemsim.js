@@ -112,3 +112,30 @@ Object.assign(ACT_PERM,{simItem:['masters_items'],simConvSave:['masters_items'],
   return h.replace('</div>',`</div>`).replace(/(<div class="toolbar"><div class="search-inp grow">[\s\S]*?<\/div>)/,`$1<button class="btn" data-act="go" data-v="simnames">${icon('layers')} Tidy item names${c?` <span class="badge">${c}</span>`:''}</button>`)}}
 
 CH.simDescTyped=el=>{const m=ui.modal&&ui.modal.d;if(!m) return;const it=m.cat&&(D.itemMap||{})[m.cat];if(!it||norm(it.desc)!==norm(m.nm.desc)){m.cat='';m.catNo=''}render()};
+
+/* ---------- merge (club) ticked items into one (9.68.0) ----------
+   Find items → tick two or more items that are really the same (NIPPLE, Nipples, GI nipple …) → Merge.
+   Choose the name to keep (or correct it); every other one is renamed into it in every demand, quotation,
+   PO, receipt, challan, stock and consumption entry — the same rename as Edit — so stock and history come
+   together under one name. */
+{const prev=vFind;vFind=function(){let h=prev.apply(this,arguments);const n=Object.keys(ui.sel.fi||{}).length;if(n<2) return h;
+  const k='<div class="toolbar pad fi-bulk">';const i=h.indexOf(k);if(i<0) return h;const j=h.indexOf('</span>',i)+7;
+  return h.slice(0,j)+`<button class="btn sm primary" data-act="mgOpen">${icon('layers')} Merge ${n} items into one</button>`+h.slice(j)}}
+A.mgOpen=()=>{const keys=Object.keys(ui.sel.fi||{});const idx=itemIndex();const items=keys.map(k=>idx.find(o=>o.key===k)).filter(Boolean);if(items.length<2) return toast('Tick at least two items.','err');
+  const keep=items.slice().sort((a,b)=>(b.dem+b.hq+b.sites.length*10)-(a.dem+a.hq+a.sites.length*10))[0];
+  openModal({type:'merge',items,keep:keep.key,d:{desc:keep.desc,spec:keep.spec||'',unit:keep.unit||''},docs:null});mgCount()};
+async function mgCount(){const m=ui.modal;if(!m||m.type!=='merge') return;let docs=0;try{for(const o of m.items) if(o.key!==m.keep){const j=await api('/api/items/rename',{dry:true,from:{desc:o.desc,spec:o.spec,unit:o.unit},to:{desc:m.d.desc,spec:m.d.spec,unit:m.d.unit}});docs+=j.docs||0}m.docs=docs}catch(e){m.docs=null}if(ui.modal===m) render()}
+A.mgKeep=d=>{const m=ui.modal;const o=m.items.find(x=>x.key===d.k);if(!o) return;m.keep=o.key;m.d={desc:o.desc,spec:o.spec||'',unit:o.unit||''};m.docs=null;render();mgCount()};
+{const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(!m||m.type!=='merge') return prev.apply(this,arguments);const d=m.d;const units=[...new Set(m.items.map(o=>norm(o.unit)))];
+  const where=o=>[o.hq?'HQ '+fq(o.hq):'',o.sites.length?o.sites.length+' site'+(o.sites.length>1?'s':''):'',o.dem?'demand '+fq(o.dem):'',o.pos.length?o.pos.length+' PO':''].filter(Boolean).join(' · ')||'catalogue only';
+  return wrap(`Merge ${m.items.length} items into one`,`<p class="small muted">Choose the name to keep — the others are changed into it everywhere: demands, quotations, POs, receipts, challans, stock and consumption. Their stock and history come together under this one name.</p>
+   <div class="mg-list">${m.items.map(o=>`<label class="perm ${m.keep===o.key?'on':''}"><input type="radio" name="mgk" data-act="mgKeep" data-k="${esc(o.key)}" ${m.keep===o.key?'checked':''}><span><b>${esc(o.desc)}</b>${o.spec?' · '+esc(o.spec):''} <span class="chip plain xs">${esc(o.unit||'—')}</span><small>${esc(catName(o.cat))} · ${esc(where(o))}</small></span></label>`).join('')}</div>
+   <h3 class="h3" style="margin:12px 0 6px">Keep as</h3><div class="fields">${field('Item name *','modal.d.desc',d.desc)}${field('Specification / size','modal.d.spec',d.spec)}${field('Unit *','modal.d.unit',d.unit)}</div>
+   ${units.length>1?`<div class="notice warn">${icon('alert')}<span>These items have different units (${esc(m.items.map(o=>o.unit||'—').filter((x,i,a)=>a.indexOf(x)===i).join(', '))}). Quantities are <b>not converted</b> — they are added as they are, under <b>${esc(d.unit)}</b>. Merge only items counted in the same unit, or convert the unit first with Edit.</span></div>`:''}
+   <p class="small">${m.docs==null?'Counting the records to change…':`<b>${m.docs}</b> record${m.docs===1?'':'s'} will be changed.`}</p>`,
+   `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="mgGo" ${ui.busy?'disabled':''}>${icon('layers')} Merge into “${esc(d.desc)}”</button>`)}}
+A.mgGo=async()=>{const m=ui.modal,d=m.d;if(!String(d.desc||'').trim()) return toast('Enter the item name to keep.','err');if(!String(d.unit||'').trim()) return toast('Enter the unit.','err');
+  const to={desc:String(d.desc).trim(),spec:String(d.spec||'').trim(),unit:String(d.unit).trim()};const kept=m.items.find(o=>o.key===m.keep);let n=0;
+  const ok=await run(async()=>{for(const o of m.items){if(o.key===m.keep&&norm(o.desc)===norm(to.desc)&&norm(o.spec)===norm(to.spec)&&norm(o.unit)===norm(to.unit)) continue;const j=await api('/api/items/rename',{from:{desc:o.desc,spec:o.spec,unit:o.unit},to});n+=j.docs||0}return true});
+  if(ok){ui.sel.fi={};closeModal();toast(`${m.items.length} items merged into ${to.desc}${to.spec?' · '+to.spec:''} — ${n} record${n===1?'':'s'} changed`)}};
+Object.assign(ACT_PERM,{mgOpen:'masters_items',mgGo:'masters_items'});

@@ -218,3 +218,4 @@ html[data-theme] .stock-t .icon-btn,html .stock-t .icon-btn{width:26px;height:26
 html .stock-t td:last-child{white-space:nowrap}html .stock-t td:last-child>*{vertical-align:middle;margin:1px}
 html .stock-t th,html .stock-t td{padding-left:6px;padding-right:6px}
 html .user-card .btn.sm{padding:4px 10px;font-size:12px;min-height:0;height:auto}
+.mg-list{display:grid;gap:6px;max-height:260px;overflow:auto}.mg-list .perm small{display:block}
