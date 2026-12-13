@@ -277,6 +277,7 @@ function vSiteHome(){
     {act:'go',v:'s_incoming',ph:'receive',art:'truck',t:'Receive material',s:(inc.length?inc.length+' on the way':'Nothing on the way')+(toSend.length?' · '+toSend.length+' to send':''),n:inc.length+toSend.length},
     pm?{act:'go',v:'s_gp',ph:'issue',art:'use',t:'Gate passes',s:wait?wait+' waiting for your approval':'Material going out of the stores',n:wait}:{act:'recordUse',ph:'issue',art:'use',t:'Record material used',s:'Keep site stock correct'},
     {act:'go',v:'s_stock',ph:'stock',art:'store',t:'Site stock',s:`${stockN} item${stockN===1?'':'s'} in stock`}])}
+  ${pm&&typeof pmSetupRow==='function'?pmSetupRow(pid):''}
   ${pm?approvalsBlock(pid):''}
   ${(()=>{const sb=S.indents.filter(i=>i.projectId===pid&&amendIsOpen(i));return sb.length?`<div class="notice err">${icon('back')}<span><b>${sb.length} demand${sb.length===1?' was':'s were'} sent back to you for amendment:</b> ${sb.map(i=>`<button class="linkish docno" data-act="openIndent" data-id="${i.id}">${esc(i.no)}</button> — “${esc(i.amend.note||'')}”`).join('; ')}</span></div>`:''})()}
   ${toSend.length?`<section class="card"><div class="card-h"><h2>Material to send to other sites</h2><span class="sub">HQ asked you to transfer these</span></div><div class="list">${toSend.map(d=>dispCard(d,'from')).join('')}</div></section>`:''}
@@ -349,7 +350,7 @@ function stockBody(pid){
     <section class="card"><div class="card-h"><h2>Register entries</h2><span class="sub">Latest first</span></div>${siteLogList(pid)}</section>`;
   return `${sto}<div class="stock-acts">
     ${gp?`<button class="sa hi" data-act="gpNew" data-p="${pid}" data-s="${esc(stoSel(pid))}"><span class="sa-ph">${ART.x('use')}</span><span><b>Gate pass</b><small>Issue to contractor, site, HQ or vendor</small></span></button>`:`<button class="sa hi" data-act="siteLog" data-t="use" data-p="${pid}"><span class="sa-ph">${ART.x('use')}</span><span><b>Issue / use</b><small>Material given out at site</small></span></button>`}
-    <button class="sa" data-act="siteLog" data-t="opening" data-p="${pid}"><span class="sa-ph">${ART.x('store')}</span><span><b>Add stock</b><small>Opening or found material</small></span></button>
+    ${isPM()?`<button class="sa" data-act="openStock" data-p="${pid}"><span class="sa-ph">${ART.x('store')}</span><span><b>Add existing stock</b><small>Items already in the store — many at once or from Excel</small></span></button>`:`<button class="sa" data-act="siteLog" data-t="opening" data-p="${pid}"><span class="sa-ph">${ART.x('store')}</span><span><b>Add stock</b><small>Opening or found material</small></span></button>`}
     <button class="sa" data-act="stockCount" data-p="${pid}"><span class="sa-ph">${ART.x('clip')}</span><span><b>Physical count</b><small>Check and correct the register</small></span></button>
     <button class="sa" ${gp?`data-act="gpNew" data-dest="hq"`:`data-act="siteLog" data-t="return"`} data-p="${pid}"><span class="sa-ph">${ART.x('truck')}</span><span><b>Return to store</b><small>Send surplus back to HQ store</small></span></button>
   </div>

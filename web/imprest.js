@@ -33,7 +33,8 @@ const impOwn=d=>{const k=impKeyOf(d);return !isViewer()&&(d.by===ui.uid||impKeys
 
 /* ---------- the imprest of one holder ---------- */
 function impLedger(id){const K=impKeys(id);const has=k=>K.includes(k);const rows=[];
-  for(const f of S.sitefund.filter(f=>has(impKeyOf(f)))) rows.push({date:f.date,at:f.at||0,kind:'fund',ref:f.no,text:`Money received · ${f.mode||''}${f.ref?' '+f.ref:''}${f.note?' — '+f.note:''}`,cr:num(f.amount),dr:0,doc:f});
+  for(const f of S.sitefund.filter(f=>f.opening&&f.status!=='rejected'&&f.dir!=='none'&&has(impKeyOf(f)))){const a=fundAmt(f);rows.push({date:f.date,at:(f.at||0)-1e13,kind:'open',ref:'Opening',text:`Opening balance · ${a<0?'amount due to him (spent from his own money)':'advance already with him'}${f.note?' — '+f.note:''}${f.status==='declared'?' (to be confirmed)':''}`,cr:Math.max(a,0),dr:Math.max(-a,0),doc:f})}
+  for(const f of S.sitefund.filter(f=>!f.opening&&has(impKeyOf(f)))) rows.push({date:f.date,at:f.at||0,kind:'fund',ref:f.no,text:`Money received · ${f.mode||''}${f.ref?' '+f.ref:''}${f.note?' — '+f.note:''}`,cr:num(f.amount),dr:0,doc:f});
   for(const e of S.siteexp.filter(e=>has(impKeyOf(e))&&e.status!=='rejected')) rows.push({date:e.date,at:e.at||0,kind:'exp',ref:e.no,text:`${expHead(e.head)} · ${e.desc||''}${e.paidTo?' — '+e.paidTo:''}${e.byName&&e.by!==e.spentBy&&e.spentBy?' (entered by '+e.byName+')':''}`,cr:0,dr:num(e.amount),doc:e});
   const fromImp=(x,legacyPid)=>x.imprestOf?has(x.imprestOf):!!legacyPid&&has('pm:'+legacyPid);
   for(const c of S.cashbuys.filter(c=>!['draft','rejected','cancelled'].includes(c.status)&&c.payTerm!=='credit'&&c.paidFrom!=='hq'&&fromImp(c,(c.enteredFor||c).location==='site'?(c.enteredFor||c).projectId:''))) rows.push({date:c.date,at:c.at||0,kind:'cash',ref:c.no,text:`Cash purchase · ${c.shop||''}${c.purpose?' — '+c.purpose:''}`,cr:0,dr:num(c.total),doc:c});
@@ -41,8 +42,9 @@ function impLedger(id){const K=impKeys(id);const has=k=>K.includes(k);const rows
   for(const p of (S.hotel||[]).filter(x=>x.kind==='pay'&&x.paidFrom==='imprest'&&fromImp(x,x.projectId!=='hq'?x.projectId:''))) rows.push({date:p.date,at:p.at||0,kind:'hotel',ref:p.no,text:`Hotel · ${p.hotelName||''}`,cr:0,dr:num(p.amount),doc:p});
   rows.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.at-b.at);let bal=0;for(const r of rows){bal+=r.cr-r.dr;r.bal=Math.round(bal*100)/100}return rows}
 function impSum(id){const K=impKeys(id);const L=impLedger(id);const e=S.siteexp.filter(x=>K.includes(impKeyOf(x)));const f=S.sitefund.filter(x=>K.includes(impKeyOf(x)));
-  const recv=sum(L.filter(r=>r.kind==='fund'),r=>r.cr),spent=sum(L.filter(r=>r.kind==='exp'),r=>r.dr),other=sum(L.filter(r=>r.kind!=='fund'&&r.kind!=='exp'),r=>r.dr);
-  return {recv,spent,other,bal:recv-spent-other,tocheck:e.filter(x=>x.status==='submitted').length,query:e.filter(x=>x.status==='query').length,unack:f.filter(x=>!x.ackAt).length,
+  const recv=sum(L.filter(r=>r.kind==='fund'),r=>r.cr),spent=sum(L.filter(r=>r.kind==='exp'),r=>r.dr),other=sum(L.filter(r=>r.kind!=='fund'&&r.kind!=='exp'&&r.kind!=='open'),r=>r.dr),open=sum(L.filter(r=>r.kind==='open'),r=>r.cr-r.dr);
+  const op=f.find(x=>x.opening&&x.status!=='rejected');
+  return {recv,spent,other,open,opening:op||null,bal:open+recv-spent-other,tocheck:e.filter(x=>x.status==='submitted').length,query:e.filter(x=>x.status==='query').length,unack:f.filter(x=>!x.ackAt&&!x.opening).length,
     mrq:S.expreq.filter(r=>K.includes(impKeyOf(r))&&['pending','forwarded','approved','returned'].includes(r.status)).length,last:e.reduce((m,x)=>x.date>m?x.date:m,'')}}
 // every holder with entries or the imprest tick, for the controller
 function impAllHolders(){const ids=new Set(impPeople().filter(p=>p.imprest).map(p=>p.id));
@@ -88,7 +90,7 @@ function impRegister(id,own){const s=impSum(id);const K=impKeys(id);const tab=ui
     ${funds.map(f=>`<tr><td>${fd(f.date)}</td><td class="mono small">${esc(f.no||'')}${f.reqNo?`<small class="muted block">${esc(f.reqNo)}</small>`:''}</td><td class="small">${esc(f.mode||'')} ${esc(f.ref||'')}</td><td class="small">${esc(f.note||'')}${f.byName?`<small class="muted block">sent by ${esc(f.byName)}</small>`:''}</td><td class="num mono"><b>${expM(f.amount)}</b></td>
       <td>${f.ackAt?`<span class="chip green">Received</span><small class="muted block">${esc(f.ackByName||'')}</small>`:(meHold?`<button class="btn sm primary" data-act="expAck" data-id="${f.id}">${icon('check')} Received</button>`:'<span class="chip amber">Not confirmed yet</span>')}</td></tr>`).join('')}</tbody></table></div>`
     :`<div class="card-b">${emptyBox('','No money received yet',own?'Raise a <b>money requisition</b>; after HQ approves it the accountant sends the money and it appears here.':'')}</div>`}</section>`;
-  return kp+ack+qn+tb+body}
+  return kp+impOpenBox(id,own,s)+ack+qn+tb+body}
 
 /* ---------- Cash expenses: my imprest, or one I enter for ---------- */
 function impWhoList(){const l=[];if(impIsHolder()) l.push(ui.uid);for(const id of impLinked()) if(!l.includes(id)) l.push(id);
@@ -286,3 +288,47 @@ const cashAssigned=()=>ui.preview||cashSeeAll()||(typeof cashMaySpend==='functio
   if(ui.role==='site'&&!ui.preview&&!impIsHolder()) n=n.filter(x=>x.v!=='s_exp');
   return n.filter((x,i)=>!x.g||(n[i+1]&&!n[i+1].g))}}
 {const prev=viewAllowed;viewAllowed=function(v){if((v==='s_cash'||v==='cash')&&!cashAssigned()) return false;if(v==='s_exp'&&ui.role==='site'&&!ui.preview&&!impIsHolder()) return false;return prev.apply(this,arguments)}}
+
+/* ================= OPENING BALANCE OF AN IMPREST (9.66.0) =================
+   The first time a person uses Cash expenses (or a PM his Expense register) he is asked whether he already
+   has an advance with him, or whether money is due to him (he spent his own — negative). The expense
+   controller confirms it; then it is the first line of his ledger. */
+function impOpenBox(id,own,s){const o=s.opening;const ctl=expCtl()&&!own;
+  if(!o) return own?`<section class="card open-q"><div class="card-b"><div class="row tight" style="flex-wrap:wrap;gap:10px;align-items:center">${icon('help')}<div class="grow"><b>Starting your imprest — do you already have an advance with you, or is money due to you?</b><small class="muted block">Tell us once, so that your cash in hand starts right. The expense controller confirms it.</small></div>
+     <button class="btn primary" data-act="impOpen" data-h="${esc(id)}" data-dir="with">${icon('plus')} I have an advance</button><button class="btn" data-act="impOpen" data-h="${esc(id)}" data-dir="due">${icon('minus')} Money is due to me</button><button class="btn ghost" data-act="impOpenNone" data-h="${esc(id)}">Nothing — start at zero</button></div></div></section>`
+    :(ctl&&!id.startsWith('pm:')?`<div class="notice">${icon('help')}<span>No opening balance entered for ${esc(impName(id))}. <button class="btn sm" data-act="impOpen" data-h="${esc(id)}" data-dir="with">Enter opening balance</button></span></div>`:'');
+  if(o.dir==='none') return '';const a=fundAmt(o);
+  const txt=`Opening balance as on ${fd(o.date)}: <b>${a<0?'− ':''}${expM(Math.abs(num(o.amount)))}</b> ${a<0?'due to him':'advance with him'}${o.note?' — '+esc(o.note):''}`;
+  if(o.status==='declared') return `<div class="notice warn">${icon('alert')}<span>${txt} · <b>to be confirmed by the expense controller</b>${o.byName&&o.by!==o.holderId?' · entered by '+esc(o.byName):''}
+     ${own&&impOwn(o)?` <button class="btn sm" data-act="impOpen" data-h="${esc(id)}" data-id="${o.id}">${icon('edit')} Change</button>`:''}${ctl?` <button class="btn sm primary" data-act="impOpenConf" data-id="${o.id}" data-to="confirmed">${icon('check')} Confirm</button> <button class="btn sm" data-act="impOpen" data-h="${esc(id)}" data-id="${o.id}">${icon('edit')} Correct</button> <button class="btn sm ghost danger" data-act="impOpenConf" data-id="${o.id}" data-to="rejected">Reject</button>`:''}</span></div>`;
+  return `<div class="notice info small">${icon('check')}<span>${txt} · confirmed${o.confByName?' by '+esc(o.confByName):''}${ctl?` <button class="btn sm ghost" data-act="impOpen" data-h="${esc(id)}" data-id="${o.id}">${icon('edit')} Correct</button>`:''}</span></div>`}
+A.impOpen=d=>{const o=d.id?S.sitefund.find(x=>x.id===d.id):null;openModal({type:'impOpen',hid:d.h,id:o?o.id:null,d:{dir:o?o.dir:(d.dir||'with'),amount:o?String(o.amount||''):'',date:o?o.date:today(),note:o?o.note||'':''}})};
+A.impOpenDir=d=>{ui.modal.d.dir=d.val;render()};
+{const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(!m||m.type!=='impOpen') return prev.apply(this,arguments);const d=m.d;const me=m.hid===ui.uid||(String(m.hid).startsWith('pm:'));const nm=impName(m.hid);
+  return wrap('Opening balance'+(me?'':' · '+esc(nm)),`<p class="small muted">${me?'What you have with you on the day you start using ProcureHub for expenses.':'What '+esc(nm)+' has on the day he starts.'} Later money from HQ and expenses are added to this.</p>
+   <div class="fields"><div class="f full"><label>${me?'I have':'He has'}</label>${seg('iodir',[['with',me?'An advance with me (cash in hand)':'An advance with him (cash in hand)'],['due',me?'Money due to me — I spent my own':'Money due to him — he spent his own']],d.dir,'impOpenDir')}</div>
+    ${field('Amount (₹) *','modal.d.amount',d.amount,'inputmode="decimal"')}${field('As on date *','modal.d.date',d.date,'type="date"')}${field('Note','modal.d.note',d.note,'placeholder="e.g. advance taken from Mr. … on 1 Nov; bills with me"')}</div>
+   <p class="small">${d.dir==='due'?'Cash in hand will start <b class="t-red">negative</b> — HQ owes '+(me?'you':'him')+' this amount.':'Cash in hand will start with this amount.'}</p>`,
+   `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="impOpenSave" ${ui.busy?'disabled':''}>${icon('check')} Save</button>`)}}
+A.impOpenSave=async()=>{const m=ui.modal,d=m.d;const amt=num(d.amount);if(!(amt>0)) return toast('Enter the amount.','err');if(!d.date) return toast('Enter the date.','err');
+  const p=impPerson(m.hid);const body={dir:d.dir,amount:amt,date:d.date,note:String(d.note||'').trim()};
+  if(await run(()=>m.id?updDoc('sitefund',m.id,body):setDoc('sitefund',newId(),Object.assign({opening:true,no:'OPENING',holderId:String(m.hid).startsWith('pm:')?ui.uid:m.hid,projectId:impPlace(p)||siteProject()||'hq',at:Date.now()},body)),'Opening balance saved')) closeModal()};
+A.impOpenNone=d=>{const p=impPerson(d.h);run(()=>setDoc('sitefund',newId(),{opening:true,no:'OPENING',dir:'none',amount:0,holderId:String(d.h).startsWith('pm:')?ui.uid:d.h,projectId:impPlace(p)||siteProject()||'hq',date:today(),at:Date.now()}),'Starting at zero')};
+A.impOpenConf=d=>{const o=S.sitefund.find(x=>x.id===d.id);if(!o) return;const rej=d.to==='rejected';
+  confirmBox({title:(rej?'Reject':'Confirm')+' opening balance · '+(o.holderName||''),body:`<p>${fundAmt(o)<0?'Due to him':'Advance with him'}: <b>${expM(o.amount)}</b> as on ${fd(o.date)}</p>`,noteArea:true,note:rej?'Reason (required)':'Remark (optional)',yes:rej?'Reject':'Confirm',danger:rej,
+    onYes:async x=>{const n=String(x.noteVal||'').trim();if(rej&&!n) return toast('Write the reason.','err');if(await run(()=>updDoc('sitefund',o.id,{status:d.to,confNote:n,confAt:Date.now()}),rej?'Opening balance rejected':'Opening balance confirmed')) closeModal()}})};
+Object.assign(ACT_PERM,{impOpenConf:['site_accounts','expense_control']});
+// the PM's site Expense register asks the same
+{const prev=expRegister;expRegister=function(pid,hq){const h=prev.apply(this,arguments);if(hq||ui.role!=='site'||!isPM()||ui.preview) return h;const s=impSum(ui.uid);const box=impOpenBox(ui.uid,true,s);if(!box) return h;const k='<div class="toolbar">';const i=h.indexOf(k);return i<0?box+h:h.slice(0,i)+box+h.slice(i)}}
+// the controller's list of holders: opening to confirm
+{const prev=alerts;alerts=function(){const o=prev();if(expCtl()&&ui.role==='hq'){const n=S.sitefund.filter(f=>f.opening&&f.status==='declared');if(n.length) o.push({tone:'amber',i:'tag',t:`${n.length} opening balance${n.length>1?'s':''} to confirm`,s:n.slice(0,3).map(f=>(f.holderName||'')+' '+expM(f.amount)).join(' · '),v:'siteacc'})}return o}}
+
+/* ================= THE PROJECT MANAGER SETS UP HIS SITE (9.66.0) ================= */
+function pmSetupRow(pid){if(ui.preview&&!isAdm()) return '';const nAss=S.assets.filter(a=>a.projectId===pid&&a.active!==false);
+  return `<div class="pm-setup card"><div class="card-h"><h2>Set up your site</h2><span class="sub">what is already at ${esc(projName(pid))}</span></div><div class="card-b row tight" style="flex-wrap:wrap;gap:8px">
+   <button class="btn" data-act="openStock" data-p="${pid}">${icon('box')} Add existing store items</button>
+   <button class="btn" data-act="flAsset" data-kind="vehicle">${icon('truck')} Add vehicle / machine</button>
+   <button class="btn" data-act="flAsset" data-kind="infra">${icon('home')} Add infrastructure</button>
+   <button class="btn" data-act="flOpen">${icon('box')} Opening fuel in tank</button>
+   ${impIsHolder()?`<button class="btn" data-act="go" data-v="s_exp">${icon('tag')} Expenses${impSum(ui.uid).opening?'':' — opening advance'}</button>`:''}
+   <small class="muted">${nAss.filter(a=>a.kind==='vehicle').length} vehicles · ${nAss.filter(a=>a.kind!=='vehicle').length} infrastructure recorded</small></div></div>`}

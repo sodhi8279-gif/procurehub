@@ -285,6 +285,9 @@ func expValid(m map[string]any) error {
 // money sent to an imprest holder: the accountant (or administrator) records it against an approved requisition;
 // the holder confirms he received it
 func expFundCheck(u *User, op string, ex, patch, merged map[string]any) error {
+	if (ex != nil && ex["opening"] == true) || (ex == nil && merged != nil && merged["opening"] == true) {
+		return expOpeningCheck(u, op, ex, patch, merged)
+	}
 	if ex != nil && op == "update" && expMyKey(u, expHolderOf(ex)) {
 		ackOnly := true
 		for k := range patch {
@@ -471,4 +474,102 @@ func mrqCheck(u *User, op string, ex, patch, merged map[string]any) error {
 		return errors.New("This step is not allowed now.")
 	}
 	return nil
+}
+
+// ---------- opening balance of an imprest (9.66.0) ----------
+// When a person starts using Cash expenses he says what he already has: an advance with him (cash in hand),
+// or an amount due to him (he spent his own money — negative). Declared once by him (or whoever enters for
+// him); the expense controller confirms or rejects it. Entered by the controller, accountant or
+// administrator it is confirmed at once.
+func expOpeningCheck(u *User, op string, ex, patch, merged map[string]any) error {
+	hqSide := isAdmin(u) || expController(u) || can(u, "site_accounts")
+	if op == "delete" {
+		if isAdmin(u) || (ex != nil && str(ex, "status") == "declared" && expOwnerSide(u, ex)) {
+			return nil
+		}
+		return errors.New("A confirmed opening balance cannot be deleted.")
+	}
+	valid := func() error {
+		switch str(merged, "dir") {
+		case "none":
+			merged["amount"] = float64(0)
+		case "with", "due":
+			if _, err := expAmt(merged); err != nil {
+				return err
+			}
+		default:
+			return errors.New("Choose: advance with him, amount due to him, or nothing.")
+		}
+		if !dateRe.MatchString(str(merged, "date")) {
+			return errors.New("Enter the date.")
+		}
+		return nil
+	}
+	if ex == nil {
+		hid := str(merged, "holderId")
+		if hid == "" {
+			hid = u.ID
+		}
+		var h *User
+		if hqSide && hid != u.ID {
+			if h = st.Users[hid]; h == nil || !h.Active {
+				return errors.New("Choose the person.")
+			}
+			merged["holderId"], merged["holderName"] = h.ID, h.Name
+			merged["projectId"] = expSiteOf(h, str(merged, "projectId"))
+		} else {
+			merged["holderId"] = hid
+			var err error
+			if h, err = expNewHolder(u, merged, "holderId"); err != nil {
+				return err
+			}
+		}
+		for _, d := range st.Cols["sitefund"] {
+			if !d.Deleted && d.Data != nil && d.Data["opening"] == true && str(d.Data, "status") != "rejected" && expHolderOf(d.Data) == h.ID {
+				return errors.New("The opening balance of " + h.Name + " is already entered. Ask the expense controller to correct it.")
+			}
+		}
+		merged["status"] = "declared"
+		if hqSide {
+			merged["status"] = "confirmed"
+			merged["confBy"], merged["confByName"] = u.ID, u.Name
+		}
+		merged["by"], merged["byName"] = u.ID, u.Name
+		merged["ackAt"] = float64(time.Now().UnixMilli())
+		merged["ackBy"], merged["ackByName"] = h.ID, h.Name
+		return valid()
+	}
+	if hqSide && (u.ID != str(ex, "holderId") || isAdmin(u)) {
+		for k := range patch {
+			switch k {
+			case "status", "confNote", "confBy", "confByName", "confAt", "amount", "dir", "date", "note", "at":
+			default:
+				return errors.New("Not allowed.")
+			}
+		}
+		if s := str(merged, "status"); s != "declared" && s != "confirmed" && s != "rejected" {
+			return errors.New("Not allowed.")
+		}
+		if str(merged, "status") == "rejected" && strings.TrimSpace(str(merged, "confNote")) == "" {
+			return errors.New("Write the reason for the holder.")
+		}
+		if str(merged, "status") != str(ex, "status") {
+			merged["confBy"], merged["confByName"] = u.ID, u.Name
+		}
+		return valid()
+	}
+	if !expOwnerSide(u, ex) {
+		return errors.New("Not allowed.")
+	}
+	if str(ex, "status") != "declared" {
+		return errors.New("The expense controller has already confirmed this; ask him to correct it.")
+	}
+	for k := range patch {
+		switch k {
+		case "amount", "dir", "date", "note", "at":
+		default:
+			return errors.New("Not allowed.")
+		}
+	}
+	return valid()
 }

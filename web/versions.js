@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.66.0':'Project manager: Set up your site on his home page — add existing store items (many / from Excel), vehicles, infrastructure, opening fuel; he always keeps vehicles & infrastructure. Expenses: opening balance — the first time, each imprest holder says whether he already has an advance or money is due to him (negative); the expense controller confirms it',
   '9.65.0':'Company assets: one page with everything the company has — material in the HQ store and every site / factory store, infrastructure and vehicles — shown all at once with quantity and store; narrows as you type (item, size, category, store, site, number); filter by kind or place; download',
   '9.64.0':'Cash purchases: goods go into stock at once — and when the gate takes them in against the cash purchase, into the store of that gate (factory, HQ or site); the approver only reviews afterwards: Approve (closes it, no Final step) or Ask for explanation, which the purchaser answers with Give explanation',
   '9.63.0':'Gate register: the administrator moves an inward or outward entry to another site (Change site in the entry): the gate it belongs to, and for an outward entry the site it goes to; same number, the move and reason noted on it',

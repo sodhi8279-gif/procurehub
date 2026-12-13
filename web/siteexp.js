@@ -25,18 +25,20 @@ Object.assign(ACT_PERM,{advPay:'site_accounts',advReject:'site_accounts',expFund
 /* ---------- the ledger of a site ---------- */
 let expCashBuys=function(pid){return S.cashbuys.filter(c=>{const o=c.enteredFor||c;return o.location==='site'&&o.projectId===pid}).filter(c=>!['draft','rejected','cancelled'].includes(c.status)&&c.payTerm!=='credit')}
 function expLedger(pid){const rows=[];
-  for(const f of S.sitefund.filter(f=>f.projectId===pid)) rows.push({date:f.date,at:f.at||0,kind:'fund',ref:f.no,text:`Money from HQ · ${f.mode||''}${f.ref?' '+f.ref:''}${f.note?' — '+f.note:''}`,cr:num(f.amount),dr:0,doc:f});
+  for(const f of S.sitefund.filter(f=>f.projectId===pid&&!f.opening)) rows.push({date:f.date,at:f.at||0,kind:'fund',ref:f.no,text:`Money from HQ · ${f.mode||''}${f.ref?' '+f.ref:''}${f.note?' — '+f.note:''}`,cr:num(f.amount),dr:0,doc:f});
+  for(const f of S.sitefund.filter(f=>f.projectId===pid&&f.opening&&f.status!=='rejected'&&f.dir!=='none')){const a=fundAmt(f);rows.push({date:f.date,at:f.at||0,kind:'open',ref:'Opening',text:`Opening balance · ${a<0?'amount due to '+(f.holderName||'him'):'advance with '+(f.holderName||'him')}${f.note?' — '+f.note:''}${f.status==='declared'?' (to be confirmed)':''}`,cr:Math.max(a,0),dr:Math.max(-a,0),doc:f})}
   for(const e of S.siteexp.filter(e=>e.projectId===pid&&e.status!=='rejected')) rows.push({date:e.date,at:e.at||0,kind:'exp',ref:e.no,text:`${expHead(e.head)} · ${e.desc||''}${e.paidTo?' — '+e.paidTo:''}`,cr:0,dr:num(e.amount),doc:e});
   for(const c of expCashBuys(pid)) rows.push({date:c.date,at:c.at||0,kind:'cash',ref:c.no,text:`Cash purchase · ${c.shop||''}${c.purpose?' — '+c.purpose:''}`,cr:0,dr:num(c.total),doc:c});
   rows.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.at-b.at);let bal=0;for(const r of rows){bal+=r.cr-r.dr;r.bal=Math.round(bal*100)/100}return rows}
-function expSum(pid){const f=S.sitefund.filter(x=>x.projectId===pid),e=S.siteexp.filter(x=>x.projectId===pid);const recv=sum(f,x=>num(x.amount)),spent=sum(e.filter(x=>x.status!=='rejected'),x=>num(x.amount)),cash=sum(expCashBuys(pid),c=>num(c.total));
-  return {recv,spent,cash,bal:recv-spent-cash,tocheck:e.filter(x=>x.status==='submitted').length,query:e.filter(x=>x.status==='query').length,unack:f.filter(x=>!x.ackAt).length,
+const fundAmt=f=>!f.opening?num(f.amount):(f.status==='rejected'||f.dir==='none'?0:(f.dir==='due'?-1:1)*num(f.amount));
+function expSum(pid){const f0=S.sitefund.filter(x=>x.projectId===pid),f=f0.filter(x=>!x.opening),e=S.siteexp.filter(x=>x.projectId===pid);const open=sum(f0.filter(x=>x.opening),fundAmt);const recv=sum(f,x=>num(x.amount)),spent=sum(e.filter(x=>x.status!=='rejected'),x=>num(x.amount)),cash=sum(expCashBuys(pid),c=>num(c.total));
+  return {recv,spent,cash,open,bal:open+recv-spent-cash,tocheck:e.filter(x=>x.status==='submitted').length,query:e.filter(x=>x.status==='query').length,unack:f.filter(x=>!x.ackAt).length,
     last:e.reduce((m,x)=>x.date>m?x.date:m,''),verified:sum(e.filter(x=>x.status==='verified'),x=>num(x.amount))}}
 const expM=x=>money0(Math.round(num(x)));
 
 /* ---------- the register (site: own; HQ: one site) ---------- */
 function expRegister(pid,hq){const s=expSum(pid);const tab=ui.f.extab||'exp';const ex=S.siteexp.filter(e=>e.projectId===pid).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));
-  const fl=ui.f.exst||'';const list=ex.filter(e=>!fl||e.status===fl);const funds=S.sitefund.filter(f=>f.projectId===pid).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const fl=ui.f.exst||'';const list=ex.filter(e=>!fl||e.status===fl);const funds=S.sitefund.filter(f=>f.projectId===pid&&!f.opening).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const toAck=!hq?funds.filter(f=>!f.ackAt):[];
   const kp=`<div class="kpis"><div class="kpi" data-tone="green"><span class="k">Received from HQ</span><span class="v">${expM(s.recv)}</span><span class="d">${funds.length} payment${funds.length===1?'':'s'}</span></div>
     <div class="kpi" data-tone="orange"><span class="k">Expenses</span><span class="v">${expM(s.spent)}</span><span class="d">${ex.filter(e=>e.status!=='rejected').length} entries</span></div>
@@ -144,7 +146,7 @@ A.expPrint=d=>{const pid=d.p;const p=proj(pid)||{};const L=expLedger(pid);const 
 const expRows=pid=>S.siteexp.filter(e=>!pid||e.projectId===pid).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(e=>[e.no,projName(e.projectId),e.date,expHead(e.head),e.desc||'',e.paidTo||'',e.payMode||'',e.billNo||'',num(e.amount),(EXP_ST[e.status]||[e.status])[0],e.checkedByName||'',e.acctNote||'',e.byName||'']);
 const expHdr=['No.','Site','Date','Head','What for','Paid to','Paid by','Bill no.','Amount','Status','Checked by','Accountant note','Entered by'];
 A.expXlsx=d=>{const pid=d.p;const L=expLedger(pid);saveXlsx('expense-register-'+((proj(pid)||{}).code||'site')+'-'+today()+'.xlsx',[{name:'Expenses',rows:[expHdr,...expRows(pid)]},{name:'Ledger',rows:[['Date','Ref.','Particulars','Received','Spent','Balance'],...L.map(r=>[r.date,r.ref||'',r.text,r.cr||'',r.dr||'',r.bal])]},
-  {name:'Money from HQ',rows:[['No.','Date','Mode','Ref.','Note','Amount','Received by PM'],...S.sitefund.filter(f=>f.projectId===pid).map(f=>[f.no,f.date,f.mode||'',f.ref||'',f.note||'',num(f.amount),f.ackAt?(f.ackByName||'Yes'):'Not confirmed'])]}])};
+  {name:'Money from HQ',rows:[['No.','Date','Mode','Ref.','Note','Amount','Received by PM'],...S.sitefund.filter(f=>f.projectId===pid&&!f.opening).map(f=>[f.no,f.date,f.mode||'',f.ref||'',f.note||'',num(f.amount),f.ackAt?(f.ackByName||'Yes'):'Not confirmed'])]}])};
 A.expXlsxAll=()=>{const sites=S.projects.filter(p=>p.active!==false);saveXlsx('site-expenses-'+today()+'.xlsx',[{name:'Summary',rows:[['Site','Code','Received','Expenses','Cash purchases','Cash in hand','To check'],...sites.map(p=>{const s=expSum(p.id);return [p.name,p.code,s.recv,s.spent,s.cash,Math.round(s.bal*100)/100,s.tocheck]}).filter(r=>r[2]||r[3]||r[4])]},{name:'All expenses',rows:[expHdr,...expRows('')]},
   {name:'Money sent',rows:[['No.','Site','Date','Mode','Ref.','Note','Amount','Sent by','Received by PM'],...S.sitefund.map(f=>[f.no,projName(f.projectId),f.date,f.mode||'',f.ref||'',f.note||'',num(f.amount),f.byName||'',f.ackAt?(f.ackByName||'Yes'):'Not confirmed'])]}])};
 

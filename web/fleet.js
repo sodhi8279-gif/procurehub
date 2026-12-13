@@ -26,7 +26,7 @@ const FL_RIGHTS=[['slip','Issue fuel slips','Make a fuel slip for a pump, send i
 const FL_RDEF={slip:['pm','dpm','store','se'],fill:['pm','dpm','store','se'],tank:['pm','dpm','store','se'],edit:['pm','dpm'],assets:['pm','dpm'],pump:['pm','dpm'],pay:['pm','dpm']};
 const flRoles=r=>{const c=S.config&&S.config.fleetRights;return c&&Array.isArray(c[r])?c[r]:FL_RDEF[r]};
 const flMyRole=()=>{const m=ui.me||{};return m.siteHead||m.siteRole==='pm'?'pm':['dpm','store'].includes(m.siteRole)?m.siteRole:'se'};
-const flR=r=>ui.role==='site'&&((ui.preview&&isAdm()&&!isViewer())||flRoles(r).includes(flMyRole()));
+const flR=r=>ui.role==='site'&&((ui.preview&&isAdm()&&!isViewer())||(r==='assets'&&flMyRole()==='pm')||flRoles(r).includes(flMyRole()));
 const flCan={view:()=>ui.role==='site'||['fleet_view','fleet_edit','fuel','fleet_pay'].some(can),edit:()=>ui.role==='site'?flR('assets'):can('fleet_edit'),
   fuel:()=>ui.role==='site'?flR('slip')||flR('tank')||flR('fill'):can('fuel')||can('fleet_edit'),slip:()=>ui.role==='site'?flR('slip'):can('fuel')||can('fleet_edit'),
   tank:()=>ui.role==='site'?flR('tank'):can('fuel')||can('fleet_edit'),fill:()=>ui.role==='site'?flR('fill'):can('fuel')||can('fleet_edit'),

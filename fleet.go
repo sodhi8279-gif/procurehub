@@ -189,6 +189,9 @@ func siteRoleKey(u *User) string {
 }
 
 func fleetRight(u *User, right string) bool {
+	if right == "assets" && siteRoleKey(u) == "pm" { // 9.66.0: the project manager always adds vehicles and infrastructure
+		return true
+	}
 	roles := fleetRightDefaults[right]
 	if cfg := docData("config", "main"); cfg != nil {
 		if fr, ok := cfg["fleetRights"].(map[string]any); ok {
