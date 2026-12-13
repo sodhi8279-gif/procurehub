@@ -219,3 +219,12 @@ html .stock-t td:last-child{white-space:nowrap}html .stock-t td:last-child>*{ver
 html .stock-t th,html .stock-t td{padding-left:6px;padding-right:6px}
 html .user-card .btn.sm{padding:4px 10px;font-size:12px;min-height:0;height:auto}
 .mg-list{display:grid;gap:6px;max-height:260px;overflow:auto}.mg-list .perm small{display:block}
+/* settings sections fold (9.69.0) */
+section.sf>.sf-head{cursor:pointer;position:relative;user-select:none}
+section.sf.sf-closed>:not(.sf-head){display:none!important}
+section.sf.sf-closed>.sf-head{border-bottom:0}
+.sf-chev{display:inline-grid;place-items:center;width:28px;height:28px;margin-right:8px;border:0;border-radius:50%;background:var(--well,rgba(0,0,0,.06));color:inherit;cursor:pointer;vertical-align:middle;flex:0 0 auto;transition:transform .2s}
+.sf-chev svg{width:16px;height:16px}
+section.sf.sf-closed .sf-chev{transform:rotate(-90deg)}
+.sf-bar{display:flex;gap:8px;justify-content:flex-end;margin:0 0 10px}
+@media (prefers-reduced-motion:reduce){.sf-chev{transition:none}}
