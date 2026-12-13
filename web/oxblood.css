@@ -91,3 +91,7 @@ html[data-theme="clay"][data-pal="oxblood"],html[data-theme="clay"][data-pal="ox
 [data-pal="oxblood"][data-theme="clay"] .sh-ph{background:var(--ox-deep)}
 [data-pal="oxblood"][data-theme="clay"] .sh-empty{background:linear-gradient(rgba(238,200,170,.07) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,rgba(238,200,170,.07) 1px,transparent 1px) 0 0/28px 28px,radial-gradient(90% 120% at 85% 10%,#7E2D3B 0%,#4A101A 50%,#2C070D 100%)}
 [data-pal="oxblood"][data-theme="clay"] .cover-empty{color:#E7B9A6;background:linear-gradient(rgba(238,200,170,.07) 1px,transparent 1px) 0 0/16px 16px,linear-gradient(90deg,rgba(238,200,170,.07) 1px,transparent 1px) 0 0/16px 16px,radial-gradient(90% 120% at 85% 10%,#7E2D3B 0%,#4A101A 50%,#2C070D 100%)}
+/* 9.67.1 — the page title stays readable when cards scroll under it */
+html[data-pal="oxblood"][data-theme="clay"] .top{background:linear-gradient(180deg,rgba(74,16,26,.97),rgba(74,16,26,.92));-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid rgba(244,180,44,.35);box-shadow:0 6px 18px rgba(20,2,6,.35)}
+html[data-pal="oxblood"][data-theme="clay"] .top h1,html[data-pal="oxblood"][data-theme="clay"] .top .ttl{color:#FFF6E6;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+html[data-pal="oxblood"][data-theme="clay"] .top small,html[data-pal="oxblood"][data-theme="clay"] .top .crumb,html[data-pal="oxblood"][data-theme="clay"] .top .eyebrow{color:var(--sun)}
