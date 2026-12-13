@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.66.1':'Fits the window: the stock register (site stock, HQ store) is compact — smaller buttons, pictures and spacing — so all columns show without scrolling; people cards in Settings are compact, with name, role and rights across the card and the buttons in a row below',
   '9.66.0':'Project manager: Set up your site on his home page — add existing store items (many / from Excel), vehicles, infrastructure, opening fuel; he always keeps vehicles & infrastructure. Expenses: opening balance — the first time, each imprest holder says whether he already has an advance or money is due to him (negative); the expense controller confirms it',
   '9.65.0':'Company assets: one page with everything the company has — material in the HQ store and every site / factory store, infrastructure and vehicles — shown all at once with quantity and store; narrows as you type (item, size, category, store, site, number); filter by kind or place; download',
   '9.64.0':'Cash purchases: goods go into stock at once — and when the gate takes them in against the cash purchase, into the store of that gate (factory, HQ or site); the approver only reviews afterwards: Approve (closes it, no Final step) or Ask for explanation, which the purchaser answers with Give explanation',
