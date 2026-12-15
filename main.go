@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.72.0"
+const appVersion = "9.73.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -1483,7 +1483,7 @@ func hCounter(w http.ResponseWriter, r *http.Request, u *User) {
 		return
 	}
 	if u.Role == "hq" {
-		perm := map[string][]string{"MR": {"raise_demand"}, "RFQ": {"rfq_create"}, "PO": {"po_issue"}, "DD": {"po_issue"}, "GRN": {"store"}, "DC": {"store"}, "TR": {"store"}, "JW": {"store", "po_issue"}, "JC": {"store", "po_issue"}, "STI": {"store", "po_issue"}, "CR": {"sitestock_edit"}, "OS": {"store", "sitestock_edit"}, "RTV": {"store", "sitestock_edit", "po_issue"}, "CP": {"cash_spend"}, "FT": {"site_accounts"}, "GI": {"gate"}, "GO": {"gate"}}[strings.SplitN(req.Prefix, "-", 2)[0]]
+		perm := map[string][]string{"MR": {"raise_demand"}, "RFQ": {"rfq_create"}, "PO": {"po_issue"}, "DD": {"po_issue"}, "GRN": {"store"}, "DC": {"store"}, "TR": {"store"}, "JW": {"store", "po_issue"}, "JC": {"store", "po_issue"}, "STI": {"store", "po_issue"}, "CR": {"sitestock_edit"}, "OS": {"store", "sitestock_edit"}, "RTV": {"store", "sitestock_edit", "po_issue"}, "CP": {"cash_spend"}, "FT": {"site_accounts"}, "GI": {"gate"}, "GO": {"gate"}, "HI": {"store"}}[strings.SplitN(req.Prefix, "-", 2)[0]]
 		if perm != nil {
 			if err := need(u, perm...); err != nil {
 				fail(w, 403, err.Error())
@@ -2237,6 +2237,7 @@ func main() {
 	mux.HandleFunc("/api/me/sign", authed(hMySign))
 	mux.HandleFunc("/api/me/seen", authed(hMySeen))
 	mux.HandleFunc("/api/gate/addout", authed(hGateAddOut))
+	mux.HandleFunc("/api/gate/receive", authed(hGateReceive))
 	mux.HandleFunc("/api/items/rename", permOnly(hItemRename, "masters_items"))
 	mux.HandleFunc("/api/items/delete", adminOnly(hItemDelete))
 	mux.HandleFunc("/api/cash/scan", authed(hCashScan))

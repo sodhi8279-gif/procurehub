@@ -567,6 +567,7 @@ function storeLedger(){
   for(const x of S.dispatches){if(x.type!=='store'||x.status==='cancelled') continue;for(const l of x.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);row(k,l).ent.push({d:x.date||msDate(x.at),at:x.at||0,outQ:num(l.qty),no:x.no,what:'Sent to '+projName(x.projectId)+(l.mrNo?' · '+l.mrNo:''),disp:x.id})}}
   for(const e of S.jobwork){if(e.status==='cancelled') continue;const out=e.type==='in'&&e.source==='store',back=e.type==='return';if(!out&&!back) continue;const vn=(vend(e.vendorId)||{}).name||e.vendorName||'job worker';
     for(const l of e.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);row(k,l).ent.push(out?{d:e.date||msDate(e.at),at:e.at||0,outQ:num(l.qty),no:e.no,what:'Sent to '+vn+' for job work'}:{d:e.date||msDate(e.at),at:e.at||0,inQ:num(l.qty),no:e.no,what:'Unused material returned by '+vn})}}
+  for(const v of S.hqissues||[]){if(v.status==='cancelled') continue;for(const l of v.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);row(k,l).ent.push({d:v.date||msDate(v.at),at:v.at||0,outQ:num(l.qty),no:v.no,what:'Issued for use · '+(v.issuedTo||'')})}}
   const reserved={},forSites={};for(const x of readyToDispatch()){const k=itemKey(x.l.desc,x.l.spec,x.l.unit);reserved[k]=(reserved[k]||0)+x.pend;const m=forSites[k]||(forSites[k]={});const e=m[x.ind.projectId]||(m[x.ind.projectId]={p:x.ind.projectId,q:0,mrs:[]});e.q+=x.pend;if(!e.mrs.includes(x.ind.no)) e.mrs.push(x.ind.no)}
   const now=Date.now();
   for(const k in L){const r=L[k];r.ent.sort((a,b)=>String(a.d).localeCompare(String(b.d))||a.at-b.at);let bal=0,inQ=0,outQ=0;for(const e of r.ent){bal+=(e.inQ||0)-(e.outQ||0);e.bal=bal;inQ+=e.inQ||0;outQ+=e.outQ||0}
@@ -576,7 +577,7 @@ function storeLedger(){
     r.age=r.bal>0?age:null;const lastIn=r.ent.filter(e=>e.inQ).pop();r.lastIn=lastIn?lastIn.d:'';r.value=r.bal>0?r.bal*D.rateOf(k):0}
   return L;
 }
-const INWARD_SRC={opening:'Opening stock',nopo:'Purchased without PO',other:'Other inward',jobwork:'Finished product from job worker'};
+const INWARD_SRC={gate:'Received at the gate',opening:'Opening stock',nopo:'Purchased without PO',other:'Other inward',jobwork:'Finished product from job worker'};
 function vGrn(){
   const tab=ui.tab.store||'stock';const L=storeLedger();const items=Object.values(L).sort((a,b)=>String(a.desc).localeCompare(b.desc));
   const inStore=items.filter(r=>r.bal>1e-9);const val=sum(inStore,r=>r.value);

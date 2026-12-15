@@ -81,13 +81,13 @@ func facCheck(u *User, op, col string, ex, merged map[string]any) error {
 	}
 	if op == "delete" {
 		k := str(ex, "kind")
-		if isAdmin(u) || k == "item" || k == "hotel" || (k == "demand" && str(ex, "status") == "raised") {
+		if isAdmin(u) || k == "item" || k == "hotel" || k == "draft" || (k == "demand" && str(ex, "status") == "raised") {
 			return nil
 		}
 		return errors.New("Cancel it instead; it stays in the record.")
 	}
 	k := str(merged, "kind")
-	valid := map[string][]string{"mess": {"item", "demand", "buy", "count"}, "hotel": {"hotel", "stay", "pay"}}[col]
+	valid := map[string][]string{"mess": {"item", "demand", "buy", "count", "draft"}, "hotel": {"hotel", "stay", "pay"}}[col]
 	ok := false
 	for _, v := range valid {
 		ok = ok || v == k
