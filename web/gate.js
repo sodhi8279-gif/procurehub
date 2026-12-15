@@ -323,3 +323,29 @@ const gateFileLink=f=>/\.pdf$/i.test(f)?`<a class="chip plain" href="/files/${es
   if(isAdm()&&!(typeof isRO==='function'&&isRO())) h=h.replace(`<button class="btn" data-act="gateSlip" data-id="${g.id}">`,`<button class="btn" data-act="gateDocs" data-id="${g.id}">${icon('ul')} Add documents</button><button class="btn" data-act="gateSlip" data-id="${g.id}">`);
   return h}}
 Object.assign(ACT_PERM,{gateDocs:'__admin',gateDocsSave:'__admin'});
+
+/* ---------- the administrator corrects date, time and quantities of a saved gate entry (9.71.0) ----------
+   For any entry, even one taken into store or cancelled. Gate quantities are the register's record only;
+   store stock comes from the GRN / store challan, so it is not changed here. Every correction is kept. */
+A.gateEdit=d=>{const g=S.gate.find(x=>x.id===d.id);if(!g) return;openModal({type:'gateEdit',id:g.id,d:{date:g.date||'',time:g.time||'',note:'',lines:(g.lines||[]).map(l=>({qty:String(num(l.qty))}))}})};
+{const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(!m||m.type!=='gateEdit') return prev.apply(this,arguments);const g=S.gate.find(x=>x.id===m.id);if(!g) return prev.apply(this,arguments);const d=m.d;
+  return wrap(`Correct entry · ${esc(g.no)}`,`<p class="small muted">${g.dir==='in'?'Inward':'Outward'} · ${esc(g.party||'')}${g.status==='cancelled'?' · <b>cancelled entry</b>':''}. This corrects the gate register only — store stock comes from the GRN / store challan and does not change here.</p>
+   <div class="fields">${field('Date *','modal.d.date',d.date,'type="date"')}${field('Time','modal.d.time',d.time,'type="time"')}</div>
+   <div class="tw" style="margin-top:8px"><table class="t"><thead><tr><th>#</th><th>Item</th><th>Unit</th><th class="num">Was</th><th class="num">Qty</th></tr></thead><tbody>
+   ${(g.lines||[]).map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.desc)}${l.spec?` <small class="muted">${esc(l.spec)}</small>`:''}</td><td>${esc(l.unit||'')}</td><td class="num muted">${fq(num(l.qty))}</td><td class="num"><input class="inp sm num" style="max-width:110px" inputmode="decimal" id="ge-q-${i}" data-bind="modal.d.lines.${i}.qty" value="${esc(d.lines[i].qty)}" aria-label="Quantity of ${esc(l.desc)}"></td></tr>`).join('')}</tbody></table></div>
+   <div class="fields"><div class="f full"><label for="f-modal-d-note">Reason *</label><textarea class="inp" id="f-modal-d-note" data-bind="modal.d.note" rows="2" placeholder="e.g. challan showed 100 bags, 98 actually came">${esc(d.note||'')}</textarea></div></div>`,
+   `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="gateEditSave" ${ui.busy?'disabled':''}>${icon('check')} Save correction</button>`)}}
+A.gateEditSave=async()=>{const m=ui.modal,d=m.d;const g=S.gate.find(x=>x.id===m.id);if(!g) return;const note=String(d.note||'').trim();
+  if(!d.date) return toast('Enter the date.','err');
+  const lines=(g.lines||[]).map((l,i)=>Object.assign({},l,{qty:num(d.lines[i].qty)}));const bad=lines.find(l=>!(l.qty>0));if(bad) return toast('Enter the quantity of '+bad.desc+'.','err');
+  const ch=[];if(d.date!==(g.date||'')) ch.push(`date ${fd(g.date)} → ${fd(d.date)}`);if((d.time||'')!==(g.time||'')) ch.push(`time ${g.time||'—'} → ${d.time||'—'}`);
+  (g.lines||[]).forEach((l,i)=>{if(num(l.qty)!==lines[i].qty) ch.push(`${l.desc} ${fq(num(l.qty))} → ${fq(lines[i].qty)} ${l.unit||''}`.trim())});
+  if(!ch.length) return toast('Nothing changed.','err');if(!note) return toast('Give the reason for the correction.','err');
+  const e={changes:ch,note,by:ui.uid,byName:(ui.me&&ui.me.name)||'',at:Date.now()};
+  if(await run(()=>updDoc('gate',g.id,{date:d.date,time:d.time||'',lines,edits:[...(g.edits||[]),e]}),`${g.no} corrected`)){ui.modal={type:'gateView',id:g.id};render()}};
+{const prev=gateViewModal;gateViewModal=function(m){let h=prev.apply(this,arguments);const g=S.gate.find(x=>x.id===m.id);if(!g) return h;
+  const x=g.edits||[];if(x.length){const block=`<div class="gate-edits" style="margin-top:10px"><b>Corrections</b>${x.map(e=>`<div class="small" style="margin-top:4px">${esc(e.changes.join('; '))} <small class="muted">— ${esc(e.note||'')} · by ${esc(e.byName||'')} · ${esc(fdt(e.at))}</small></div>`).join('')}</div>`;
+    const i=h.lastIndexOf('</div>',h.indexOf('<button class="btn" data-act="closeModal">Close</button>'));h=i>0?h.slice(0,i)+block+h.slice(i):h+block}
+  if(isAdm()&&!(typeof isRO==='function'&&isRO())) h=h.replace(`<button class="btn" data-act="gateDocs" data-id="${g.id}">`,`<button class="btn" data-act="gateEdit" data-id="${g.id}">${icon('edit')} Edit qty / date</button><button class="btn" data-act="gateDocs" data-id="${g.id}">`);
+  return h}}
+Object.assign(ACT_PERM,{gateEdit:'__admin',gateEditSave:'__admin'});
