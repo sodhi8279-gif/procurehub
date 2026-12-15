@@ -47,6 +47,11 @@ func gateHqCheck(u *User, op string, ex, patch, merged map[string]any) error {
 			}
 		}
 	}
+	if ex != nil && !isAdmin(u) {
+		if _, ok := patch["extraDocs"]; ok {
+			return errors.New("Only the administrator can add documents to a saved gate entry.")
+		}
+	}
 	if ex != nil && !isAdmin(u) { // 9.63.0: only the administrator moves an entry to another site
 		for _, k := range []string{"gate", "toProjectId", "moves"} {
 			if v, ok := patch[k]; ok && fmt.Sprint(v) != fmt.Sprint(ex[k]) {
@@ -55,7 +60,11 @@ func gateHqCheck(u *User, op string, ex, patch, merged map[string]any) error {
 		}
 	}
 	if ex != nil && str(ex, "status") == "cancelled" && str(merged, "status") == "cancelled" && len(patch) > 0 {
-		if _, onlyAt := patch["at"]; !onlyAt || len(patch) > 1 {
+		docsOnly := isAdmin(u) // 9.70.0: the administrator adds documents to any entry, cancelled too
+		for k := range patch {
+			docsOnly = docsOnly && (k == "extraDocs" || k == "at")
+		}
+		if _, onlyAt := patch["at"]; !docsOnly && (!onlyAt || len(patch) > 1) {
 			return errors.New("This gate entry was cancelled.")
 		}
 	}

@@ -297,3 +297,29 @@ Object.assign(ACT_PERM,{gateMove:'__admin',gateMoveSave:'__admin'});
     else if(c.location!=='site'||c.projectId!==g.gate){c.enteredFor={location:c.location,projectId:c.projectId};c.location='site';c.projectId=g.gate;c.storeId='main'}}}catch(e){}return r}}
 {const prev=cashCard;cashCard=function(c){const h=prev.apply(this,arguments);if(!c.viaGate) return h;const k='<div class="card-b">';const i=h.indexOf(k);
   return i<0?h:h.slice(0,i+k.length)+`<div class="notice ok small">${icon('truck')}<span>Taken in at the <b>${esc(gateLabel(c.viaGate.gate))}</b> gate (${esc(c.viaGate.no)}) — in the ${esc(c.viaGate.gate==='HQ'?'HQ store':gateLabel(c.viaGate.gate)+' store')}${c.enteredFor?`; it was entered for ${esc(c.enteredFor.location==='hq'?'the HQ store':projName(c.enteredFor.projectId))}`:''}.</span></div>`+h.slice(i+k.length)}}
+
+/* ---------- the administrator adds documents to a saved gate entry (9.70.0) ----------
+   Any inward or outward entry — even a cancelled one — can be given more documents later: the invoice that
+   came after the material, an e-way bill, a weighment slip, a returnable challan signed at the site, photos.
+   Each addition keeps its type, number, date, note, who added it and when; nothing already on the entry is
+   changed. */
+const GATE_XDOCS=['Tax invoice','Delivery challan','E-way bill','Weighment slip','Store challan (DC)','Returnable challan','Gate pass','Lorry receipt (LR)','Test certificate','Photo','Other'];
+A.gateDocs=d=>{const g=S.gate.find(x=>x.id===d.id);if(!g) return;openModal({type:'gateDocs',id:g.id,d:{type:'Tax invoice',no:'',date:'',note:'',files:[]}})};
+A.gateDocType=d=>{ui.modal.d.type=d.val;render()};
+{const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(!m||m.type!=='gateDocs') return prev.apply(this,arguments);const g=S.gate.find(x=>x.id===m.id);if(!g) return prev.apply(this,arguments);const d=m.d;
+  return wrap(`Add documents · ${esc(g.no)}`,`<p class="small muted">${g.dir==='in'?'Inward':'Outward'} · ${fd(g.date)} · ${esc(g.party||'')}${g.status==='cancelled'?' · <b>cancelled entry</b>':''}. What is already on the entry stays as it is; this is added to it.</p>
+   <div class="fields"><div class="f full"><label for="gd-type">Document *</label><select class="inp" id="gd-type" data-bind="modal.d.type" data-rerender="1">${GATE_XDOCS.map(t=>`<option ${d.type===t?'selected':''}>${t}</option>`).join('')}</select></div>
+    ${d.type==='Photo'?'':field('Number','modal.d.no',d.no,'placeholder="e.g. invoice no."')}${d.type==='Photo'?'':field('Date','modal.d.date',d.date,'type="date"')}
+    <div class="f full"><label>Files *</label>${photoPicker('modal.d.files',d.files,{doc:true})}</div>
+    <div class="f full"><label for="f-modal-d-note">Note</label><textarea class="inp" id="f-modal-d-note" data-bind="modal.d.note" rows="2" placeholder="e.g. invoice received from the vendor on 15 Dec">${esc(d.note||'')}</textarea></div></div>`,
+   `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="gateDocsSave" ${ui.busy||ui.uploading?'disabled':''}>${icon('check')} Add to entry</button>`)}}
+A.gateDocsSave=async()=>{const m=ui.modal,d=m.d;const g=S.gate.find(x=>x.id===m.id);if(!g) return;if(!(d.files||[]).length) return toast('Add the file — a photo or PDF of the document.','err');
+  const x={type:d.type,no:String(d.no||'').trim(),date:d.date||'',note:String(d.note||'').trim(),files:d.files,by:ui.uid,byName:(ui.me&&ui.me.name)||'',at:Date.now()};
+  if(await run(()=>updDoc('gate',g.id,{extraDocs:[...(g.extraDocs||[]),x]}),`${x.type} added to ${g.no}`)){ui.modal={type:'gateView',id:g.id};render()}};
+const gateFileLink=f=>/\.pdf$/i.test(f)?`<a class="chip plain" href="/files/${esc(f)}" target="_blank" rel="noopener">${icon('doc','xs')} PDF</a>`:`<a href="/files/${esc(f)}" target="_blank" rel="noopener"><img src="/files/${esc(f)}" alt="Document" style="height:54px;border-radius:6px"></a>`;
+{const prev=gateViewModal;gateViewModal=function(m){let h=prev.apply(this,arguments);const g=S.gate.find(x=>x.id===m.id);if(!g) return h;
+  const x=g.extraDocs||[];if(x.length){const block=`<div class="gate-xdocs" style="margin-top:10px"><b>Documents added later</b>${x.map(e=>`<div class="row tight" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><span class="chip violet plain">${esc(e.type)}</span>${e.no?`<span class="mono small">${esc(e.no)}</span>`:''}${e.date?`<span class="small">${fd(e.date)}</span>`:''}${(e.files||[]).map(gateFileLink).join('')}<small class="muted">${esc(e.note||'')}${e.note?' · ':''}added by ${esc(e.byName||'')} · ${esc(fdt(e.at))}</small></div>`).join('')}</div>`;
+    const i=h.lastIndexOf('</div>',h.indexOf('<button class="btn" data-act="closeModal">Close</button>'));h=i>0?h.slice(0,i)+block+h.slice(i):h+block}
+  if(isAdm()&&!(typeof isRO==='function'&&isRO())) h=h.replace(`<button class="btn" data-act="gateSlip" data-id="${g.id}">`,`<button class="btn" data-act="gateDocs" data-id="${g.id}">${icon('ul')} Add documents</button><button class="btn" data-act="gateSlip" data-id="${g.id}">`);
+  return h}}
+Object.assign(ACT_PERM,{gateDocs:'__admin',gateDocsSave:'__admin'});

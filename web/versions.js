@@ -138,7 +138,8 @@ const VERSION_NOTES={
   '8.7.0':'Demand items bought in cash / emergency; split a comparative item between vendors'};
 
 function verListLoad(force){if(ui.verLoading||(ui.verList&&!force)) return;ui.verLoading=true;
-  fetch('/api/update/versions',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{ui.verList=j||{versions:[]};ui.verLoading=false;render()}).catch(()=>{ui.verLoading=false})}
+  fetch('/api/update/versions',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{ui.verList=j||{versions:[
+  {v:'9.70.0',d:'15 Dec 2026',t:'Admin adds documents to a gate entry',n:['On any saved gate entry — inward or outward, open, taken in or even cancelled — the administrator now has an Add documents button.','Pick the document (tax invoice, e-way bill, weighment slip, challan, LR, test certificate, photo …), give its number and date, attach photos or PDFs and a note.','The entry shows a Documents added later list with who added each one and when. Nothing already on the entry changes; other users cannot add documents to a saved entry.']},]};ui.verLoading=false;render()}).catch(()=>{ui.verLoading=false})}
 function verCard(){if(!isAdm()) return '';verListLoad();const j=ui.verList;const vs=(j&&j.versions)||[];const others=vs.filter(v=>!v.current);
   const when=ms=>ms?fd(msDate(ms)):'';
   return `<section class="card" id="kept-versions"><div class="card-h"><h2>${icon('clock')} Go back to an earlier version</h2><span class="sub">The running version and up to ${(j&&j.keep)||5} earlier versions are kept on the server</span></div>
