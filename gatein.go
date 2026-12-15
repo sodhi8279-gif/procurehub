@@ -43,7 +43,8 @@ func hGateReceive(w http.ResponseWriter, r *http.Request, u *User) {
 			ItemKey string `json:"itemKey"`
 			Cat     string `json:"cat"`
 		} `json:"lines"`
-		Note string `json:"note"`
+		Note   string `json:"note"`
+		Legacy bool   `json:"legacy"` // marked "taken into store" before 9.73.0, never put in stock
 	}
 	if !readJSON(w, r, &q, 1<<18) {
 		return
@@ -64,7 +65,8 @@ func hGateReceive(w http.ResponseWriter, r *http.Request, u *User) {
 		fail(w, 400, "Only a live inward entry is received into the store.")
 		return
 	}
-	if fnum(g["storeAt"]) > 0 {
+	legacy := fnum(g["storeAt"]) > 0 && str(g, "recvInto") == ""
+	if fnum(g["storeAt"]) > 0 && !(q.Legacy && legacy) {
 		fail(w, 400, "This entry is already in the store.")
 		return
 	}
@@ -166,8 +168,12 @@ func hGateReceive(w http.ResponseWriter, r *http.Request, u *User) {
 	case str(g, "ddId") != "" && docData("dispatches", str(g, "ddId")) != nil:
 		x := docData("dispatches", str(g, "ddId"))
 		if s := str(x, "status"); s != "ordered" && s != "in_transit" {
-			fail(w, 400, "That vendor delivery is already received or cancelled.")
-			return
+			if !legacy {
+				fail(w, 400, "That vendor delivery is already received or cancelled.")
+				return
+			}
+			ref, mode = firstNonEmpty(str(x, "no"), gno), "direct"
+			break
 		}
 		got := map[string]float64{}
 		for _, l := range lines {
@@ -214,7 +220,13 @@ func hGateReceive(w http.ResponseWriter, r *http.Request, u *User) {
 	for k, v := range g {
 		g2[k] = v
 	}
-	g2["storeAt"], g2["storeBy"], g2["storeByName"], g2["storeRef"], g2["recvInto"] = now, u.ID, u.Name, ref, mode
+	if legacy { // keep when it was marked; record when it went into stock
+		g2["oldStoreRef"] = str(g, "storeRef")
+		g2["stockAt"], g2["stockBy"], g2["stockByName"] = now, u.ID, u.Name
+	} else {
+		g2["storeAt"], g2["storeBy"], g2["storeByName"] = now, u.ID, u.Name
+	}
+	g2["storeRef"], g2["recvInto"] = ref, mode
 	if n := strings.TrimSpace(q.Note); n != "" {
 		g2["storeNote"] = clip(n, 300)
 	}
