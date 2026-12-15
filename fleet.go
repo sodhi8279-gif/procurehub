@@ -103,7 +103,10 @@ func fleetValid(col string, m map[string]any) error {
 		if o := str(m, "own"); o != "owned" && o != "hired" {
 			return errors.New("Choose owned or hired.")
 		}
-		return fleetNum(m, "rent", "value", "openMeter", "dayRent")
+		if q, ok := m["qty"].(float64); ok && q <= 0 { // 9.72.0: quantity of an infrastructure item
+			return errors.New("Enter the quantity (1 or more).")
+		}
+		return fleetNum(m, "rent", "value", "openMeter", "dayRent", "qty")
 	case "pumps":
 		if strings.TrimSpace(str(m, "name")) == "" {
 			return errors.New("Enter the pump name.")
