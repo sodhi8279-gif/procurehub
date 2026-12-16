@@ -73,3 +73,37 @@ A.mDraftSave=async()=>{const m=ui.modal,d=m.d;if(!(d.items||[]).some(l=>String(l
 A.mDraftOpen=d=>{const x=S.mess.find(y=>y.id===d.id);if(!x) return;const dd=JSON.parse(JSON.stringify(x.d||{}));if(!Array.isArray(dd.items)||!dd.items.length) dd.items=[mLine()];if(!Array.isArray(dd.photos)) dd.photos=[];
   openModal({type:'mBuy',dem:x.dem||'',daily:!!x.daily,draftId:x.id,draftAt:x.at,d:dd})};
 A.mDraftDel=d=>{const x=S.mess.find(y=>y.id===d.id);if(x) confirmBox({title:'Delete this draft?',body:'<p>The bill you started is thrown away.</p>',yes:'Delete draft',danger:true,onYes:async()=>{await run(()=>delDoc('mess',x.id),'Draft deleted')}})};
+
+/* ---------- GST and prices (9.74.0) ----------
+   Mess bills carry GST per line (rate is before GST). Every item remembers what was paid: the Price list
+   tab shows, for the daily, weekly, monthly and emergency lists, the agreed price (if fixed with the
+   vendor), the last price paid and the one before; a new demand or bill shows the last price beside
+   each item, and a bill line warns when the rate is higher than last time. */
+const MESS_GST=[0,5,12,18,28];
+function mLineAmt(l){const tax=Math.round(num(l.qty)*num(l.rate)*100)/100;const g=Math.round(tax*num(l.gst)/100*100)/100;return {tax,g,amt:Math.round((tax+g)*100)/100}}
+function mPriceOf(pid,name){const k=norm(name);const it=mItems(pid).find(i=>norm(i.name)===k);const hist=[];
+  for(const b of mBuys(pid)) for(const l of b.items||[]) if(norm(l.name)===k&&num(l.rate)>0) hist.push({rate:num(l.rate),gst:l.gst==null?null:num(l.gst),unit:l.unit||'',date:b.date,shop:b.shop||'',no:b.no||'',at:b.at||0});
+  hist.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at-a.at));
+  // the previous price is the last one that differs in date/bill from the latest
+  return {it,agreed:it&&num(it.price)>0?num(it.price):0,gst:it&&it.gst!=null?num(it.gst):null,last:hist[0]||null,prev:hist[1]||null,hist}}
+function mPriceHint(pid,name,cur){const p=mPriceOf(pid,name);const u=p.last?p.last.unit:(p.it?p.it.unit:'');const bits=[];
+  if(p.agreed) bits.push(`agreed ${money(p.agreed)}`);
+  if(p.last) bits.push(`last ${money(p.last.rate)}${u?'/'+esc(u):''}${p.last.gst?` +${p.last.gst}% GST`:''} · ${fd(p.last.date)}${p.last.shop?' · '+esc(p.last.shop):''}`);
+  if(p.prev) bits.push(`before ${money(p.prev.rate)} (${fd(p.prev.date)})`);
+  if(!bits.length) return '';let w='';const ref=p.agreed||(p.last&&p.last.rate);
+  if(cur>0&&ref&&cur>ref+1e-9) w=` <b style="color:var(--red,#b42318)">↑ ${nf.format(Math.round((cur-ref)/ref*1000)/10)}% higher</b>`;
+  return bits.join(' · ')+w}
+function mPricesBody(pid,its){const groups=MESS_GROUPS.map(g=>[g,its.filter(i=>(i.group||'monthly')===g[0])]).filter(x=>x[1].length);
+  const row=it=>{const p=mPriceOf(pid,it.name);const ch=p.last&&p.prev&&p.prev.rate?Math.round((p.last.rate-p.prev.rate)/p.prev.rate*1000)/10:null;const g=p.gst!=null?p.gst:(p.last?p.last.gst:null);
+    return `<tr><td><b>${esc(it.name)}</b></td><td>${esc(it.unit||'')}</td><td class="num">${g==null?'<span class="muted">—</span>':g+'%'}</td><td class="num mono">${p.agreed?money(p.agreed):'<span class="muted">—</span>'}</td>
+     <td class="num mono">${p.last?`<b>${money(p.last.rate)}</b><small class="block muted">${fd(p.last.date)}${p.last.shop?' · '+esc(p.last.shop):''}</small>`:'<span class="muted">not bought yet</span>'}</td>
+     <td class="num mono">${p.prev?`${money(p.prev.rate)}<small class="block muted">${fd(p.prev.date)}${p.prev.shop?' · '+esc(p.prev.shop):''}</small>`:'<span class="muted">—</span>'}</td>
+     <td class="num">${ch==null?'':`<span class="chip ${ch>0?'red':ch<0?'green':''} plain">${ch>0?'+':''}${nf.format(ch)}%</span>`}</td><td class="num"><button class="btn sm" data-act="mItem" data-id="${it.id}" aria-label="Set price of ${esc(it.name)}">${icon('edit')}</button></td></tr>`};
+  return `<section class="card"><div class="card-h"><h2>Price list</h2><span class="sub">items on the daily, weekly, monthly and emergency lists — rate per unit before GST; last and previous price from the bills</span><div class="acts"><button class="btn sm" data-act="mPricesXlsx">${icon('dl')} Excel</button><button class="btn sm" data-act="mPricesPrint">${icon('print')} Print</button></div></div>
+   ${groups.length?`<div class="tw"><table class="t"><thead><tr><th>Item</th><th>Unit</th><th class="num">GST</th><th class="num">Agreed price</th><th class="num">Last paid</th><th class="num">Previous</th><th class="num">Change</th><th></th></tr></thead><tbody>
+    ${groups.map(([g,L])=>`<tr><th colspan="8" style="background:var(--bg2,#f3ece0);text-align:left">${esc(g[1])} list (${L.length})</th></tr>${L.map(row).join('')}`).join('')}</tbody></table></div>`
+   :`<div class="card-b">${emptyBox('','No items on the lists yet','Add items in Supply lists; their prices fill in from the bills, or set an agreed price on an item.')}</div>`}</section>`}
+const mPriceRows=pid=>{const out=[];for(const g of MESS_GROUPS) for(const it of mItems(pid).filter(i=>(i.group||'monthly')===g[0])){const p=mPriceOf(pid,it.name);out.push([g[1],it.name,it.unit||'',p.gst!=null?p.gst:(p.last?p.last.gst:''),p.agreed||'',p.last?p.last.rate:'',p.last?p.last.date:'',p.last?p.last.shop:'',p.prev?p.prev.rate:'',p.prev?p.prev.date:''])}return out};
+A.mPricesXlsx=()=>{const pid=facPid('mess');saveXlsx(`mess-price-list-${today()}.xlsx`,[{name:'Price list',rows:[['List','Item','Unit','GST %','Agreed price','Last paid','Last date','Shop','Previous price','Previous date'],...mPriceRows(pid)]}])};
+A.mPricesPrint=()=>{const pid=facPid('mess');const b='border:1px solid #bbb;padding:4px 7px;font-size:12px';const R=mPriceRows(pid);
+  printHtml('Mess price list',`<h2 style="margin:0">${esc(company())}</h2><p style="margin:2px 0 12px">${esc(facLbl(pid))} — mess price list · ${esc(fd(today()))}</p><table style="border-collapse:collapse;width:100%"><tr>${['List','Item','Unit','GST %','Agreed','Last paid','Date','Previous'].map(h=>`<th style="${b};background:#eee;text-align:left">${h}</th>`).join('')}</tr>${R.map(r=>`<tr><td style="${b}">${esc(r[0])}</td><td style="${b}">${esc(r[1])}</td><td style="${b}">${esc(r[2])}</td><td style="${b}">${r[3]===''?'':r[3]+'%'}</td><td style="${b};text-align:right">${r[4]?money(r[4]):''}</td><td style="${b};text-align:right">${r[5]?money(r[5]):''}</td><td style="${b}">${r[6]?fd(r[6]):''}</td><td style="${b};text-align:right">${r[8]?money(r[8]):''}</td></tr>`).join('')}</table>`)};
