@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -86,9 +87,17 @@ func facCheck(u *User, op, col string, ex, merged map[string]any) error {
 			return errors.New("Only the administrator can change or remove a saved bill, initial stock entry or vendor.")
 		}
 	}
+	if ex != nil && !isAdmin(u) && str(ex, "kind") == "kuse" {
+		if fmt.Sprint(ex["auth"]) != fmt.Sprint(merged["auth"]) || str(merged, "status") == "rejected" {
+			return errors.New("Only the administrator authenticates mess consumption.")
+		}
+		if ex["auth"] != nil || str(ex, "status") == "rejected" {
+			return errors.New("This consumption is already checked by the administrator.")
+		}
+	}
 	if op == "delete" {
 		k := str(ex, "kind")
-		if isAdmin(u) || k == "item" || k == "hotel" || k == "draft" || k == "util" || (k == "demand" && str(ex, "status") == "raised") {
+		if isAdmin(u) || k == "hotel" || k == "draft" || k == "util" || (k == "demand" && str(ex, "status") == "raised") {
 			return nil
 		}
 		return errors.New("Cancel it instead; it stays in the record.")

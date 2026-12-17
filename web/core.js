@@ -81,7 +81,7 @@ const ROLE_PRESETS=[
 const seeRates=()=>can('rates_view');
 const isAdm=()=>!!(ui.me&&ui.me.role==='hq'&&(ui.me.admin||ui.me.viewer));
 const isViewer=()=>!!(ui.me&&ui.me.viewer);
-function can(p){const me=ui.me;if(!me||me.role!=='hq') return false;if(me.viewer) return true;if(me.admin) return p!=='po_approve'&&p!=='consume_auth';const ps=(me.access&&me.access.perms)||[];if(ps.includes(p)) return true;if(p==='rates_view') return ['quotes_enter','compare_approve','po_issue','po_approve','reports','emergency_purchase'].some(x=>ps.includes(x));return false}
+function can(p){const me=ui.me;if(!me||me.role!=='hq') return false;if(me.viewer) return true;if(me.admin) return p!=='po_approve';const ps=(me.access&&me.access.perms)||[];if(ps.includes(p)) return true;if(p==='rates_view') return ['quotes_enter','compare_approve','po_issue','po_approve','reports','emergency_purchase'].some(x=>ps.includes(x));return false}
 const permOk=p=>p==='__admin'?isAdm():can(p);
 const VIEW_PERM={precheck:['demands_precheck','__admin'],demands:['demands_view','demands_approve'],indent:['demands_view','demands_approve','demands_precheck'],queue:['rfq_create','store','po_issue','demands_approve'],rfqs:['rfq_create','quotes_enter','compare_approve','rates_view'],rfq:['rfq_create','quotes_enter','compare_approve','rates_view'],pos:['po_issue','po_approve','rates_view','store','emergency_purchase'],po:['po_issue','po_approve','rates_view','store','emergency_purchase'],grn:['store'],dispatch:['store'],jobwork:['store','po_issue','rates_view'],sitestock:['sitestock_view','sitestock_edit'],projects:['masters_projects','sitestock_view','demands_view'],vendors:['masters_vendors','rfq_create'],items:['masters_items'],reports:['reports'],settings:['settings','__admin'],s_new:['raise_demand'],done:['raise_demand']};
 function viewAllowed(v){if(!ui.me||ui.me.role!=='hq'||ui.role!=='hq') return true;const ps=VIEW_PERM[v];return !ps||ps.some(permOk)}
@@ -291,7 +291,7 @@ function derive(){
   for(const v of S.vreturns){if(v.status==='cancelled'||v.from==='site') continue;for(const l of v.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);const s=d.stock[k]||(d.stock[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||'others',inQ:0,outQ:0});s.outQ+=num(l.qty)}}
   for(const c of S.cashbuys){if(!cashInStock(c)||c.location!=='hq') continue;const fu=cashUsedFinal(c);(c.lines||[]).forEach((l,i)=>{const k=itemKey(l.desc,l.spec,l.unit);const s=d.stock[k]||(d.stock[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||'others',inQ:0,outQ:0});s.inQ+=num(l.qty);s.outQ+=fu[i]||0})}
   // issued from the HQ store for use (9.73.0)
-  for(const v of S.hqissues||[]){if(v.status==='cancelled') continue;for(const l of v.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);const s=d.stock[k]||(d.stock[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||'others',inQ:0,outQ:0});s.outQ+=num(l.qty)}}
+  for(const v of S.hqissues||[]){if(v.status==='cancelled'||v.status==='rejected') continue;for(const l of v.lines||[]){const k=l.itemKey||itemKey(l.desc,l.spec,l.unit);const s=d.stock[k]||(d.stock[k]={itemKey:k,desc:l.desc,spec:l.spec||'',unit:l.unit,cat:l.cat||'others',inQ:0,outQ:0});s.outQ+=num(l.qty)}}
   for(const k in d.stock) d.stock[k].bal=d.stock[k].inQ-d.stock[k].outQ;
 }
 function needQty(l){return l.approvedQty!=null?num(l.approvedQty):num(l.qty)}

@@ -253,6 +253,12 @@ func hqIssueCheck(u *User, op string, ex, patch, merged map[string]any) error {
 	}
 	if ex != nil {
 		for k := range patch {
+			if isAdmin(u) && (k == "auth" || k == "status" || k == "authRemark") {
+				continue
+			}
+			if k == "auth" || (k == "status" && str(patch, "status") == "rejected") {
+				return errors.New("Only the administrator authenticates material issued for use.")
+			}
 			if k != "status" && k != "cancelNote" && k != "cancelBy" && k != "cancelAt" {
 				return errors.New("An issue cannot be changed. Cancel it and make a new one.")
 			}
