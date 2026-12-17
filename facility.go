@@ -79,6 +79,13 @@ func facCheck(u *User, op, col string, ex, merged map[string]any) error {
 	if !facUser(u, pid, col) {
 		return errors.New("You have not been given " + map[string]string{"mess": "the mess", "hotel": "guest hotels"}[col] + " at this site.")
 	}
+	// 9.76.0: a saved bill, initial stock entry or vendor is changed or removed by the administrator only
+	if ex != nil && !isAdmin(u) {
+		switch str(ex, "kind") {
+		case "buy", "kopen", "vendor":
+			return errors.New("Only the administrator can change or remove a saved bill, initial stock entry or vendor.")
+		}
+	}
 	if op == "delete" {
 		k := str(ex, "kind")
 		if isAdmin(u) || k == "item" || k == "hotel" || k == "draft" || k == "util" || (k == "demand" && str(ex, "status") == "raised") {
@@ -87,7 +94,7 @@ func facCheck(u *User, op, col string, ex, merged map[string]any) error {
 		return errors.New("Cancel it instead; it stays in the record.")
 	}
 	k := str(merged, "kind")
-	valid := map[string][]string{"mess": {"item", "demand", "buy", "count", "draft", "kopen", "kuse", "util", "lpg"}, "hotel": {"hotel", "stay", "pay"}}[col]
+	valid := map[string][]string{"mess": {"item", "demand", "buy", "count", "draft", "kopen", "kuse", "util", "lpg", "vendor"}, "hotel": {"hotel", "stay", "pay"}}[col]
 	ok := false
 	for _, v := range valid {
 		ok = ok || v == k
@@ -95,7 +102,7 @@ func facCheck(u *User, op, col string, ex, merged map[string]any) error {
 	if !ok {
 		return errors.New("Unknown entry.")
 	}
-	if k == "item" || k == "hotel" || k == "util" {
+	if k == "item" || k == "hotel" || k == "util" || k == "vendor" {
 		if strings.TrimSpace(str(merged, "name")) == "" {
 			return errors.New("Enter the name.")
 		}
