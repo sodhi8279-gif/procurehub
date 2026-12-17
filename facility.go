@@ -81,13 +81,13 @@ func facCheck(u *User, op, col string, ex, merged map[string]any) error {
 	}
 	if op == "delete" {
 		k := str(ex, "kind")
-		if isAdmin(u) || k == "item" || k == "hotel" || k == "draft" || (k == "demand" && str(ex, "status") == "raised") {
+		if isAdmin(u) || k == "item" || k == "hotel" || k == "draft" || k == "util" || (k == "demand" && str(ex, "status") == "raised") {
 			return nil
 		}
 		return errors.New("Cancel it instead; it stays in the record.")
 	}
 	k := str(merged, "kind")
-	valid := map[string][]string{"mess": {"item", "demand", "buy", "count", "draft"}, "hotel": {"hotel", "stay", "pay"}}[col]
+	valid := map[string][]string{"mess": {"item", "demand", "buy", "count", "draft", "kopen", "kuse", "util", "lpg"}, "hotel": {"hotel", "stay", "pay"}}[col]
 	ok := false
 	for _, v := range valid {
 		ok = ok || v == k
@@ -95,7 +95,7 @@ func facCheck(u *User, op, col string, ex, merged map[string]any) error {
 	if !ok {
 		return errors.New("Unknown entry.")
 	}
-	if k == "item" || k == "hotel" {
+	if k == "item" || k == "hotel" || k == "util" {
 		if strings.TrimSpace(str(merged, "name")) == "" {
 			return errors.New("Enter the name.")
 		}
@@ -108,6 +108,23 @@ func facCheck(u *User, op, col string, ex, merged map[string]any) error {
 	case "buy", "pay":
 		if a, ok := merged["amount"].(float64); !ok || a <= 0 || a > 1e8 {
 			return errors.New("Enter the amount.")
+		}
+	case "kopen", "kuse": // 9.75.0 kitchen store: initial stock and use
+		ls := subList(merged, "lines")
+		if len(ls) == 0 || len(ls) > 500 {
+			return errors.New("Add the items.")
+		}
+		for _, l := range ls {
+			if strings.TrimSpace(str(l, "name")) == "" {
+				return errors.New("Every line needs the item.")
+			}
+			if q, ok := l["qty"].(float64); !ok || q < 0 || q > 1e7 {
+				return errors.New("Enter the quantity of " + str(l, "name") + ".")
+			}
+		}
+	case "lpg":
+		if n, ok := merged["n"].(float64); !ok || n <= 0 || n > 1000 {
+			return errors.New("Enter the number of cylinders.")
 		}
 	case "stay":
 		if strings.TrimSpace(str(merged, "guest")) == "" || str(merged, "hotelId") == "" {
