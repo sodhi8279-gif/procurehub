@@ -139,3 +139,24 @@ A.lpgLog=d=>openModal({type:'lpgLog',d:{act:d.a,date:today(),n:'1',vendor:'',rat
 A.lpgSave=async()=>{const d=ui.modal.d;if(!(num(d.n)>0)) return toast('Enter the number of cylinders.','err');
   if(await run(()=>setDoc('mess',newId(),{kind:'lpg',projectId:facPid('mess'),act:d.act,date:d.date||today(),n:num(d.n),vendor:String(d.vendor||'').trim(),rate:num(d.rate),note:String(d.note||'').trim(),by:ui.uid,byName:(ui.me&&ui.me.name)||'',at:Date.now()}),'Saved')) closeModal()};
 A.lpgCancel=d=>{const x=S.mess.find(y=>y.id===d.id);if(x) run(()=>updDoc('mess',x.id,{status:'cancelled'}),'Cancelled')};
+
+/* ---------- daily items: quantity, rate and amount (9.75.2) ----------
+   Daily items are counted from every bill — whether entered with Today's daily items or as an ordinary
+   bill — when the bill is a daily bill or the item is on the Daily list. Each line carries its quantity,
+   rate, GST and amount; a daily bill entered only as a total keeps its total. */
+const mLineTotal=l=>num(l.amount)||Math.round(num(l.qty)*num(l.rate)*(1+num(l.gst)/100)*100)/100;
+function mDailyLines(pid,month){const daily=kDailySet(pid);const out=[];
+  for(const b of mBuys(pid)){if(String(b.date||'').slice(0,7)!==month) continue;const ls=(b.items||[]).filter(l=>b.daily||daily.has(norm(l.name)));if(!ls.length) continue;
+    const withAmt=ls.some(l=>mLineTotal(l)>0);
+    ls.forEach((l,i)=>out.push({b,name:l.name,unit:l.unit||'',qty:num(l.qty),rate:num(l.rate),gst:num(l.gst),amt:withAmt?mLineTotal(l):(b.daily&&i===0?num(b.amount):0)}))}
+  return out.sort((a,b)=>(b.b.date||'').localeCompare(a.b.date||'')||(b.b.at||0)-(a.b.at||0))}
+function mDailyBody(pid,mm){const L=mDailyLines(pid,mm);const tot=sum(L,l=>l.amt);
+  const per={};for(const l of L.slice().reverse()){const k=norm(l.name);const r=per[k]||(per[k]={name:l.name,unit:l.unit,qty:0,amt:0,valQ:0,valA:0,last:0,days:new Set()});r.qty+=l.qty;r.amt+=l.amt;if(l.rate){r.valQ+=l.qty;r.valA+=l.qty*l.rate;r.last=l.rate}r.days.add(l.b.date)}
+  const P=Object.values(per).sort((a,b)=>b.amt-a.amt);const byDay={};for(const l of L) (byDay[l.b.date]=byDay[l.b.date]||[]).push(l);
+  return `<div class="toolbar"><label class="small muted" for="mm">Month</label><input class="inp sm" type="month" id="mm" data-bind="f.mMonth" data-rerender="1" value="${esc(mm)}"><span class="spacer"></span><button class="btn primary" data-act="mDaily">${icon('plus')} Today's daily items</button></div>
+  ${L.length?`<section class="card"><div class="card-h"><h2>Daily items — ${esc(mm)}</h2><span class="sub">items on the Daily list, from every bill; rate is before GST</span><div class="acts"><b class="mono">${fM(tot)}</b></div></div><div class="tw"><table class="t"><thead><tr><th>Item</th><th class="num">Days</th><th class="num">Total qty</th><th class="num">Average rate</th><th class="num">Last rate</th><th class="num">Amount</th></tr></thead><tbody>
+    ${P.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="num">${r.days.size}</td><td class="num">${fq(Math.round(r.qty*100)/100)} ${esc(r.unit)}</td><td class="num mono">${r.valQ?money(Math.round(r.valA/r.valQ*100)/100):'—'}</td><td class="num mono">${r.last?money(r.last):'—'}</td><td class="num mono"><b>${fM(r.amt)}</b></td></tr>`).join('')}</tbody>
+    <tfoot><tr><th colspan="5">Total for the month</th><th class="num">${fM(tot)}</th></tr></tfoot></table></div></section>
+  <section class="card"><div class="card-h"><h2>Day by day</h2></div><div class="tw"><table class="t"><thead><tr><th>Date</th><th>Bill</th><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">GST</th><th class="num">Amount</th></tr></thead><tbody>
+    ${Object.keys(byDay).sort().reverse().map(d=>{const D=byDay[d];return D.map((l,i)=>`<tr><td class="nowrap">${i?'':fd(d)}</td><td class="small">${esc(l.b.no||'')}${l.b.shop?' · '+esc(l.b.shop):''}</td><td>${esc(l.name)}</td><td class="num">${fq(l.qty)} ${esc(l.unit)}</td><td class="num mono">${l.rate?money(l.rate):''}</td><td class="num">${l.gst?l.gst+'%':''}</td><td class="num mono">${l.amt?fM(l.amt):''}</td></tr>`).join('')+`<tr><td></td><td colspan="5" class="num muted small">Total ${fd(d)}</td><td class="num mono"><b>${fM(sum(D,l=>l.amt))}</b></td></tr>`}).join('')}</tbody></table></div></section>`
+  :`<section class="card"><div class="card-b">${emptyBox('','No daily items this month','Put milk, vegetables, bread … on the Daily list (Supply lists). Bills with those items — or entered with <b>Today’s daily items</b> — show here with quantity, rate and amount.')}</div></section>`}`}
