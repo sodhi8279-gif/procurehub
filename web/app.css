@@ -947,3 +947,10 @@ table.stmt td:last-child{background:var(--surface-2,rgba(0,0,0,.02))}
 .crt-en{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .crt-en.cash{border-left:4px solid #e0a020}.crt-en.emg{border-left:4px solid #d64545}
 .crt-log{margin:0;padding-left:18px}
+
+/* 9.77.1: the chosen role card must stand out in every look (clay / spatial / oxblood drew it like the others) */
+.role-c.on,html[data-theme] .role-c.on{background:color-mix(in srgb,var(--accent) 30%,var(--slab,var(--card,#fff)));color:var(--ink,#2a1a14);box-shadow:0 0 0 3px var(--accent),0 6px 16px rgba(0,0,0,.16);transform:translateY(-1px)}
+.role-c.on b,html[data-theme] .role-c.on b{color:var(--ink,#2a1a14)}
+.role-c.on small,html[data-theme] .role-c.on small{color:var(--ink-2,#4a3a32)}
+.role-c.on b::before{content:'✓';display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:800;flex:none}
+.perm small b{display:inline;font-size:inherit}

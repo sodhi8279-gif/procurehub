@@ -217,7 +217,7 @@ const impHolderUsers=except=>(ui.users||[]).filter(u=>u.active!==false&&u.id!==e
   if(u.expFor==null) u.expFor=(u.expFor||[]);if(u.forOn==null) u.forOn=(u.expFor||[]).length>0;
   let h;if(a.viewer){const keep=a.admin;a.admin=true;try{h=prev.apply(this,arguments)}finally{a.admin=keep}h=h.replace('class="role-c on" data-act="userPreset" data-k="admin"','class="role-c" data-act="userPreset" data-k="admin"')}else h=prev.apply(this,arguments);
   if(u.role==='hq'&&!(m.id&&m.id===ui.uid)){const k='data-act="userPreset" data-k="admin">';const i=h.indexOf(k);if(i>=0){const j=h.indexOf('</button>',i)+9;
-    h=h.slice(0,j)+`<button type="button" class="role-c ${a.viewer?'on':''}" data-act="userViewer"><b>${icon('eye','xs')} View only</b><small>Sees everything the administrator sees, including every site, register, report and download — but cannot enter, change, approve or delete anything</small></button>`+h.slice(j)}}
+    h=h.slice(0,j)+`<button type="button" class="role-c ${a.viewer?'on':''}" aria-pressed="${a.viewer?'true':'false'}" data-act="userViewer"><b>${icon('eye','xs')} View only</b><small>Sees everything the administrator sees, including every site, register, report and download — but cannot enter, change, approve or delete anything</small></button>`+h.slice(j)}}
   if(a.viewer) return h;
   const q=String(u.forQ||'').toLowerCase();const hs=impHolderUsers(m.id).filter(x=>!q||(x.name+' '+(x.username||'')+' '+projCode(x.projectId)).toLowerCase().includes(q));
   const box=`<fieldset class="perm-g full imp-user"><legend>Cash expenses (imprest)</legend>
