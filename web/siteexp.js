@@ -25,7 +25,7 @@ Object.assign(ACT_PERM,{advPay:'site_accounts',advReject:'site_accounts',expFund
 /* ---------- the ledger of a site ---------- */
 let expCashBuys=function(pid){return S.cashbuys.filter(c=>{const o=c.enteredFor||c;return o.location==='site'&&o.projectId===pid}).filter(c=>!['draft','rejected','cancelled'].includes(c.status)&&c.payTerm!=='credit')}
 function expLedger(pid){const rows=[];
-  for(const f of S.sitefund.filter(f=>f.projectId===pid&&!f.opening)) rows.push({date:f.date,at:f.at||0,kind:'fund',ref:f.no,text:`Money from HQ · ${f.mode||''}${f.ref?' '+f.ref:''}${f.note?' — '+f.note:''}`,cr:num(f.amount),dr:0,doc:f});
+  for(const f of S.sitefund.filter(f=>f.projectId===pid&&!f.opening)) rows.push({date:f.date,at:f.at||0,kind:'fund',ref:f.no,text:`${f.selfRecv?'Received in hand from '+(f.from||''):'Money from HQ'} · ${f.mode||''}${f.ref?' '+f.ref:''}${f.note?' — '+f.note:''}`,cr:num(f.amount),dr:0,doc:f});
   for(const f of S.sitefund.filter(f=>f.projectId===pid&&f.opening&&f.status!=='rejected'&&f.dir!=='none')){const a=fundAmt(f);rows.push({date:f.date,at:f.at||0,kind:'open',ref:'Opening',text:`Opening balance · ${a<0?'amount due to '+(f.holderName||'him'):'advance with '+(f.holderName||'him')}${f.note?' — '+f.note:''}${f.status==='declared'?' (to be confirmed)':''}`,cr:Math.max(a,0),dr:Math.max(-a,0),doc:f})}
   for(const e of S.siteexp.filter(e=>e.projectId===pid&&e.status!=='rejected')) rows.push({date:e.date,at:e.at||0,kind:'exp',ref:e.no,text:`${expHead(e.head)} · ${e.desc||''}${e.paidTo?' — '+e.paidTo:''}`,cr:0,dr:num(e.amount),doc:e});
   for(const c of expCashBuys(pid)) rows.push({date:c.date,at:c.at||0,kind:'cash',ref:c.no,text:`Cash purchase · ${c.shop||''}${c.purpose?' — '+c.purpose:''}`,cr:0,dr:num(c.total),doc:c});

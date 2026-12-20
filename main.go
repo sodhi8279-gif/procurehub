@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.77.1"
+const appVersion = "9.78.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -1478,7 +1478,7 @@ func hCounter(w http.ResponseWriter, r *http.Request, u *User) {
 		fail(w, 400, "Invalid number series.")
 		return
 	}
-	if u.Role != "hq" && req.Prefix != "MR" && req.Prefix != "CR" && req.Prefix != "RTV" && req.Prefix != "CP" && req.Prefix != "OS" && req.Prefix != "AR" && req.Prefix != "EX" && req.Prefix != "ADV" && req.Prefix != "MRQ" && req.Prefix != "MD" && req.Prefix != "MP" && req.Prefix != "HS" && req.Prefix != "HP" {
+	if u.Role != "hq" && req.Prefix != "MR" && req.Prefix != "CR" && req.Prefix != "RTV" && req.Prefix != "CP" && req.Prefix != "OS" && req.Prefix != "AR" && req.Prefix != "EX" && req.Prefix != "ADV" && req.Prefix != "MRQ" && req.Prefix != "IMR" && req.Prefix != "MD" && req.Prefix != "MP" && req.Prefix != "HS" && req.Prefix != "HP" {
 		fail(w, 403, "Not allowed.")
 		return
 	}

@@ -285,6 +285,9 @@ func expValid(m map[string]any) error {
 // money sent to an imprest holder: the accountant (or administrator) records it against an approved requisition;
 // the holder confirms he received it
 func expFundCheck(u *User, op string, ex, patch, merged map[string]any) error {
+	if (ex != nil && ex["selfRecv"] == true) || (ex == nil && merged != nil && merged["selfRecv"] == true) {
+		return expSelfRecvCheck(u, op, ex, patch, merged)
+	}
 	if (ex != nil && ex["opening"] == true) || (ex == nil && merged != nil && merged["opening"] == true) {
 		return expOpeningCheck(u, op, ex, patch, merged)
 	}
@@ -572,4 +575,85 @@ func expOpeningCheck(u *User, op string, ex, patch, merged map[string]any) error
 		}
 	}
 	return valid()
+}
+
+// ---------- money received without a requisition (9.78.0) ----------
+// A project manager or another imprest holder is sometimes handed cash directly (by a director, the
+// client, another site). He — or someone who enters for him — records it himself: it counts in his
+// imprest at once and waits for the expense controller (or the accountant / administrator) to confirm
+// it; if they reject it, it no longer counts. Once confirmed only the administrator changes or removes it.
+func expSelfRecvCheck(u *User, op string, ex, patch, merged map[string]any) error {
+	hqSide := isAdmin(u) || expController(u) || can(u, "site_accounts")
+	if op == "delete" {
+		if isAdmin(u) || (ex != nil && str(ex, "status") == "pending" && (expOwnerSide(u, ex) || str(ex, "by") == u.ID)) {
+			return nil
+		}
+		return errors.New("Checked money cannot be deleted; ask the administrator.")
+	}
+	valid := func() error {
+		if _, err := expAmt(merged); err != nil {
+			return err
+		}
+		if !dateRe.MatchString(str(merged, "date")) {
+			return errors.New("Enter the date.")
+		}
+		if strings.TrimSpace(str(merged, "from")) == "" {
+			return errors.New("Write from whom the money was received.")
+		}
+		return nil
+	}
+	if ex == nil {
+		if _, err := expNewHolder(u, merged, "holderId"); err != nil {
+			return err
+		}
+		merged["selfRecv"] = true
+		merged["status"] = "pending"
+		merged["by"], merged["byName"] = u.ID, u.Name
+		merged["ackAt"], merged["ackBy"], merged["ackByName"] = float64(time.Now().UnixMilli()), u.ID, u.Name // he has it in hand
+		for _, k := range []string{"confBy", "confByName", "confAt", "confNote", "reqId"} {
+			delete(merged, k)
+		}
+		return valid()
+	}
+	from, to := str(ex, "status"), str(merged, "status")
+	if isAdmin(u) {
+		if from != to && (to == "confirmed" || to == "rejected") {
+			if to == "rejected" && strings.TrimSpace(str(merged, "confNote")) == "" {
+				return errors.New("Write why it is rejected.")
+			}
+			merged["confBy"], merged["confByName"], merged["confAt"] = u.ID, u.Name, float64(time.Now().UnixMilli())
+		}
+		return valid()
+	}
+	if hqSide && from == "pending" && (to == "confirmed" || to == "rejected") {
+		if str(ex, "by") == u.ID || expOwnerSide(u, ex) {
+			return errors.New("Someone else confirms money you recorded yourself.")
+		}
+		for k := range patch {
+			switch k {
+			case "status", "confBy", "confByName", "confAt", "confNote", "at":
+			default:
+				return errors.New("Confirm or reject only; the holder corrects the entry.")
+			}
+		}
+		if to == "rejected" && strings.TrimSpace(str(merged, "confNote")) == "" {
+			return errors.New("Write why it is rejected.")
+		}
+		merged["confBy"], merged["confByName"], merged["confAt"] = u.ID, u.Name, float64(time.Now().UnixMilli())
+		return nil
+	}
+	if from == "pending" && to == "pending" && (expOwnerSide(u, ex) || str(ex, "by") == u.ID) {
+		for k := range patch {
+			switch k {
+			case "amount", "date", "from", "mode", "ref", "note", "photos", "at":
+			default:
+				return errors.New("Only the amount, date, from whom, mode, reference, note and photo can be changed.")
+			}
+		}
+		return valid()
+	}
+	if from != "pending" {
+		return errors.New("This money is already checked; only the administrator can change it.")
+	}
+	return errors.New("Only the holder corrects it; the expense controller confirms or rejects it.")
 }
