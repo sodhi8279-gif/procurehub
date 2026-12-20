@@ -83,7 +83,8 @@ func expLinked(u *User, h string) bool {
 
 // a login can hold an imprest: ticked "Holds an imprest", or a site's project manager / deputy
 func expHolderOK(h *User) bool {
-	return h != nil && h.Active && (h.Imprest || (expPM(h) && expHasEntries(h)))
+	// 9.78.1: a project manager always holds the imprest of his site
+	return h != nil && h.Active && (h.Imprest || expPM(h))
 }
 
 // 9.62.0: a project manager not ticked "Holds an imprest" still holds the one he already has entries in
