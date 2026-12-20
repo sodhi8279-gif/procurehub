@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.78.1"
+const appVersion = "9.79.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -2238,6 +2238,8 @@ func main() {
 	mux.HandleFunc("/api/me/seen", authed(hMySeen))
 	mux.HandleFunc("/api/gate/addout", authed(hGateAddOut))
 	mux.HandleFunc("/api/gate/receive", authed(hGateReceive))
+	mux.HandleFunc("/api/nopo/receive", authed(hNoPoReceive))
+	mux.HandleFunc("/api/nopo/decide", authed(hNoPoDecide))
 	mux.HandleFunc("/api/items/rename", permOnly(hItemRename, "masters_items"))
 	mux.HandleFunc("/api/items/delete", adminOnly(hItemDelete))
 	mux.HandleFunc("/api/cash/scan", authed(hCashScan))
