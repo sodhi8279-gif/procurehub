@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.79.0"
+const appVersion = "9.80.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -374,7 +374,7 @@ func hqOnly(h handler) http.HandlerFunc {
 func publicUser(u *User) map[string]any {
 	return map[string]any{"id": u.ID, "username": u.Username, "name": u.Name, "role": u.Role, "projectId": u.ProjectID, "active": u.Active, "created": u.Created, "phone": u.Phone, "mustChange": u.MustChange, "lastLogin": u.LastLogin, "access": u.Access, "admin": isAdmin(u),
 		"sign": u.Sign, "designation": u.Designation, "siteHead": u.SiteHead, "cashSpend": u.CashSpend, "cashLimit": u.CashLimit, "siteRole": u.SiteRole, "stores": u.Stores, "sites": u.Sites,
-		"imprest": u.Imprest, "expFor": u.ExpFor, "viewer": isViewer(u), "impSite": u.ImpSite,
+		"imprest": u.Imprest || expPM(u), "expFor": u.ExpFor, "viewer": isViewer(u), "impSite": u.ImpSite,
 		"viewAs": u.ViewBy != "", "viewByName": u.ViewByName}
 }
 
@@ -2240,6 +2240,10 @@ func main() {
 	mux.HandleFunc("/api/gate/receive", authed(hGateReceive))
 	mux.HandleFunc("/api/nopo/receive", authed(hNoPoReceive))
 	mux.HandleFunc("/api/nopo/decide", authed(hNoPoDecide))
+	mux.HandleFunc("/api/demand/close", authed(hDemandClose))
+	mux.HandleFunc("/api/demand/delete", authed(hDemandDelete))
+	mux.HandleFunc("/api/demand/bought", authed(hDemandBought))
+	mux.HandleFunc("/api/demand/accept", authed(hDemandAccept))
 	mux.HandleFunc("/api/items/rename", permOnly(hItemRename, "masters_items"))
 	mux.HandleFunc("/api/items/delete", adminOnly(hItemDelete))
 	mux.HandleFunc("/api/cash/scan", authed(hCashScan))

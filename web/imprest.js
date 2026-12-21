@@ -13,7 +13,7 @@
 const impMe=()=>ui.me||{};
 // 9.62.0: only a person assigned to expenses — ticked "Holds an imprest" — or a project manager who already has entries
 const impHasEntries=()=>{const K=[ui.uid];if(ui.role==='site'&&isPM()) K.push('pm:'+siteProject());return [...(S.sitefund||[]),...(S.siteexp||[]),...(S.expreq||[])].some(d=>K.includes(impKeyOf(d)))};
-const impIsHolder=()=>!isViewer()&&!ui.preview&&!!(impMe().imprest||(ui.role==='site'&&isPM()&&impHasEntries()));
+const impIsHolder=()=>!isViewer()&&!ui.preview&&!!(impMe().imprest||(ui.role==='site'&&isPM()));
 const impLinked=()=>isViewer()?[]:(impMe().expFor||[]);
 const impAdmAll=()=>isAdm()&&!isRO();
 const impCanUse=()=>impAdmAll()||impIsHolder()||impLinked().length>0;

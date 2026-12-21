@@ -256,7 +256,7 @@ function derive(){
   for(const x of S.dispatches){if(x.status==='cancelled') continue;
     for(const l of x.lines||[]){const k=l.indentId+'|'+l.lineId;const ik=l.itemKey||itemKey(l.desc,l.spec,l.unit);
       if(l.indentId)(d.lineDisp[k]=d.lineDisp[k]||[]).push(x);
-      if(x.status==='delivered'||x.status==='short'){if(l.indentId) d.delivered[k]=(d.delivered[k]||0)+num(l.recvQty);bump(x.projectId,x.storeId,ik,l,'recv',num(l.recvQty),x.receivedAt||0,x.receivedOn)}
+      if(x.status==='delivered'||x.status==='short'){if(l.indentId) d.delivered[k]=(d.delivered[k]||0)+num(l.recvQty);if(!x.stockAlready) bump(x.projectId,x.storeId,ik,l,'recv',num(l.recvQty),x.receivedAt||0,x.receivedOn)}
       if(x.status==='in_transit'&&l.indentId) d.transit[k]=(d.transit[k]||0)+num(l.qty);
       if(x.type==='store'){d.storeOut[ik]=(d.storeOut[ik]||0)+num(l.qty);if(l.indentId) d.storeDisp[k]=(d.storeDisp[k]||0)+num(l.qty)}
       if(x.type==='transfer'&&x.fromProjectId){if(x.status==='to_send'){const m=d.reserved[x.fromProjectId]||(d.reserved[x.fromProjectId]={});m[ik]=(m[ik]||0)+num(l.qty)}else bump(x.fromProjectId,x.fromStoreId,ik,l,'out',num(l.qty),x.shippedAt||x.at||0)}
