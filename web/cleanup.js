@@ -16,7 +16,7 @@ const CU_BUSY=['poId','poNo','rfqId','rfqNo','transferId','fromStock','boughtCas
 const cuBusy=l=>CU_BUSY.some(k=>l[k]);
 const cuDispOf=i=>S.dispatches.some(x=>x.status!=='cancelled'&&(x.lines||[]).some(l=>l.indentId===i.id));
 // items marked done by HQ
-{const prev=lineInfo;lineInfo=function(ind,l){const r=prev.apply(this,arguments);if(l&&l.hqClosed&&r.st!=='delivered'&&r.st!=='rejected') return Object.assign({},r,{st:'delivered',label:'Marked done by HQ · '+(l.hqClosed.reason||''),tone:'green',del:r.need,hqClosed:true});return r}}
+{const prev=lineInfo;lineInfo=function(ind,l){const r=prev.apply(this,arguments);if(l&&l.hqClosed&&r.st!=='delivered'&&r.st!=='rejected') return l.hqClosed.removed?Object.assign({},r,{st:'rejected',label:'Removed by '+(l.hqClosed.byName||'HQ')+' · '+(l.hqClosed.reason||''),tone:'red',hqClosed:true}):Object.assign({},r,{st:'delivered',label:'Marked done by HQ · '+(l.hqClosed.reason||''),tone:'green',del:r.need,hqClosed:true});return r}}
 
 /* ---------- present position of a demand (demand list) ---------- */
 const POS_ORDER=[['precheck','awaiting pre-check','violet'],['review','to review','amber'],['source','approved, to buy','violet'],['rfq','getting quotations','violet'],['cash','to buy in cash','amber'],['emg','emergency purchase','red'],['po','ordered','blue'],['transit','on the way','amber'],['delivered','delivered','green'],['rejected','rejected','red']];
@@ -72,3 +72,20 @@ A.cuAccept=d=>{const x=S.dispatches.find(y=>y.id===d.id);if(!x) return;const al=
   confirmBox({title:al?'Already in your store?':'Add to your store?',body:`<p class="small">${(x.lines||[]).map(l=>`${esc(l.desc)} <b>${fq(num(l.qty))}</b> ${esc(l.unit||'')}`).join(' · ')}</p><p>${al?'It is accepted but <b>not added</b> to your stock again, because it is already there (entered as initial stock).':'It is added to your store stock.'}</p>`,note:'Note (optional)',noteVal:'',yes:al?'Accept — already in store':'Accept — add to store',
     onYes:async mm=>{if(await run(()=>api('/api/demand/accept',{id:x.id,already:al,note:String((mm&&mm.noteVal)||'').trim()}),'Accepted')!==false) closeModal()}})};
 {const prev=alerts;alerts=function(){const o=prev();if(ui.role!=='site') return o;const p=siteProject();const L=S.dispatches.filter(x=>x.closeBuy&&x.status==='in_transit'&&x.projectId===p);if(L.length) o.push({tone:'amber',i:'truck',t:`${L.length} deliver${L.length>1?'ies':'y'} bought by HQ — accept ${L.length>1?'them':'it'}`,s:L.map(x=>(x.vendorName||'')+' · '+(x.poNo||'')).join(' · '),v:'s_incoming'});return o}}
+
+/* ---------- a demand shows only what is still to come; done items fold away; remove a left-out item (9.80.1) ---------- */
+const lineDone=(i,l)=>{const st=lineInfo(i,l).st;return st==='delivered'||st==='rejected'};
+const indOpenLines=i=>(i.lines||[]).filter(l=>!lineDone(i,l));
+{const prev=lineCard;lineCard=function(i,l){if((ui.view==='indent'||ui.view==='s_indent')&&!ui.f.showDone&&indOpenLines(i).length&&lineDone(i,l)) return '';let h=prev.apply(this,arguments);
+  if(ui.view==='indent'&&ui.role==='hq'&&!isViewer()&&!i.cancelled&&!lineDone(i,l)&&(isAdm()||can('po_approve')||can('po_issue')||can('demands_approve'))&&h){const btn=`<button class="btn sm ghost danger" data-act="cuRmLine" data-id="${i.id}" data-l="${l.id}">${icon('trash')} Remove item</button>`;
+    if(h.includes('<div class="line-acts">')) h=h.replace('<div class="line-acts">','<div class="line-acts">'+btn);
+    else{const k=h.indexOf('</div>',h.indexOf('class="line'));const b=`<div class="line-acts">${btn}</div>`;const j=h.lastIndexOf('</div>');h=j>0?h.slice(0,j)+b+h.slice(j):h+b}}
+  return h}}
+{const prev=vIndent;vIndent=function(){let h=prev.apply(this,arguments);const i=S.indents.find(x=>x.id===ui.param);if(!i) return h;const L=i.lines||[];const open=indOpenLines(i).length,done=L.length-open;
+  if(open&&done) h=h.replace(new RegExp('<h2>Items</h2><span class="sub">'+L.length+' lines</span>'),`<h2>Items</h2><span class="sub">${open} still to come · ${done} done${ui.f.showDone?'':' (hidden)'}</span><div class="acts"><button class="btn sm" data-act="cuShowDone">${ui.f.showDone?'Hide done items':'Show done items ('+done+')'}</button></div>`);
+  return h}}
+A.cuShowDone=()=>{ui.f.showDone=!ui.f.showDone;render()};
+A.cuRmLine=d=>{const i=S.indents.find(x=>x.id===d.id);const l=i&&(i.lines||[]).find(y=>y.id===d.l);if(!l) return;const busy=cuBusy(l);const s=lineInfo(i,l);
+  confirmBox({title:'Remove '+l.desc+'?',body:`<p>${esc(i.no)} · ${fq(needQty(l))} ${esc(l.unit||'')} · <span class="chip ${s.tone} plain">${esc(s.label)}</span></p>${busy?`<p class="small t-red">It is already on ${esc(l.poNo||l.rfqNo||'an order / transfer')}. It is closed on this demand as removed; the ${l.poNo?'PO':'order'} itself is not changed — short-close that ${l.poNo?'PO':'order'} separately if the vendor will not supply it.</p>`:'<p class="small">Nothing is ordered for it yet; it is deleted from the demand.</p>'}`,note:'Why is it removed? *',noteVal:'',yes:'Remove item',danger:true,
+    onYes:async mm=>{const r=String((mm&&mm.noteVal)||'').trim();if(!r) return toast('Write why the item is removed.','err');if(await run(()=>api('/api/demand/removeline',{id:i.id,lineId:l.id,reason:r}),l.desc+' removed')!==false) closeModal()}})};
+Object.assign(ACT_PERM,{cuRmLine:['po_approve','po_issue','demands_approve']});

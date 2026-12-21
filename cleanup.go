@@ -349,3 +349,62 @@ func hDemandAccept(w http.ResponseWriter, r *http.Request, u *User) {
 	notifyLocked()
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
+
+// remove one item still left on a demand (9.80.1). Not yet ordered: it is deleted from the demand
+// (kept as "Deleted by …"). Already on a PO / transfer: it is closed on the demand as removed; the PO or
+// transfer itself is not changed.
+func hDemandRemoveLine(w http.ResponseWriter, r *http.Request, u *User) {
+	var q struct {
+		ID     string `json:"id"`
+		LineID string `json:"lineId"`
+		Reason string `json:"reason"`
+	}
+	if !readJSON(w, r, &q, 1<<14) {
+		return
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !(isAdmin(u) || can(u, "po_approve") || can(u, "po_issue") || can(u, "demands_approve")) || isViewer(u) {
+		fail(w, 403, "Only the administrator or the purchase manager can remove an item.")
+		return
+	}
+	ind := docData("indents", q.ID)
+	if ind == nil {
+		fail(w, 404, "Demand not found.")
+		return
+	}
+	reason := clip(strings.TrimSpace(q.Reason), 300)
+	if reason == "" {
+		fail(w, 400, "Write why the item is removed.")
+		return
+	}
+	now := time.Now().UnixMilli()
+	found := false
+	var ls []any
+	for _, l := range subList(ind, "lines") {
+		l2 := shallowCopy(l)
+		if str(l, "id") == q.LineID && str(l, "status") != "rejected" && l["hqClosed"] == nil {
+			found = true
+			if lineBusy(l) {
+				l2["hqClosed"] = map[string]any{"by": u.ID, "byName": u.Name, "at": now, "reason": reason, "removed": true}
+			} else {
+				l2["status"], l2["deletedBy"], l2["deletedAt"], l2["deleteReason"] = "rejected", u.Name, now, reason
+			}
+		}
+		ls = append(ls, l2)
+	}
+	if !found {
+		fail(w, 400, "That item is already done or removed.")
+		return
+	}
+	ind2 := shallowCopy(ind)
+	ind2["lines"] = ls
+	putDocLocked("indents", q.ID, ind2)
+	st.Audit = append(st.Audit, AuditEntry{At: now, User: u.Username, Name: u.Name, Col: "indents", ID: str(ind, "no"), Op: "update", Ref: str(ind, "no"), Keys: "item removed: " + reason})
+	if err := saveLocked(); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	notifyLocked()
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
