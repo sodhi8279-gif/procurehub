@@ -76,7 +76,7 @@ function mLinesFor(pid,keys,bill){const AI=mAllItems(pid);return keys.map(k=>AI[
 A.mOrderOne=d=>A.mDemNew({items:mLinesFor(facPid('mess'),[d.k],false)});
 A.mOrderSel=()=>{const ks=Object.keys(mSel());if(!ks.length) return toast('Tick the items first.','err');A.mDemNew({items:mLinesFor(facPid('mess'),ks,false)});ui.f.msel={};render()};
 function mBillFor(keys){const pid=facPid('mess');const items=mLinesFor(pid,keys,true);const shops=[...new Set(items.map(l=>mLastVendor(pid,l.name)).filter(Boolean))];
-  openModal({type:'mBuy',dem:'',d:{date:today(),shop:shops.length===1?shops[0]:'',paidFrom:pid==='hq'?'hq':'imprest',photos:[],items:items.length?items:[mLine()],daily:false}})}
+  openModal({type:'mBuy',dem:'',d:{date:today(),shop:shops.length===1?shops[0]:'',paidFrom:facPidBase('mess')==='hq'?'hq':'imprest',photos:[],items:items.length?items:[mLine()],daily:false}})}
 A.mBuyOne=d=>mBillFor([d.k]);
 A.mBuySel=()=>{const ks=Object.keys(mSel());if(!ks.length) return toast('Tick the items first.','err');mBillFor(ks);ui.f.msel={}};
 // add item / edit item: category, unit, usual quantity, agreed price, GST, usual vendor

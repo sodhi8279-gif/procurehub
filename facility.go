@@ -56,7 +56,7 @@ func facVisible(u *User, col string, d *Doc) (bool, bool) {
 	if d.Deleted || d.Data == nil {
 		return true, true
 	}
-	pid := str(d.Data, "projectId")
+	pid := facBase(str(d.Data, "projectId"))
 	if facUser(u, pid, col) {
 		return true, true
 	}
@@ -73,6 +73,11 @@ func facCheck(u *User, op, col string, ex, merged map[string]any) error {
 	}
 	if ex != nil && str(ex, "projectId") != pid {
 		return errors.New("A record cannot move to another site.")
+	}
+	full := pid
+	pid = facBase(pid)
+	if strings.Count(full, "#") > 1 || len(full) > 120 {
+		return errors.New("Unknown mess.")
 	}
 	if _, on := facOn(pid, col); !on && !(isAdmin(u) && (pid == "hq" || docData("projects", pid) != nil)) {
 		return errors.New(map[string]string{"mess": "Mess management", "hotel": "Guest hotels"}[col] + " is not switched on for this site.")
@@ -103,7 +108,7 @@ func facCheck(u *User, op, col string, ex, merged map[string]any) error {
 		return errors.New("Cancel it instead; it stays in the record.")
 	}
 	k := str(merged, "kind")
-	valid := map[string][]string{"mess": {"item", "demand", "buy", "count", "draft", "kopen", "kuse", "util", "lpg", "vendor"}, "hotel": {"hotel", "stay", "pay"}}[col]
+	valid := map[string][]string{"mess": {"item", "demand", "buy", "count", "draft", "kopen", "kuse", "util", "lpg", "vendor", "messdef"}, "hotel": {"hotel", "stay", "pay"}}[col]
 	ok := false
 	for _, v := range valid {
 		ok = ok || v == k
@@ -111,7 +116,7 @@ func facCheck(u *User, op, col string, ex, merged map[string]any) error {
 	if !ok {
 		return errors.New("Unknown entry.")
 	}
-	if k == "item" || k == "hotel" || k == "util" || k == "vendor" {
+	if k == "item" || k == "hotel" || k == "util" || k == "vendor" || k == "messdef" {
 		if strings.TrimSpace(str(merged, "name")) == "" {
 			return errors.New("Enter the name.")
 		}
@@ -148,4 +153,13 @@ func facCheck(u *User, op, col string, ex, merged map[string]any) error {
 		}
 	}
 	return nil
+}
+
+// facBase: 9.81.0 — a site can run several messes; their records carry "<site>#<mess id>" and every
+// right follows the site.
+func facBase(pid string) string {
+	if i := strings.IndexByte(pid, '#'); i >= 0 {
+		return pid[:i]
+	}
+	return pid
 }
