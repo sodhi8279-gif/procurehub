@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.81.0"
+const appVersion = "9.82.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -878,6 +878,9 @@ func visible(u *User, col, id string, d *Doc) bool {
 	if ok, handled := facVisible(u, col, d); handled {
 		return ok
 	}
+	if ok, handled := subconVisible(u, col, d); handled {
+		return ok
+	}
 	if u.Role == "hq" {
 		if isAdmin(u) || d.Deleted || d.Data == nil {
 			return true
@@ -985,6 +988,9 @@ func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[s
 	}
 	if col == "mess" || col == "hotel" {
 		return merged, facCheck(u, op, col, ex, merged)
+	}
+	if col == "subcon" {
+		return merged, subconCheck(u, op, ex, patch, merged)
 	}
 	switch col {
 	case "indents":
@@ -1478,7 +1484,7 @@ func hCounter(w http.ResponseWriter, r *http.Request, u *User) {
 		fail(w, 400, "Invalid number series.")
 		return
 	}
-	if u.Role != "hq" && req.Prefix != "MR" && req.Prefix != "CR" && req.Prefix != "RTV" && req.Prefix != "CP" && req.Prefix != "OS" && req.Prefix != "AR" && req.Prefix != "EX" && req.Prefix != "ADV" && req.Prefix != "MRQ" && req.Prefix != "IMR" && req.Prefix != "MD" && req.Prefix != "MP" && req.Prefix != "HS" && req.Prefix != "HP" {
+	if u.Role != "hq" && req.Prefix != "MR" && req.Prefix != "CR" && req.Prefix != "RTV" && req.Prefix != "CP" && req.Prefix != "OS" && req.Prefix != "AR" && req.Prefix != "EX" && req.Prefix != "ADV" && req.Prefix != "MRQ" && req.Prefix != "IMR" && req.Prefix != "WA" && req.Prefix != "SB" && req.Prefix != "MD" && req.Prefix != "MP" && req.Prefix != "HS" && req.Prefix != "HP" {
 		fail(w, 403, "Not allowed.")
 		return
 	}
