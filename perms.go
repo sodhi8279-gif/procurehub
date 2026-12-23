@@ -161,6 +161,9 @@ func hqCheck(u *User, op, col string, ex, patch, merged map[string]any) error {
 	if col == "subcon" {
 		return subconCheck(u, op, ex, patch, merged)
 	}
+	if col == "payments" {
+		return paymentsCheck(u, op, ex, patch, merged)
+	}
 	if fleetCols[col] {
 		if isAdmin(u) {
 			if op != "delete" {

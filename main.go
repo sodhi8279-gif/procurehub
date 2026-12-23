@@ -41,7 +41,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-const appVersion = "9.83.2"
+const appVersion = "9.84.0"
 const appName = "RGS Infra ProcureHub"
 
 const appDeveloper = "SS Sodhi"
@@ -881,6 +881,9 @@ func visible(u *User, col, id string, d *Doc) bool {
 	if ok, handled := subconVisible(u, col, d); handled {
 		return ok
 	}
+	if ok, handled := paymentsVisible(u, col, d); handled {
+		return ok
+	}
 	if u.Role == "hq" {
 		if isAdmin(u) || d.Deleted || d.Data == nil {
 			return true
@@ -991,6 +994,9 @@ func siteCheck(u *User, op, col string, ex, patch, merged map[string]any) (map[s
 	}
 	if col == "subcon" {
 		return merged, subconCheck(u, op, ex, patch, merged)
+	}
+	if col == "payments" {
+		return merged, errors.New("Payments are entered at HQ.")
 	}
 	switch col {
 	case "indents":

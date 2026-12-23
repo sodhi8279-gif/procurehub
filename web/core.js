@@ -495,13 +495,15 @@ function shell(){
   const body=ready?view():`<div class="loading in"><div class="spin"></div></div>`;
   const me=ui.me||{};const alAll=ready?alerts():[];const al=alAll.filter(a=>!alSeenHas(a));ui._al=al;ui._alSeenN=alAll.length-al.length;
   const themeIc=ui.theme==='dark'?'moon':ui.theme==='light'?'sun':ui.theme==='spatial'?'layers':ui.theme==='clay'||ui.theme==='oxblood'?'box':'auto';const themeNm=({oxblood:'Oxblood · oat · sun',clay:'Clay',spatial:'Spatial (glass)',light:'Classic light',dark:'Classic dark',auto:'Classic, same as device'})[ui.theme]||'Oxblood · oat · sun';
-  return `<div class="app ${ui.role==='site'?'is-site':'is-hq'}">
+  const vt=typeof vtOn==='function'&&vtOn();
+  return `<div class="app ${ui.role==='site'?'is-site':'is-hq'}${vt?' vt':''}">
   <aside class="side ${ui.drawer?'open':''}" aria-label="Main menu">
-    ${brandBlock()}
+    ${vt?vtSide():`${brandBlock()}
     <nav class="nav">${nav}</nav>
     ${ui.isHQ&&isAdm()?`<div class="preview"><label for="f-preview">Preview a site's screens</label><select id="f-preview" data-act-change="preview"><option value="">— HQ view —</option>${S.projects.filter(p=>p.active!==false).map(p=>`<option value="${esc(p.id)}" ${ui.preview===p.id?'selected':''}>${esc(p.name||p.code)}</option>`).join('')}</select></div>`:''}
     <div class="side-user"><span class="avatar" style="--h:${hash(me.id)%360}">${esc(initials(me.name))}</span><div><b>${esc(me.name||'')}</b><small>${ui.isHQ?esc(accessSummary(me)):esc(projCode(me.projectId))}</small></div></div>
     <div class="side-ver" title="ProcureHub version running on the server">ProcureHub ${esc(ui.version||'')}<br>Developed by ${esc(DEVELOPER)}</div>
+  `}
   </aside>
   <div class="scrim" data-act="drawer"></div>
   <main class="main">

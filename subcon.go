@@ -80,7 +80,9 @@ func subconCheck(u *User, op string, ex, patch, merged map[string]any) error {
 	if docData("projects", pid) == nil {
 		return errors.New("Choose the site.")
 	}
-	if !subconWriter(u, pid) {
+	payOnly := u != nil && u.Role == "hq" && canAny(u, "payments", "site_accounts") && ex != nil && str(merged, "status") == "paid" &&
+		onlyPatch(patch, "status", "paidAt", "paidBy", "paidByName", "payRef", "payDate", "at")
+	if !subconWriter(u, pid) && !payOnly {
 		return errors.New("Only the project manager, the administrator or HQ people with sub-contract rights handle sub-contract works.")
 	}
 	kind := str(merged, "kind")
@@ -116,7 +118,7 @@ func subconCheck(u *User, op string, ex, patch, merged map[string]any) error {
 					}
 				}
 			}
-			if to == "paid" && from != "paid" && !(isAdmin(u) || can(u, "site_accounts")) {
+			if to == "paid" && from != "paid" && !(isAdmin(u) || canAny(u, "site_accounts", "payments")) {
 				return errors.New("The administrator or the accountant records the payment.")
 			}
 			return nil

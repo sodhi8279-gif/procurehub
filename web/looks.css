@@ -1,0 +1,121 @@
+/* 9.84.0: new looks and the "work areas" layout.
+   Looks sit on top of the classic light or dark base (data-theme="light" | "dark") and only change its
+   colour variables (data-look), so every page keeps working. Letters: data-font="sans" uses the bundled
+   DM Sans / Plus Jakarta Sans; without it the interface stays in Cambria (cambria.css). */
+
+/* ---------- looks ---------- */
+:root[data-look="glacier"]{
+  --bg:#F3F5F7;--surface:#FFFFFF;--surface-2:#F8FAFB;--surface-3:#EEF2F5;--line:#E1E6EB;--line-2:#CDD5DD;
+  --ink:#1E2A36;--ink-2:#4F5C69;--ink-3:#6E7A87;
+  --navy:#FFFFFF;--navy-2:#FFFFFF;--navy-3:#E3EEF7;--navy-ink:#1E2A36;--navy-ink-2:#5B6875;--navy-line:#E1E6EB;
+  --accent:#2F6FA3;--accent-2:#245A86;--accent-ink:#FFFFFF;--accent-soft:#E3EEF7;
+  --orange:#2F6FA3;--orange-2:#245A86;--orange-ink:#FFFFFF;--orange-soft:#E3EEF7;--orange-t:#245A86;
+  --green:#1E7F4E;--green-soft:#DDF2E6;--amber:#9A5B00;--amber-soft:#FBEFD6;--red:#B42318;--red-soft:#FBE4E1;--violet:#5B47C2;--violet-soft:#ECE8FB;
+  --tint-s:60%;--tint-l:95%;--r:18px;--r-sm:12px;
+  --steel:#FFFFFF;--vt-rail:#FFFFFF;--vt-rail-ink:#4A5866;--vt-on:#2F6FA3;--vt-on-ink:#FFFFFF;--vt-flag:#B42318;--vt-tint:#E3EEF7;--vt-tint-ink:#2F6FA3;--vt-shadow:0 1px 2px rgba(30,42,54,.05),0 8px 24px rgba(30,42,54,.06)}
+:root[data-look="concrete"]{
+  --bg:#E6E4DE;--surface:#F8F7F3;--surface-2:#F1EFE9;--surface-3:#E9E6DD;--line:#D7D3C9;--line-2:#C4BFB3;
+  --ink:#1D1F21;--ink-2:#4E5155;--ink-3:#6C6F73;
+  --navy:#1D1F21;--navy-2:#1D1F21;--navy-3:#33363A;--navy-ink:#ECE9E1;--navy-ink-2:#B9B5AA;--navy-line:#2E3134;
+  --accent:#1D1F21;--accent-2:#000000;--accent-ink:#F2C230;--accent-soft:#F6E7A8;
+  --orange:#F2C230;--orange-2:#DDAE1C;--orange-ink:#1D1F21;--orange-soft:#F8EBB8;--orange-t:#7A5E00;
+  --green:#1E7A48;--green-soft:#DCEFE2;--amber:#8A5A00;--amber-soft:#F6E7C4;--red:#B42318;--red-soft:#F7E0DC;--violet:#5B47C2;--violet-soft:#E8E4F7;
+  --tint-s:45%;--tint-l:93%;--r:16px;--r-sm:11px;
+  --steel:#F8F7F3;--vt-rail:#1D1F21;--vt-rail-ink:#D9D5CB;--vt-on:#F2C230;--vt-on-ink:#1D1F21;--vt-flag:#B42318;--vt-tint:#F6E3A0;--vt-tint-ink:#1D1F21;--vt-shadow:0 1px 0 rgba(0,0,0,.04),0 6px 18px rgba(29,31,33,.08)}
+:root[data-look="deodar"]{
+  --bg:#0E1915;--surface:#172821;--surface-2:#1B2E26;--surface-3:#21372D;--line:#24392F;--line-2:#31493D;
+  --ink:#E6F0EA;--ink-2:#B1C6BA;--ink-3:#8DA698;
+  --navy:#0A130F;--navy-2:#0A130F;--navy-3:#1E3329;--navy-ink:#CFE3D8;--navy-ink-2:#93AC9F;--navy-line:#1B2D25;
+  --accent:#D9A066;--accent-2:#E8B47E;--accent-ink:#10201A;--accent-soft:#33291C;
+  --orange:#D9A066;--orange-2:#E8B47E;--orange-ink:#10201A;--orange-soft:#33291C;--orange-t:#E8B47E;
+  --green:#6FCB98;--green-soft:#163325;--amber:#E6B155;--amber-soft:#33280F;--red:#F08A7E;--red-soft:#3A1C19;--violet:#B3A3F0;--violet-soft:#262043;
+  --tint-s:30%;--tint-l:18%;--r:18px;--r-sm:12px;
+  --steel:linear-gradient(180deg,#1A2D25 0%,#172821 100%);--vt-rail:#0A130F;--vt-rail-ink:#A3BAAE;--vt-on:#D9A066;--vt-on-ink:#10201A;--vt-flag:#D9534A;--vt-tint:#243F33;--vt-tint-ink:#D9A066;--vt-shadow:0 1px 0 rgba(0,0,0,.2),0 10px 30px rgba(0,0,0,.25)}
+/* the classic navy look and the maroon look keep their own colours; the layout below needs only these */
+:root{--vt-rail:var(--navy);--vt-rail-ink:var(--navy-ink);--vt-on:var(--accent);--vt-on-ink:var(--accent-ink);--vt-flag:var(--red);--vt-tint:var(--accent-soft);--vt-tint-ink:var(--accent);--vt-shadow:var(--shadow-1,0 6px 18px rgba(0,0,0,.08))}
+:root[data-theme="clay"][data-pal="oxblood"]{--vt-rail:#4A101A;--vt-rail-ink:#EFE6D3;--vt-on:#F2B33D;--vt-on-ink:#3A1A20;--vt-flag:#B42318;--vt-tint:#E7DCC5;--vt-tint-ink:#5B1622}
+:root[data-look]:not([data-look="deodar"]) body{background:var(--bg)}
+
+/* ---------- letters ---------- */
+:root[data-font="sans"]{--f-display:"Plus Jakarta Sans","DM Sans",system-ui,sans-serif;--f-body:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+:root[data-font="sans"] body,:root[data-font="sans"] body *:not(svg):not(path):not(use):not(.mono):not(code):not(kbd){font-family:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif!important}
+:root[data-font="sans"] h1,:root[data-font="sans"] h2,:root[data-font="sans"] h3,:root[data-font="sans"] .vt-h,:root[data-font="sans"] .kpi .v,:root[data-font="sans"] .vt-tile b,:root[data-font="sans"] .vt-today b{font-family:"Plus Jakarta Sans","DM Sans",system-ui,sans-serif!important}
+
+/* ---------- layout: icon rail + section menu ---------- */
+.app.vt{grid-template-columns:auto minmax(0,1fr)}
+.app.vt .side{flex-direction:row;padding:0;gap:0;width:auto;background:var(--vt-rail);color:var(--vt-rail-ink);overflow:visible}
+.vt-rail{width:88px;flex:0 0 88px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 0 12px;background:var(--vt-rail);border-right:1px solid var(--navy-line);overflow-y:auto;scrollbar-width:none}
+.vt-rail::-webkit-scrollbar{display:none}
+.vt-logo{all:unset;cursor:pointer;width:54px;height:54px;border-radius:16px;display:flex;align-items:center;justify-content:center;margin-bottom:10px;overflow:hidden;background:var(--surface)}
+.vt-logo img,.vt-logo svg{max-width:46px;max-height:46px}
+.vt-r{all:unset;box-sizing:border-box;cursor:pointer;width:76px;padding:8px 2px 7px;border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--vt-rail-ink);position:relative;text-align:center}
+.vt-r .ic{width:22px;height:22px}
+.vt-r span.l{font-size:11.5px;font-weight:600;line-height:1.15}
+.vt-r:hover{background:color-mix(in srgb,var(--vt-rail-ink) 10%,transparent)}
+.vt-r[aria-current="true"]{background:var(--vt-on);color:var(--vt-on-ink)}
+.vt-r:focus-visible,.vt-logo:focus-visible,.vt-tile:focus-visible,.vt-today:focus-visible,.vt-pg:focus-visible,.vt-s button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.vt-r .b{position:absolute;top:3px;right:9px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--vt-flag);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.vt-sp{flex:1}
+.vt-s{width:236px;flex:0 0 236px;background:var(--surface);color:var(--ink);border-right:1px solid var(--line);padding:22px 12px 14px;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;overflow-y:auto;height:100vh}
+.vt-s .vt-h{font-size:19px;font-weight:700;color:var(--ink);padding:2px 10px 12px;line-height:1.2}
+.vt-s button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:42px;padding:9px 11px;border-radius:12px;color:var(--ink-2);font-size:14.5px;font-weight:500}
+.vt-s button .ic{width:18px;height:18px;opacity:.85}
+.vt-s button:hover{background:var(--surface-3);color:var(--ink)}
+.vt-s button[aria-current="page"]{background:var(--accent-soft);color:var(--accent-2);font-weight:700}
+.vt-s .badge{margin-left:auto}
+.vt-s .preview{margin-top:auto;padding:10px}
+.vt-s .side-ver{margin-top:8px;font-size:11px;color:var(--ink-3);padding:0 10px}
+.app.vt .side .nav,.app.vt .side .navg{display:none}
+
+/* ---------- home: today cards and work-area tiles ---------- */
+.vt-home{display:flex;flex-direction:column;gap:30px;max-width:1500px}
+.vt-hello small{display:block;font-size:14px;font-weight:600;color:var(--accent)}
+.vt-hello h2{margin:6px 0 0;font-size:clamp(28px,3.2vw,42px);line-height:1.08;font-weight:800;color:var(--ink);letter-spacing:-.01em}
+.vt-sec-h{margin:0 0 14px;font-size:21px;font-weight:700;color:var(--ink)}
+.vt-todays{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.vt-today{all:unset;box-sizing:border-box;cursor:pointer;padding:18px 20px;border-radius:20px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--vt-shadow);display:flex;flex-direction:column;gap:2px;transition:transform .15s ease}
+.vt-today b{font-size:36px;font-weight:800;line-height:1.05;color:var(--ink)}
+.vt-today.hot b{color:var(--vt-flag)}
+.vt-today span{font-size:14px;font-weight:600;color:var(--ink)}
+.vt-today small{font-size:13px;color:var(--ink-3)}
+.vt-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.vt-tile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:14px;min-height:220px;padding:24px;border-radius:24px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--vt-shadow);transition:transform .18s ease,box-shadow .18s ease}
+.vt-tile:hover,.vt-today:hover{transform:translateY(-3px);box-shadow:0 18px 40px rgba(0,0,0,.12)}
+.vt-tile .vt-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.vt-tile .ico{width:56px;height:56px;border-radius:18px;background:var(--vt-tint);color:var(--vt-tint-ink);display:flex;align-items:center;justify-content:center}
+.vt-tile .ico .ic{width:28px;height:28px}
+.vt-tile .flag{padding:5px 11px;border-radius:999px;background:var(--vt-flag);color:#fff;font-size:13px;font-weight:700;white-space:nowrap}
+.vt-tile b{font-size:22px;font-weight:700;color:var(--ink);line-height:1.2}
+.vt-tile p{margin:4px 0 0;font-size:14px;line-height:1.45;color:var(--ink-2)}
+.vt-tile .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.vt-tile .chips span{font-size:12.5px;padding:5px 10px;border-radius:999px;background:var(--surface-3);color:var(--ink)}
+.vt-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.vt-pg{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;min-height:130px;padding:20px 22px;border-radius:22px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--vt-shadow);transition:transform .15s ease}
+.vt-pg:hover{transform:translateY(-2px)}
+.vt-pg .t{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.vt-pg b{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;color:var(--ink)}
+.vt-pg b .ic{width:20px;height:20px;color:var(--accent)}
+.vt-pg small{font-size:14px;line-height:1.45;color:var(--ink-2)}
+.vt-pg .badge,.vt-tile .flag{flex:none}
+.vt-old{border-top:1px solid var(--line);padding-top:22px}
+.vt-theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.vt-theme{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:16px;border:1px solid var(--line);background:var(--surface)}
+.vt-theme[aria-pressed="true"]{border:2px solid var(--accent);padding:11px}
+.vt-theme .sw{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid rgba(0,0,0,.1)}
+.vt-theme .sw i{flex:1}
+.vt-theme b{font-size:14.5px;color:var(--ink)}.vt-theme small{display:block;font-size:12.5px;color:var(--ink-3)}
+@media (prefers-reduced-motion:reduce){.vt-tile,.vt-today,.vt-pg{transition:none}.vt-tile:hover,.vt-today:hover,.vt-pg:hover{transform:none}}
+
+/* tablets: section menu narrower */
+@media (min-width:761px) and (max-width:1180px){.vt-s{width:208px;flex-basis:208px}.vt-tiles{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}}
+/* phones: the side becomes the drawer, rail and section menu side by side */
+@media (max-width:760px){
+  .app.vt{grid-template-columns:minmax(0,1fr)}
+  .app.vt .side{width:auto;max-width:94vw}
+  .vt-s{height:auto;width:min(236px,64vw);flex-basis:auto}
+  .vt-rail{height:auto}
+  .vt-tile{min-height:0}
+}
+/* maroon look: page headings sit on the maroon ground */
+:root[data-pal="oxblood"] .vt-hello h2,:root[data-pal="oxblood"] .vt-sec-h{color:#FFF3E2}
+:root[data-pal="oxblood"] .vt-hello small{color:#F2B33D}

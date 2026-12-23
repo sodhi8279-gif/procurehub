@@ -14,13 +14,14 @@
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="preload" href="/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/barlow-semi-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<script>try{var t=localStorage.getItem("ph-theme")||"oxblood";if(t==="oxblood"){document.documentElement.dataset.theme="clay";document.documentElement.dataset.pal="oxblood"}else if(t!=="auto")document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="clay";document.documentElement.dataset.pal="oxblood"}</script>
+<script>(function(){var L={glacier:["light","","glacier","sans"],oxblood:["clay","oxblood","",""],navy:["light","","",""],concrete:["light","","concrete","sans"],deodar:["dark","","deodar","sans"]};var h=document.documentElement,k="glacier",f="";try{k=localStorage.getItem("ph-look")||"glacier";f=localStorage.getItem("ph-font")||""}catch(e){}var x=L[k]||L.glacier;h.dataset.theme=x[0];if(x[1])h.dataset.pal=x[1];if(x[2])h.dataset.look=x[2];if((f||x[3])==="sans")h.dataset.font="sans"})()</script>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="/cambria.css">
 <link rel="stylesheet" href="/spatial.css">
 <link rel="stylesheet" href="/clay.css">
 <link rel="stylesheet" href="/oxblood.css">
+<link rel="stylesheet" href="/looks.css">
 </head>
 <body>
 <div id="app"></div>
@@ -98,6 +99,8 @@
 <script src="/messmulti.js"></script>
 <script src="/subcon.js"></script>
 <script src="/accom.js"></script>
+<script src="/payments.js"></script>
+<script src="/verticals.js"></script>
 <script src="/imprest.js"></script>
 <script src="/imprecv.js"></script>
 <script src="/assets.js"></script>
