@@ -33,7 +33,7 @@ HQ_VIEWS.push('accom','dues');SITE_VIEWS.push('s_accom','s_dues');
 {const prev=navItems;navItems=function(){const n=prev();if(!acCanSee()) return n;const site=ui.role==='site';const pid=site?siteProject():'';
   const late=acLateCount(pid);
   const i=n.findIndex(x=>x.v===(site?'s_vehicles':'vehicles'));const items=[{v:site?'s_accom':'accom',l:'Accommodation',i:'home'},{v:site?'s_dues':'dues',l:'Rents & dues',i:'cash',b:late}];
-  if(site&&!(isPM()||isViewer())) return n;
+  if(site&&!(isPM()||isViewer()||(ui.preview&&isAdm()))) return n;
   if(i>=0) n.splice(i+1,0,...items);else n.push(...items);return n}}
 {const prev=view;view=function(){const v=ui.view;if(v==='accom'||v==='s_accom') return vAccom();if(v==='dues'||v==='s_dues') return vDues();return prev.apply(this,arguments)}}
 // rent of earlier months still unpaid → alert to whoever pays

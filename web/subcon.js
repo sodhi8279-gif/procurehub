@@ -15,7 +15,7 @@ PERM_GROUPS.push(['Sub-contract works',[['subcon','Sub-contract works','Works, w
 Object.assign(PERM_LABEL,{subcon:'Sub-contract works',subcon_approve:'Approve sub-contract bills'});
 const SC_CATS=['Pipe laying','Tank / reservoir','CC / concrete','Manhole / chamber','Earthwork','Building / civil','Electrical','Mechanical','Road restoration','Other'];
 const SC_STD=[['Laying, jointing & testing of DI pipe','Pipe laying','Mtr'],['Laying, jointing & testing of HDPE pipe','Pipe laying','Mtr'],['Construction of RCC tank (complete)','Tank / reservoir','LS'],['Laying of CC (M15)','CC / concrete','Cum'],['Construction of manhole chamber','Manhole / chamber','Nos'],['Construction of valve chamber','Manhole / chamber','Nos'],['Earthwork in excavation','Earthwork','Cum'],['Road restoration','Road restoration','Sqm']];
-const scCan=()=>!isViewer()&&(isAdm()||(ui.role==='hq'&&(can('subcon')||can('subcon_approve')))||(ui.role==='site'&&isPM()));
+const scCan=()=>!isViewer()&&(isAdm()||(ui.role==='hq'&&(can('subcon')||can('subcon_approve')))||(ui.role==='site'&&(isPM()||(ui.preview&&isAdm()))));
 const scSee=()=>scCan()||(ui.role==='hq'&&(can('site_accounts')||can('reports')))||isViewer();
 const scAppr=()=>!isViewer()&&(isAdm()||(ui.role==='hq'&&can('subcon_approve')));
 const scSites=()=>ui.role==='site'?[siteProject()]:S.projects.filter(p=>p.active!==false&&(isAdm()||isViewer()||typeof inScopeC!=='function'||inScopeC(p.id))).map(p=>p.id);
@@ -41,7 +41,7 @@ function scUpto(l,x){const full=scLineVal(l);if(x.mode==='pct'){const p=num(x.va
 TITLES.subcon=['Sub-contract works','Works, agreements with contractors and their running bills'];TITLES.s_subcon=TITLES.subcon;
 VIEW_PERM.subcon=['subcon','subcon_approve','site_accounts','reports'];
 HQ_VIEWS.push('subcon');SITE_VIEWS.push('s_subcon');
-{const prev=navItems;navItems=function(){const n=prev();if(!scSee()) return n;const site=ui.role==='site';if(site&&!isPM()&&!isViewer()) return n;
+{const prev=navItems;navItems=function(){const n=prev();if(!scSee()) return n;const site=ui.role==='site';if(site&&!isPM()&&!isViewer()&&!(ui.preview&&isAdm())) return n;
   const due=S.subcon.filter(b=>b.kind==='bill'&&b.status==='submitted').length;const it={v:site?'s_subcon':'subcon',l:'Sub-contract works',i:'tool',b:scAppr()&&due?due:0};
   const i=n.findIndex(x=>x.v===(site?'s_heads':'consumption'));if(i>=0) n.splice(i+1,0,it);else n.push(it);return n}}
 {const prev=view;view=function(){if(ui.view==='subcon'||ui.view==='s_subcon') return vSubcon();return prev.apply(this,arguments)}}
