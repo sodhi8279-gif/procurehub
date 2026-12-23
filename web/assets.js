@@ -9,7 +9,7 @@ const caCan=()=>ui.role==='site'||isAdm()||['store','sitestock_edit','reports','
 function caRows(){const site=ui.role==='site',pid=site?siteProject():'';const rows=[];
   if(!site) for(const k in D.stock){const s=D.stock[k];if(num(s.bal)>1e-9) rows.push({kind:'mat',key:k,desc:s.desc,spec:s.spec||'',unit:s.unit||'',cat:s.cat||s.category||classify(s.desc,s.spec).cat,qty:num(s.bal),where:'HQ store',pid:''})}
   for(const p in D.site){if(site&&p!==pid) continue;for(const k in D.site[p]){const r=D.site[p][k];if(num(r.bal)>1e-9) rows.push({kind:'mat',key:k,desc:r.desc,spec:r.spec||'',unit:r.unit||'',cat:r.cat||r.category||classify(r.desc,r.spec).cat,qty:num(r.bal),where:projName(p),pid:p})}}
-  for(const a of S.assets||[]){if(a.active===false||a.status==='disposed'||a.status==='sold'||a.status==='returned') continue;if(site&&a.projectId!==pid) continue;
+  for(const a of S.assets||[]){if(a.kind==='accom') continue;if(a.active===false||a.status==='disposed'||a.status==='sold'||a.status==='returned') continue;if(site&&a.projectId!==pid) continue;
     rows.push({kind:a.kind==='vehicle'?'veh':'infra',id:a.id,desc:a.kind==='vehicle'?[a.type,a.regNo].filter(Boolean).join(' · '):(a.name||a.type||''),spec:a.kind==='vehicle'?(a.name&&a.name!==a.type&&a.name!==a.regNo?a.name:''):[a.type&&a.type!==a.name?a.type:'',a.regNo,a.make,a.capacity].filter(Boolean).join(' · '),
       unit:a.kind==='vehicle'?'Nos':(a.unit||'Nos'),cat:a.kind==='vehicle'?'Vehicles':(a.category||(typeof icGuess==='function'?icGuess(a):'')||'Infrastructure'),qty:num(a.qty)||1,where:a.projectId?projName(a.projectId):'HQ / common',pid:a.projectId||'',own:a.own==='hired'?'Hired':'Owned'})}
   return rows}

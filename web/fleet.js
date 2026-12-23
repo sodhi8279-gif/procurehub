@@ -64,7 +64,8 @@ const flSite=p=>p?projLabel(p):'HQ / common';
 const flAmt=x=>num(x.amount)||Math.round(num(x.litres)*num(x.rate)*100)/100;
 const flAsset=id=>S.assets.find(a=>a.id===id);const flPump=id=>S.pumps.find(p=>p.id===id);
 // 9.57.0: vehicles are named by type and number everywhere (e.g. Tipper · HP 01 A 1234)
-const flAName=a=>a?(a.kind==='vehicle'?[a.type,a.regNo,a.name&&a.name!==a.type&&a.name!==a.regNo?a.name:''].filter(Boolean).join(' · '):[a.regNo,a.name].filter(Boolean).join(' · ')):'';
+const flRentBalNow=a=>(flRentLedger(a,today().slice(0,7)).slice(-1)[0]||{close:0}).close;
+const flAName=a=>a?(a.kind==='accom'?[a.name,a.type&&a.type!==a.name?a.type:''].filter(Boolean).join(' · '):a.kind==='vehicle'?[a.type,a.regNo,a.name&&a.name!==a.type&&a.name!==a.regNo?a.name:''].filter(Boolean).join(' · '):[a.regNo,a.name].filter(Boolean).join(' · ')):'';
 const flSlips=pid=>S.fuel.filter(x=>x.kind==='slip'&&flIn(x,pid));
 const mOf=d=>String(d||'').slice(0,7);
 const dim=m=>{const [y,mo]=m.split('-').map(Number);return new Date(y,mo,0).getDate()};
@@ -92,7 +93,8 @@ function flRentLedger(a,upto){const out=[];if(a.own!=='hired'||!a.hireFrom) retu
   const pays=S.fleetpay.filter(p=>p.to==='asset'&&p.assetId===a.id);
   for(let i=0;i<240&&m<=upto;i++,m=mAdd(m,1)){const due=flRentDue(a,m);const paid=pays.filter(p=>mOf(p.date)===m).reduce((s,p)=>s+num(p.amount)+num(p.tds),0);out.push({m,days:flHireDays(a,m),due,paid,open:bal,close:bal+due-paid});bal+=due-paid}
   const later=pays.filter(p=>mOf(p.date)>upto);return out}
-const flHired=pid=>S.assets.filter(a=>a.own==='hired'&&flIn(a,pid));
+const flHired=pid=>S.assets.filter(a=>a.own==='hired'&&a.kind!=='accom'&&flIn(a,pid));
+const flRented=pid=>S.assets.filter(a=>a.own==='hired'&&a.kind==='accom'&&flIn(a,pid));
 
 /* ---------- pump ledger ---------- */
 const flPumpDebits=(p,pid)=>S.fuel.filter(x=>x.pumpId===p.id&&flIn(x,pid)&&(x.kind==='tankin'||x.kind==='slip'&&x.status==='filled'));
@@ -138,7 +140,7 @@ function vFlSlipSum(){const pids=flSitesOf(S.fuel.filter(x=>x.kind==='slip'));if
   const rows=pids.map(pid=>{const l=S.fuel.filter(x=>x.kind==='slip'&&(x.projectId||'')===pid);const w=l.filter(x=>x.status==='issued').length;const f=l.filter(x=>x.status==='filled'&&mOf(x.date)===m);
     return flSumRow(pid||'__hq',[w?`<span class="chip amber plain">${w}</span>`:'—',f.length,fq(Math.round(f.reduce((a,x)=>a+num(x.litres),0)*100)/100)+' L',money0(f.reduce((a,x)=>a+flAmt(x),0))])});
   return flSumBar()+flSumTable(['Site','Not filled yet','Filled this month','Litres','Amount'],rows)}
-function vFlRentSum(){const m=flMonth();const hs=S.assets.filter(a=>a.own==='hired'&&a.hireFrom&&mOf(a.hireFrom)<=m);if(!hs.length) return flSumBar(flMonthBox())+emptyBox('','No hired vehicles or machines','','');const T={n:0,d:0,p:0,b:0};
+function vFlRentSum(){const m=flMonth();const hs=S.assets.filter(a=>a.own==='hired'&&a.kind!=='accom'&&a.hireFrom&&mOf(a.hireFrom)<=m);if(!hs.length) return flSumBar(flMonthBox())+emptyBox('','No hired vehicles or machines','','');const T={n:0,d:0,p:0,b:0};
   const rows=flSitesOf(hs).map(pid=>{const l=hs.filter(a=>(a.projectId||'')===pid);let d=0,p=0,b=0;for(const a of l){const r=flRentLedger(a,m).slice(-1)[0]||{};d+=num(r.due);p+=num(r.paid);b+=num(r.close)}T.n+=l.length;T.d+=d;T.p+=p;T.b+=b;
     return flSumRow(pid||'__hq',[l.length,money0(l.reduce((a,x)=>a+num(x.rent),0)),money0(d),money0(p),`<b>${money0(b)}</b>`])});
   return flSumBar(flMonthBox())+flSumTable(['Site','On hire','Rent / month',`Bills ${mLabel(m)}`,'Paid','Balance due'],rows,['Total',T.n,'',money0(T.d),money0(T.p),money0(T.b)])}
@@ -387,15 +389,15 @@ A.flPay=d=>{const to=d.to;const a=to==='asset'&&d.id?flAsset(d.id):null;
 A.flPayMode=d=>{ui.modal.d.mode=d.val;render()};
 function mFlPay(m,busy){const d=m.d;const pump=d.to==='pump';const pid=flPid();
   const who=pump?flF('Pump *',flSel('modal.d.pumpId',flPumpsFor(pid).map(p=>({v:p.id,l:p.name})),d.pumpId,'— choose —','data-rerender="1"'))
-    :flF('Hired vehicle / machine *',flSel('modal.d.assetId',flHired(pid).map(a=>({v:a.id,l:flAName(a)+' — '+(a.ownerName||'')})),d.assetId,'— choose —','data-rerender="1"'));
+    :flF('Hired vehicle / machine / rented premises *',flSel('modal.d.assetId',flHired(pid).concat(flRented(pid)).filter(a=>(a.status||'working')!=='off'||a.id===d.assetId||flRentBalNow(a)>0.5).map(a=>({v:a.id,l:(a.kind==='accom'?'🏠 ':'')+flAName(a)+' — '+(a.ownerName||'')})),d.assetId,'— choose —','data-rerender="1"'));
   const due=pump&&d.pumpId?flPumpBal(flPump(d.pumpId),pid):(!pump&&d.assetId?((flRentLedger(flAsset(d.assetId),today().slice(0,7)).slice(-1)[0]||{}).close||0):null);
-  return wrap(`${icon('check')} ${pump?'Payment to fuel pump':'Hire rent payment'}`,`<div class="fields">${who}${due!=null?flF('Balance due now',`<div class="inp" style="background:#f4f7fb"><b>${money(due)}</b></div>`):''}
+  return wrap(`${icon('check')} ${pump?'Payment to fuel pump':(d.assetId&&(flAsset(d.assetId)||{}).kind==='accom'?'Rent payment — premises':'Hire rent payment')}`,`<div class="fields">${who}${due!=null?flF('Balance due now',`<div class="inp" style="background:#f4f7fb"><b>${money(due)}</b></div>`):''}
    ${field('Date paid','modal.d.date',d.date,'type="date"')}${flNum('Amount paid (₹) *','modal.d.amount',d.amount)}${flNum('TDS deducted (₹)','modal.d.tds',d.tds,'placeholder="if any"')}
    ${!pump?flF('For month',`<input class="inp" type="month" id="${fid('modal.d.month')}" data-bind="modal.d.month" value="${esc(d.month||'')}">`):''}
    <div class="f full"><label>Paid by</label>${seg('flpm',FL_PAY,d.mode,'flPayMode')}</div>${d.mode!=='Cash'?field(d.mode==='Cheque'?'Cheque no.':'UTR / reference no.','modal.d.ref',d.ref,''):''}${field('Note','modal.d.note',d.note,'','full')}</div>`,
    `<button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="flSavePay" ${busy}>${icon('check')} Save payment</button>`)}
 A.flSavePay=async()=>{const m=ui.modal,d=Object.assign({},m.d);const pump=d.to==='pump';
-  if(pump&&!d.pumpId) return toast('Choose the pump.','err');if(!pump&&!d.assetId) return toast('Choose the hired vehicle or machine.','err');if(!(num(d.amount)>0)) return toast('Enter the amount paid.','err');
+  if(pump&&!d.pumpId) return toast('Choose the pump.','err');if(!pump&&!d.assetId) return toast('Choose what the rent is for.','err');if(!(num(d.amount)>0)) return toast('Enter the amount paid.','err');
   if(!pump){const a=flAsset(d.assetId);d.projectId=a?a.projectId||'':''}else if(ui.role==='site') d.projectId=siteProject();
   d.amount=num(d.amount);d.tds=String(d.tds??'').trim()===''?'':num(d.tds);if(d.mode==='Cash') d.ref='';if(pump){d.assetId='';delete d.month}else d.pumpId='';
   d.by=ui.me.id;d.byName=ui.me.name;d.at=Date.now();if(await run(()=>setDoc('fleetpay',newId(),d),'Payment saved')) closeModal()};
@@ -456,14 +458,14 @@ A.flSaveRentBill=async()=>{const m=ui.modal,a=flAsset(m.id),d=m.d;const c=flRent
   const doc={kind:'rent',assetId:a.id,projectId:a.projectId||'',month:d.month,no:String(d.no||'').trim(),ownerBill:String(d.ownerBill||'').trim(),days:num(d.days),idle:num(d.idle)||'',deduct:num(d.deduct)||'',deductNote:d.deductNote||'',extra:num(d.extra)||'',extraNote:d.extraNote||'',rent:num(a.rent),amount:c.net,by:ui.me.id,byName:ui.me.name,at:Date.now()};
   if(await run(()=>setDoc('fleetbills','rent-'+a.id+'-'+d.month,doc),'Rent bill saved')) closeModal()};
 function flRentBillHtml(a,d){const c=flRentCalc(a,d);const td='padding:6px 9px;border:1px solid #bbc;font-size:13px';
-  return `<div style="font-family:Cambria,Georgia,serif;max-width:720px;margin:auto;padding:8px"><div style="display:flex;justify-content:space-between"><div><div style="font-size:20px;font-weight:700">${esc(company())}</div><div style="color:#456">${esc(flSite(a.projectId))}</div></div><div style="text-align:right"><div style="font-size:17px;font-weight:700">HIRE RENT BILL</div><div>No. ${esc(d.no||'')}</div><div>${esc(mLabel(d.month))}</div></div></div>
+  return `<div style="font-family:Cambria,Georgia,serif;max-width:720px;margin:auto;padding:8px"><div style="display:flex;justify-content:space-between"><div><div style="font-size:20px;font-weight:700">${esc(company())}</div><div style="color:#456">${esc(flSite(a.projectId))}</div></div><div style="text-align:right"><div style="font-size:17px;font-weight:700">${a.kind==='accom'?'RENT BILL':'HIRE RENT BILL'}</div><div>No. ${esc(d.no||'')}</div><div>${esc(mLabel(d.month))}</div></div></div>
   <table style="width:100%;border-collapse:collapse;margin-top:14px">${[['Hired from',esc(a.ownerName||'')+(a.ownerPhone?' · '+esc(a.ownerPhone):'')],["Owner's bill no.",esc(d.ownerBill||'—')],['Vehicle / machine',esc(flAName(a))+(a.type?' ('+esc(a.type)+')':'')],['Date of hire',fd(a.hireFrom)+(a.hireTo?' to '+fd(a.hireTo):'')],['Monthly rent',money(a.rent)],['Days on hire',`${fq(num(d.days))} of ${c.dm}${num(d.idle)?' — less '+fq(num(d.idle))+' idle / breakdown days':''}`]].map(([k,v])=>`<tr><td style="${td};width:36%;color:#456">${k}</td><td style="${td}"><b>${v}</b></td></tr>`).join('')}</table>
   <table style="width:100%;border-collapse:collapse;margin-top:12px"><tr><td style="${td}">Rent for ${fq(c.days)} days (${money0(a.rent)} × ${fq(c.days)} / ${c.dm})</td><td style="${td};text-align:right">${money(c.gross)}</td></tr>${num(d.deduct)?`<tr><td style="${td}">Less: ${esc(d.deductNote||'deduction')}</td><td style="${td};text-align:right">− ${money(d.deduct)}</td></tr>`:''}${num(d.extra)?`<tr><td style="${td}">Add: ${esc(d.extraNote||'extra')}</td><td style="${td};text-align:right">${money(d.extra)}</td></tr>`:''}<tr style="background:#eef2f7"><td style="${td}"><b>Net amount payable</b></td><td style="${td};text-align:right"><b>${money(c.net)}</b></td></tr></table>
   <div style="display:flex;justify-content:space-between;margin-top:46px;font-size:13px"><span>Prepared by</span><span>Project manager</span><span>Accounts</span></div></div>`}
 A.flRentPrint=()=>{const m=ui.modal;const a=flAsset(m.id);printHtml('Hire rent bill '+flAName(a)+' '+m.d.month,flRentBillHtml(a,m.d))};
 A.flRentStmt=d=>{const a=flAsset(d.id);const L=flRentLedger(a,flMonth());const td='padding:5px 8px;border:1px solid #bbc;font-size:12px;text-align:right';
   const pays=S.fleetpay.filter(p=>p.to==='asset'&&p.assetId===a.id).sort((x,y)=>x.date<y.date?-1:1);
-  printHtml('Rent ledger '+flAName(a),`<div style="font-family:Cambria,Georgia,serif"><div style="font-size:19px;font-weight:700">${esc(company())} — Hire rent ledger</div><div>${esc(flAName(a))} · ${esc(a.ownerName||'')} · ${money0(a.rent)}/month · from ${fd(a.hireFrom)}${a.hireTo?' to '+fd(a.hireTo):''} · ${esc(flSite(a.projectId))}</div>
+  printHtml('Rent ledger '+flAName(a),`<div style="font-family:Cambria,Georgia,serif"><div style="font-size:19px;font-weight:700">${esc(company())} — ${a.kind==='accom'?'Rent ledger':'Hire rent ledger'}</div><div>${esc(flAName(a))} · ${esc(a.ownerName||'')} · ${money0(a.rent)}/month · from ${fd(a.hireFrom)}${a.hireTo?' to '+fd(a.hireTo):''} · ${esc(flSite(a.projectId))}</div>
    <table style="width:100%;border-collapse:collapse;margin-top:10px"><tr style="background:#eef2f7">${['Month','Days','Opening','Bill','Paid','Closing'].map(h=>`<th style="${td}">${h}</th>`).join('')}</tr>${L.map(r=>`<tr><td style="${td};text-align:left">${mLabel(r.m)}</td><td style="${td}">${r.days}</td><td style="${td}">${money(r.open)}</td><td style="${td}">${money(r.due)}</td><td style="${td}">${money(r.paid)}</td><td style="${td}"><b>${money(r.close)}</b></td></tr>`).join('')}</table>
    <p style="font-size:12px;margin-top:10px">Payments: ${pays.map(p=>`${fd(p.date)} ${money(num(p.amount)+num(p.tds))} (${esc(p.mode||'')}${p.ref?' '+esc(p.ref):''}${num(p.tds)?', TDS '+money(p.tds):''})`).join('; ')||'none'}</p></div>`)};
 A.flRentXlsx=()=>{const pid=flPid(),m=flMonth();const rows=[['Hire rent — '+mLabel(m)],[],['Vehicle / machine','Type','Site','Owner','Owner phone','Date of hire','Off hire','Rent / month','Days','Opening due','Bill','Paid','Balance']];

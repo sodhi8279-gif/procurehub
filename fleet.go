@@ -94,8 +94,20 @@ func fleetValid(col string, m map[string]any) error {
 	}
 	switch col {
 	case "assets":
-		if k := str(m, "kind"); k != "infra" && k != "vehicle" {
-			return errors.New("Choose infrastructure or vehicle.")
+		k := str(m, "kind")
+		if k != "infra" && k != "vehicle" && k != "accom" {
+			return errors.New("Choose infrastructure, vehicle or accommodation.")
+		}
+		if k == "accom" && str(m, "own") == "hired" {
+			if strings.TrimSpace(str(m, "ownerName")) == "" {
+				return errors.New("Enter the owner's name.")
+			}
+			if str(m, "hireFrom") == "" {
+				return errors.New("Enter the date the rent starts.")
+			}
+			if fnum(m["rent"]) <= 0 {
+				return errors.New("Enter the monthly rent.")
+			}
 		}
 		if strings.TrimSpace(str(m, "name")) == "" && strings.TrimSpace(str(m, "regNo")) == "" {
 			return errors.New("Enter the name or registration number.")
@@ -106,7 +118,7 @@ func fleetValid(col string, m map[string]any) error {
 		if q, ok := m["qty"].(float64); ok && q <= 0 { // 9.72.0: quantity of an infrastructure item
 			return errors.New("Enter the quantity (1 or more).")
 		}
-		return fleetNum(m, "rent", "value", "openMeter", "dayRent", "qty")
+		return fleetNum(m, "rent", "value", "openMeter", "dayRent", "qty", "deposit", "area", "rooms", "dueDay")
 	case "pumps":
 		if strings.TrimSpace(str(m, "name")) == "" {
 			return errors.New("Enter the pump name.")
