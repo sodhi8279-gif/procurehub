@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="preload" href="/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/barlow-semi-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<script>(function(){var L={hub:["light","","hub",""],glacier:["light","","glacier","sans"],oxblood:["clay","oxblood","",""],navy:["light","","",""],concrete:["light","","concrete","sans"],deodar:["dark","","deodar","sans"]};var h=document.documentElement,k="hub",f="";try{k=localStorage.getItem("ph-look")||"hub";f=localStorage.getItem("ph-font")||""}catch(e){}var x=L[k]||L.hub;h.dataset.theme=x[0];if(x[1])h.dataset.pal=x[1];if(x[2])h.dataset.look=x[2];if((f||x[3])==="sans")h.dataset.font="sans"})()</script>
+<script>(function(){var L={hub:["light","","hub",""],glacier:["light","","glacier","sans"],oxblood:["clay","oxblood","",""],navy:["light","","",""],concrete:["light","","concrete","sans"],deodar:["dark","","deodar","sans"]};var h=document.documentElement,k="hub",f="";try{if(localStorage.getItem("ph-look-v")!=="985"){localStorage.removeItem("ph-look");localStorage.removeItem("ph-font");localStorage.removeItem("ph-menu");localStorage.setItem("ph-look-v","985")}k=localStorage.getItem("ph-look")||"hub";f=localStorage.getItem("ph-font")||""}catch(e){}var x=L[k]||L.hub;h.dataset.theme=x[0];if(x[1])h.dataset.pal=x[1];if(x[2])h.dataset.look=x[2];if((f||x[3])==="sans")h.dataset.font="sans"})()</script>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="/cambria.css">

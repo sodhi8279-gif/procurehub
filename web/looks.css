@@ -132,10 +132,11 @@
   --vt-rail:#FFFFFF;--vt-rail-ink:#1F3A6B;--vt-on:#E6ECF5;--vt-on-ink:#1F3A6B;--vt-flag:#EF4136;--vt-tint:#E6ECF5;--vt-tint-ink:#1F3A6B;
   --vt-shadow:0 8px 22px rgba(31,58,107,.08)}
 /* letters a size larger in the page itself */
-:root[data-look="hub"] .content{zoom:1.12}
-:root[data-look="hub"] .vt-s button{font-size:16px}
-:root[data-look="hub"] .vt-s .vt-h{font-size:21px}
-:root[data-look="hub"] .vt-r span.l{font-size:12.5px}
+:root[data-look="hub"] .content{zoom:1.2}
+:root[data-look="hub"] .vt-s button{font-size:18px}
+:root[data-look="hub"] .vt-s{width:256px;flex-basis:256px}
+:root[data-look="hub"] .vt-s .vt-h{font-size:24px}
+:root[data-look="hub"] .vt-r span.l{font-size:14px}
 /* rail: each area's icon in a disc of its colour */
 :root[data-look="hub"] .vt-r[style*="--ac"] .ic{width:40px;height:40px;padding:9px;box-sizing:border-box;border-radius:50%;background:var(--ac);color:var(--ac-ink);box-shadow:0 4px 10px rgba(31,58,107,.18)}
 :root[data-look="hub"] .vt-r[aria-current="true"]{background:var(--vt-on);color:var(--vt-on-ink)}
@@ -186,7 +187,7 @@
 @media (prefers-reduced-motion:reduce){.hub-bub{transition:none}.hub-bub:hover{transform:none}}
 /* smaller screens: the wheel shrinks, then stacks */
 @media (max-width:1700px){.hub-stage{zoom:.86}}
-@media (max-width:1650px){.hub-home{grid-template-columns:minmax(240px,300px) minmax(0,1fr)}.hub-side{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;align-items:start}.hub-side h3{grid-column:1/-1}.hub-pipe,.hub-po{margin:0}.hub-stage{zoom:.82}}
+@media (max-width:1800px){.hub-home{grid-template-columns:minmax(240px,300px) minmax(0,1fr)}.hub-side{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;align-items:start}.hub-side h3{grid-column:1/-1}.hub-pipe,.hub-po{margin:0}.hub-stage{zoom:.82}}
 @media (max-width:1450px){.hub-stage{zoom:.78}}
 @media (max-width:1100px){.hub-home,.hub-home.is-site{grid-template-columns:minmax(0,1fr)}.hub-stage{zoom:.66}}
 @media (max-width:620px){.hub-stage{zoom:.44}}

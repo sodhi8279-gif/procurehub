@@ -93,7 +93,7 @@ const VT_LOOKS={
   concrete:{n:'Concrete & safety',d:'site-board grey and yellow',theme:'light',look:'concrete',font:'sans',sw:['#1D1F21','#F8F7F3','#F2C230']},
   deodar:{n:'Deodar night',d:'dark, easy on the eyes',theme:'dark',look:'deodar',font:'sans',sw:['#0A130F','#172821','#D9A066']}};
 const vtLS=(k,v)=>{try{if(v===undefined) return localStorage.getItem(k)||'';if(v==='') localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return ''};
-const vtLookKey=()=>{const k=vtLS('ph-look')||(S.config&&S.config.look)||'hub';return VT_LOOKS[k]?k:'hub'};
+const vtLookKey=()=>{const c=S.config&&S.config.lookV==='985'?S.config.look:'';const k=vtLS('ph-look')||c||'hub';return VT_LOOKS[k]?k:'hub'};
 applyTheme=function(){const k=vtLookKey();const L=VT_LOOKS[k];const h=document.documentElement;ui.theme=k==='oxblood'?'oxblood':(L.theme==='dark'?'dark':'light');
   h.dataset.theme=L.theme;if(L.pal) h.dataset.pal=L.pal;else delete h.dataset.pal;if(L.look) h.dataset.look=L.look;else delete h.dataset.look;
   const f=vtLS('ph-font')||L.font;if(f==='sans') h.dataset.font='sans';else delete h.dataset.font};
@@ -102,13 +102,13 @@ A.vtLook=()=>openModal({type:'vtLook'});
 A.vtPick=d=>{vtLS('ph-look',d.k);applyTheme();render()};
 A.vtFont=d=>{vtLS('ph-font',d.val==='auto'?'':d.val);applyTheme();render()};
 A.vtMenu=d=>{vtLS('ph-menu',d.val==='classic'?'classic':'');render()};
-A.vtDefault=async()=>{const k=vtLookKey();if(await run(()=>setDoc('config','main',Object.assign({},S.config,{look:k})),VT_LOOKS[k].n+' is now the look for everyone who has not picked their own')) closeModal()};
+A.vtDefault=async()=>{const k=vtLookKey();if(await run(()=>setDoc('config','main',Object.assign({},S.config,{look:k,lookV:'985'})),VT_LOOKS[k].n+' is now the look for everyone who has not picked their own')) closeModal()};
 function vtLookBody(){const k=vtLookKey();const f=vtLS('ph-font')||'auto';const menu=vtOn()?'areas':'classic';
-  return `<p class="small muted" style="margin-top:0">Your choice is kept on this computer for you. ${isAdm()?'You can also make it the company’s default.':''}</p>
+  return `<p class="small muted" style="margin-top:0">ProcureHub ${esc(ui.version||'')} · Your choice is kept on this computer for you. ${isAdm()?'You can also make it the company’s default.':''}</p>
    <div class="vt-theme-grid">${Object.entries(VT_LOOKS).map(([id,L])=>`<button class="vt-theme" data-act="vtPick" data-k="${id}" aria-pressed="${id===k}"><span class="sw" aria-hidden="true">${L.sw.map(c=>`<i style="background:${c}"></i>`).join('')}</span><span><b>${esc(L.n)}</b><small>${esc(L.d)}</small></span></button>`).join('')}</div>
    <div class="fields" style="margin-top:16px"><div class="f full"><label>Letters</label>${seg('vtf',[['auto','As the look'],['sans','Modern (DM Sans)'],['cambria','Cambria']],f,'vtFont')}</div>
    <div class="f full"><label>Menu</label>${seg('vtm',[['areas','Work areas (icon rail and tiles)'],['classic','Classic long list']],menu,'vtMenu')}</div></div>`}
 {const prev=modalHtml;modalHtml=function(){const m=ui.modal;if(m&&m.type==='vtLook') return wrap(`${icon('star')} Look and menu`,vtLookBody(),`${isAdm()?`<button class="btn" style="margin-right:auto" data-act="vtDefault">Make this the company default</button>`:''}<button class="btn primary" data-act="closeModal">Done</button>`,'wide');return prev.apply(this,arguments)}}
 Object.assign(ACT_PERM,{vtDefault:'__admin'});
 // the company default arrives with the data
-{const prev=rebuild;rebuild=function(){const r=prev.apply(this,arguments);try{if(!vtLS('ph-look')&&S.config&&S.config.look&&S.config.look!==ui._vtLookApplied){ui._vtLookApplied=S.config.look;applyTheme()}}catch(e){}return r}}
+{const prev=rebuild;rebuild=function(){const r=prev.apply(this,arguments);try{if(!vtLS('ph-look')&&S.config&&S.config.look&&S.config.lookV==='985'&&S.config.look!==ui._vtLookApplied){ui._vtLookApplied=S.config.look;applyTheme()}}catch(e){}return r}}
