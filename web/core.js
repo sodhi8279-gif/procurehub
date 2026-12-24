@@ -496,7 +496,7 @@ function shell(){
   const me=ui.me||{};const alAll=ready?alerts():[];const al=alAll.filter(a=>!alSeenHas(a));ui._al=al;ui._alSeenN=alAll.length-al.length;
   const themeIc=ui.theme==='dark'?'moon':ui.theme==='light'?'sun':ui.theme==='spatial'?'layers':ui.theme==='clay'||ui.theme==='oxblood'?'box':'auto';const themeNm=({oxblood:'Oxblood · oat · sun',clay:'Clay',spatial:'Spatial (glass)',light:'Classic light',dark:'Classic dark',auto:'Classic, same as device'})[ui.theme]||'Oxblood · oat · sun';
   const vt=typeof vtOn==='function'&&vtOn();
-  return `<div class="app ${ui.role==='site'?'is-site':'is-hq'}${vt?' vt':''}">
+  return `<div class="app ${ui.role==='site'?'is-site':'is-hq'}${vt?' vt':''}"${vt?` data-area="${esc(vtCur()||'home')}"`:''}>
   <aside class="side ${ui.drawer?'open':''}" aria-label="Main menu">
     ${vt?vtSide():`${brandBlock()}
     <nav class="nav">${nav}</nav>

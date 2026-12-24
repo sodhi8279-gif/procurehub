@@ -48,7 +48,7 @@ const vtBadge=items=>items.reduce((s,n)=>s+vtNum(n.b),0);
 
 function vtSide(){const {out,msgs}=vtGroups();const L=vtList().filter(x=>out[x.id].length);const cur=vtCur();if(cur) ui.vt=cur;const area=L.find(x=>x.id===cur);
   const logo=S.config.logo||ui.logo;const bd=n=>n>0?`<span class="b">${n>99?'99+':n}</span>`:'';
-  const rail=`<div class="vt-rail"><button class="vt-logo" data-act="go" data-v="${vtHomeView()}" aria-label="Home" title="Home">${logo?`<img src="/files/${esc(logo)}" alt="">`:ART.logo('brand-logo')}</button>
+  const rail=`<div class="vt-rail"><button class="vt-logo" data-act="go" data-v="${vtHomeView()}" aria-label="Home" title="Home">${logo?`<img src="/files/${esc(logo)}" alt="">`:'<img src="/rgs-logo.png" alt="RGS">'}</button>
     <button class="vt-r" data-act="go" data-v="${vtHomeView()}" ${!cur?'aria-current="true"':''} title="Home">${icon('home')}<span class="l">Home</span></button>
     ${L.map(x=>`<button class="vt-r" data-act="vtOpen" data-id="${x.id}" ${cur===x.id?'aria-current="true"':''} title="${esc(x.n)}">${icon(x.i)}<span class="l">${esc(x.s)}</span>${bd(vtBadge(out[x.id]))}</button>`).join('')}
     <span class="vt-sp"></span>${msgs?`<button class="vt-r" data-act="go" data-v="msgs" ${ui.view==='msgs'?'aria-current="true"':''} title="Messages">${icon(msgs.i||'chat')}<span class="l">Messages</span>${bd(vtNum(msgs.b))}</button>`:''}
@@ -93,7 +93,7 @@ const VT_LOOKS={
   concrete:{n:'Concrete & safety',d:'site-board grey and yellow',theme:'light',look:'concrete',font:'sans',sw:['#1D1F21','#F8F7F3','#F2C230']},
   deodar:{n:'Deodar night',d:'dark, easy on the eyes',theme:'dark',look:'deodar',font:'sans',sw:['#0A130F','#172821','#D9A066']}};
 const vtLS=(k,v)=>{try{if(v===undefined) return localStorage.getItem(k)||'';if(v==='') localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return ''};
-const vtLookKey=()=>{const k=vtLS('ph-look')||(S.config&&S.config.look)||'glacier';return VT_LOOKS[k]?k:'glacier'};
+const vtLookKey=()=>{const k=vtLS('ph-look')||(S.config&&S.config.look)||'hub';return VT_LOOKS[k]?k:'hub'};
 applyTheme=function(){const k=vtLookKey();const L=VT_LOOKS[k];const h=document.documentElement;ui.theme=k==='oxblood'?'oxblood':(L.theme==='dark'?'dark':'light');
   h.dataset.theme=L.theme;if(L.pal) h.dataset.pal=L.pal;else delete h.dataset.pal;if(L.look) h.dataset.look=L.look;else delete h.dataset.look;
   const f=vtLS('ph-font')||L.font;if(f==='sans') h.dataset.font='sans';else delete h.dataset.font};
