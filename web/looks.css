@@ -224,3 +224,40 @@
   :root[data-look="hub"] .vt-r[style*="--ac"] .ic{width:38px;height:38px;padding:9px}
   :root[data-look="hub"] .vt-r .ic{width:24px;height:24px}
   :root[data-look="hub"] .vt-r span.l{font-size:13.5px}}
+/* 9.85.4: wide rail with a realistic picture for each work area; the RGS logo is Home */
+.vt-pic{display:none}.vt-pair{display:contents}
+:root[data-look="hub"] .vt-rail{width:158px;flex-basis:158px;gap:3px;padding:10px 0 8px}
+:root[data-look="hub"] .vt-r{width:142px;padding:6px 4px 6px;gap:5px}
+:root[data-look="hub"] .vt-r[data-act="vtOpen"] .ic{display:none}
+:root[data-look="hub"] .vt-pic{display:block;width:68px;height:68px;border-radius:50%;object-fit:cover;box-sizing:border-box;border:4px solid var(--ac);background:#fff;box-shadow:0 6px 14px rgba(31,58,107,.22)}
+:root[data-look="hub"] .vt-r[aria-current="true"] .vt-pic{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ac),0 8px 16px rgba(31,58,107,.25)}
+:root[data-look="hub"] .vt-r span.l{font-size:18px;font-weight:700;line-height:1.15}
+:root[data-look="hub"] .vt-r .b{top:2px;right:26px;min-width:30px;height:26px;padding:0 8px;border-radius:13px;font-size:14px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+:root[data-look="hub"] .vt-rail>.vt-r[data-v="dashboard"],:root[data-look="hub"] .vt-rail>.vt-r[data-v="s_home"]{display:none}
+:root[data-look="hub"] .vt-logo{display:flex;flex-direction:column;gap:2px;width:140px;height:auto;padding:4px 0;margin-bottom:6px;border-radius:14px}
+:root[data-look="hub"] .vt-logo img{max-width:118px;max-height:70px}
+:root[data-look="hub"] .vt-logo::after{content:"Home";font-size:15px;font-weight:700;color:var(--ink)}
+:root[data-look="hub"] .vt-logo:hover{background:var(--surface-3)}
+:root[data-look="hub"] .vt-pair{display:flex;gap:4px;width:150px;justify-content:center;flex-shrink:0}
+:root[data-look="hub"] .vt-pair .vt-r{width:72px;padding:4px 2px}
+:root[data-look="hub"] .vt-pair .vt-r .ic{width:26px;height:26px}
+:root[data-look="hub"] .vt-pair .vt-r span.l{font-size:14px}
+@media (max-height:1100px){
+  :root[data-look="hub"] .vt-rail{gap:3px}
+  :root[data-look="hub"] .vt-pic{width:60px;height:60px}
+  :root[data-look="hub"] .vt-r{padding:4px 4px;gap:3px}
+  :root[data-look="hub"] .vt-r span.l{font-size:17px}
+  :root[data-look="hub"] .vt-logo{display:flex}:root[data-look="hub"] .vt-logo img{max-height:56px}}
+@media (max-height:950px){
+  :root[data-look="hub"] .vt-pic{width:52px;height:52px;border-width:3px}
+  :root[data-look="hub"] .vt-r span.l{font-size:16px}
+  :root[data-look="hub"] .vt-r .b{right:32px;height:23px;min-width:26px;font-size:12.5px}
+  :root[data-look="hub"] .vt-logo img{max-height:46px}:root[data-look="hub"] .vt-logo::after{font-size:14px}}
+@media (max-height:820px){
+  :root[data-look="hub"] .vt-pic{width:42px;height:42px}
+  :root[data-look="hub"] .vt-r{padding:2px 4px;gap:2px}
+  :root[data-look="hub"] .vt-r span.l{font-size:14.5px}
+  :root[data-look="hub"] .vt-logo{display:flex;margin-bottom:2px}:root[data-look="hub"] .vt-logo img{max-height:34px}:root[data-look="hub"] .vt-logo::after{display:none}}
+
+.hub-pic{width:74px;height:74px;border-radius:50%;object-fit:cover;box-sizing:border-box;border:3px solid;background:#fff;box-shadow:0 4px 10px rgba(31,58,107,.18)}
+.hub-bub{gap:4px}.hub-bub b{font-size:16px}

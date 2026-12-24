@@ -7,6 +7,7 @@
 
 // what each version brought, so one can see what going back removes
 const VERSION_NOTES={
+  '9.85.4':'Wider menu rail with a realistic picture for each work area in a ring of its colour, bigger labels and counts; the RGS logo is Home; the same pictures in the home wheel',
   '9.85.3':'Site stock: the stock value is shown beside the quantity — in each site’s register and in the all-sites list, with each site’s quantity and value',
   '9.85.2':'Bigger menu rail: larger coloured icons, labels and counts, and a larger RGS logo; it fits the screen height',
   '9.85.1':'Hub shows after the update even where a look or the classic menu had been picked in 9.84; text 20% larger; version shown on the home',
@@ -148,6 +149,7 @@ const VERSION_NOTES={
 
 function verListLoad(force){if(ui.verLoading||(ui.verList&&!force)) return;ui.verLoading=true;
   fetch('/api/update/versions',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{ui.verList=j||{versions:[
+  {v:'9.85.4',d:'24 Dec 2026',t:'Pictures in the rail and the wheel',n:['The menu rail is wider (158 px). Each work area has a realistic picture in a ring of its colour — purchase order, store racks, site pipeline, bills and calculator, pipes on the road, site helmets, fittings, clipboard, tools — with a bigger bold label and count. The open area has a double ring.','The RGS logo at the top is the Home button; Messages and Look sit side by side at the bottom so everything fits the screen. Sizes step down on shorter screens.','The bubbles of the home wheel show the same pictures.']},
   {v:'9.85.3',d:'24 Dec 2026',t:'Stock value beside the quantity',n:['Site stock register: Value / unit and Stock value now come right after the Balance, so they are on the screen with the quantity instead of at the far right.','Site stock › all sites: the Items held at sites list has a Stock value column, and each site’s chip shows its quantity and value (e.g. PAMPORE STP: 100 · ₹38,000).','Values are the value entered, else the latest PO rate incl. GST, else the rate given with existing stock. They show to people who may see rates; storekeepers still see quantities only.']},
   {v:'9.85.2',d:'24 Dec 2026',t:'Bigger menu rail',n:['The work-area rail on the left is wider, with larger coloured icons (up to 54 px), bigger bold labels, bigger count badges and a larger RGS logo. On shorter screens it steps down a little so every button stays on the screen.']},
   {v:'9.85.1',d:'24 Dec 2026',t:'Hub shows after updating; larger text',n:['A look, letters or the classic menu picked on a computer in 9.84 (and a company default set then) kept the old screen after updating to 9.85.0. They are cleared once, so the Hub with the RGS logo now shows; anything picked from now on is kept.','Text is 20% larger in the Hub look (pages, menus and the rail).','The home shows the ProcureHub version, so you can see the update is in.']},
