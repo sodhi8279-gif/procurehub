@@ -354,7 +354,7 @@ function indentStatus(ind){
 function poTotals(po){const basic=sum(po.lines||[],l=>num(l.qty)*num(l.rate));const gst=sum(po.lines||[],l=>num(l.qty)*num(l.rate)*num(l.gst)/100);return withCharges(po,basic,gst,po.freight)}
 // PO delivered to the HQ store (not direct to sites, not to a job worker)
 const toStore=p=>p.deliveryMode!=='site'&&p.deliveryMode!=='vendor';
-const delivLabel=p=>p.deliveryMode==='site'?'Direct to sites':p.deliveryMode==='vendor'?'To job worker '+((vend(p.shipToVendorId)||{}).name||p.shipToVendorName||''):'Central store';
+const delivLabel=p=>p.deliveryMode==='site'?'Direct to sites':p.deliveryMode==='vendor'?'To job worker '+((vend(p.shipToVendorId)||{}).name||p.shipToVendorName||''):p.via?'Via HQ store to '+(typeof projLabel==='function'?projLabel(p.viaPid):''):'Central store';
 // received against the PO, less material returned to the vendor for replacement
 function poRecv(po,key){return Math.max(0,(po.deliveryMode==='site'?(D.directRecv[po.id+'|'+key]||0):num((po.received||{})[key]))-((D.vretRepl||{})[po.id+'|'+key]||0))}
 function poProgress(po){const o=sum(po.lines||[],l=>num(l.qty));const r=sum(po.lines||[],l=>Math.min(num(l.qty),poRecv(po,l.key)));return {o,r,pct:o?r/o:0}}

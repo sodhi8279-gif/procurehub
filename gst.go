@@ -187,7 +187,12 @@ func enrichStoreDispatch(nd map[string]any) {
 	nd["from"], nd["to"], nd["intra"] = from, to, intra
 	nd["totals"] = map[string]any{"taxable": round2(taxable), "cgst": round2(cgst), "sgst": round2(sgst), "igst": round2(igst), "total": round2(taxable + cgst + sgst + igst)}
 	kind := "challan"
-	if g1, g2 := str(from, "gstin"), str(to, "gstin"); g1 != "" && g2 != "" && g1 != g2 {
+	// 9.86.0: material billed to HQ and shipped to the site through the HQ store goes on a
+	// delivery challan only — HQ does not bill the site again.
+	if nd["viaHq"] == true {
+		nd["viaNote"] = "Goods billed to " + str(from, "legal") + " and shipped to this site through the HQ store. Not a sale; no tax invoice from HQ."
+	}
+	if g1, g2 := str(from, "gstin"), str(to, "gstin"); g1 != "" && g2 != "" && g1 != g2 && nd["viaHq"] != true {
 		kind = "invoice"
 		key := "INV-" + finYear(time.Now())
 		st.Counters[key]++
