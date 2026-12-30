@@ -228,3 +228,4 @@ section.sf.sf-closed>.sf-head{border-bottom:0}
 section.sf.sf-closed .sf-chev{transform:rotate(-90deg)}
 .sf-bar{display:flex;gap:8px;justify-content:flex-end;margin:0 0 10px}
 @media (prefers-reduced-motion:reduce){.sf-chev{transition:none}}
+.rc-q .rc-qr{white-space:nowrap;margin:2px 0}

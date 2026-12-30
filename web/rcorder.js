@@ -3,7 +3,8 @@
    • Agreed rates: on the vendor's page, "Agreed rates" — item, rate, GST, valid up to.
    • Procurement queue: select the lines → "Order direct (agreed / last rates)": choose the dealer;
      each line's rate comes from his agreed rate, else his last rate, else the last rate paid to
-     anyone. Rates can be edited a little (a change of more than 5% needs a reason). Saving makes a
+     anyone. Rates can be edited (a change of more than 5% needs a reason). Quantities can be changed
+     site by site (9.86.3); a site set to 0 is left out and its demand stays in the queue. Saving makes a
      one-vendor comparative, awarded and approved, and the purchase order to that dealer at once —
      direct to site or to the HQ store. Who: comparative approver (or administrator). */
 
@@ -21,20 +22,22 @@ Object.assign(ACT_PERM,{rcNew:['compare_approve'],rcSave:['compare_approve'],rcR
 A.rcNew=()=>{const keys=Object.keys(ui.sel).filter(k=>ui.sel[k]&&queueLines().some(x=>x.k===k));if(!keys.length) return toast('Select lines first.','err');const lines=buildRfqLines(keys);
   const score=v=>lines.reduce((s,l)=>s+(rcAgreed(v,itemKey(l.desc,l.spec,l.unit))?3:(rcLast(itemKey(l.desc,l.spec,l.unit),v.name).mine?1:0)),0);
   const vs=S.vendors.filter(v=>v.active!==false).map(v=>({v,s:score(v)})).sort((a,b)=>b.s-a.s||String(a.v.name).localeCompare(b.v.name));const best=vs[0]&&vs[0].s?vs[0].v.id:'';
-  openModal({type:'rcOrder',d:{keys,lines,vendorId:best,rates:{},gst:{},base:{},why:'',deliveryMode:'site',deliveryDays:'',payment:'',rateMode:'now'}});rcFill()};
+  openModal({type:'rcOrder',d:{keys,lines,vendorId:best,rates:{},gst:{},base:{},q:Object.fromEntries(lines.map(l=>[l.key,Object.fromEntries(l.srcs.map((x,i)=>[i,String(x.qty)]))])),why:'',deliveryMode:'site',deliveryDays:'',payment:'',rateMode:'now'}});rcFill()};
 A.rcRateMode=x=>{ui.modal.d.rateMode=x.val;render()};
 function rcFill(){const m=ui.modal,d=m.d;const v=vend(d.vendorId);d.base={};for(const l of d.lines){const b=rcBase(v,l);d.base[l.key]=b;d.rates[l.key]=b.rate?String(b.rate):'';d.gst[l.key]=b.gst!=null?String(b.gst):String(typeof itemGst==='function'?(itemGst(l.desc)??18):18)}
   if(v){d.payment=d.payment||v.payment||'';}render()}
 CH.rcVendor=el=>{ui.modal.d.vendorId=el.value;rcFill()};
 A.rcMode=d=>{ui.modal.d.deliveryMode=d.val;render()};
+const rcSq=(d,l,i)=>{const v=d.q&&d.q[l.key]&&d.q[l.key][i];return v==null||String(v).trim()===''?0:num(v)};
+const rcQty=(d,l)=>l.srcs.reduce((t,x,i)=>t+rcSq(d,l,i),0);
 function rcDiff(d,l){if(d.rateMode==='bill') return 0;const b=d.base&&d.base[l.key];const r=num(d.rates[l.key]);if(!b||!(b.rate>0)||!(r>0)) return 0;return Math.round((r-b.rate)/b.rate*1000)/10}
 function mRcOrder(m,busy){const d=m.d;const v=vend(d.vendorId);const vals=S.vendors.filter(x=>x.active!==false).sort((a,b)=>String(a.name).localeCompare(b.name));
   let tot=0;const big=d.lines.some(l=>Math.abs(rcDiff(d,l))>RC_TOL);
-  return wrap(`${icon('bolt')} Order direct from a dealer`,`<p class="small muted">${d.rateMode==='bill'?'The dealer supplies and bills at his rate; the rate is entered from his bill when the material is received.':`For items bought at rates already settled. The rates come from the dealer's <b>agreed rates</b>, else <b>his last rate</b>, else the last rate paid to anyone. Edit if needed — a change of more than ${RC_TOL}% needs a reason.`}</p>
+  return wrap(`${icon('bolt')} Order direct from a dealer`,`<p class="small muted">${d.rateMode==='bill'?'The dealer supplies and bills at his rate; the rate is entered from his bill when the material is received.':`For items bought at rates already settled. The rates come from the dealer's <b>agreed rates</b>, else <b>his last rate</b>, else the last rate paid to anyone. Change the rate or the quantity if needed — a rate changed by more than ${RC_TOL}% needs a reason. Set a site's quantity to 0 to leave it out.`}</p>
    <div class="fields"><div class="f"><label for="rc-v">Dealer / vendor</label><select class="inp" id="rc-v" data-act-change="rcVendor"><option value="">— choose —</option>${vals.map(x=>{const n=d.lines.filter(l=>rcAgreed(x,itemKey(l.desc,l.spec,l.unit))).length;return `<option value="${x.id}" ${x.id===d.vendorId?'selected':''}>${esc(x.name)}${n?` — agreed rates for ${n} item${n===1?'':'s'}`:''}</option>`}).join('')}</select></div>
     <div class="f"><label>Delivery</label>${seg('rcmode',[['site','Direct to site'],['store','To HQ store']],d.deliveryMode,'rcMode')}</div><div class="f"><label>Rates</label>${seg('rcrate',[['now','Fix rates now'],['bill','As per bill (at receipt)']],d.rateMode||'now','rcRateMode')}</div>${field('Delivery in (days)','modal.d.deliveryDays',d.deliveryDays,'inputmode="numeric"')}${field('Payment terms','modal.d.payment',d.payment,'')}</div>
-   ${v?`<div class="tw"><table class="t"><thead><tr><th>Item</th><th class="num">Qty</th><th>Rate from</th><th class="num">Rate (excl. GST)</th><th class="num">GST %</th><th class="num">Amount incl. GST</th></tr></thead><tbody>${d.lines.map(l=>{const b=d.base[l.key]||{};const df=rcDiff(d,l);const bill=d.rateMode==='bill';const amt=bill?0:num(l.qty)*num(d.rates[l.key])*(1+num(d.gst[l.key])/100);tot+=amt;
-     return `<tr><td><b>${esc(l.desc)}</b> <small>${esc(l.spec||'')}</small><small class="block muted">${l.srcs.map(s=>esc(projCodeOnly(s.projectId)||'')+' '+fq(s.qty)).join(' · ')}</small></td><td class="num mono">${fq(l.qty)} ${esc(l.unit)}</td>
+   ${v?`<div class="tw"><table class="t"><thead><tr><th>Item</th><th class="num">Qty (change if needed)</th><th>Rate from</th><th class="num">Rate (excl. GST)</th><th class="num">GST %</th><th class="num">Amount incl. GST</th></tr></thead><tbody>${d.lines.map(l=>{const b=d.base[l.key]||{};const df=rcDiff(d,l);const bill=d.rateMode==='bill';const amt=bill?0:rcQty(d,l)*num(d.rates[l.key])*(1+num(d.gst[l.key])/100);tot+=amt;
+     return `<tr><td><b>${esc(l.desc)}</b> <small>${esc(l.spec||'')}</small></td><td class="num rc-q">${l.srcs.map((x,i)=>{const cq=rcSq(d,l,i);return `<div class="rc-qr">${l.srcs.length>1?`<small class="muted">${esc(projCodeOnly(x.projectId)||'')}</small> `:''}<input class="inp sm num" style="max-width:86px" inputmode="decimal" data-bind="modal.d.q.${l.key}.${i}" data-rerender="1" value="${esc(d.q[l.key][i]??'')}" aria-label="Quantity of ${esc(l.desc)}${l.srcs.length>1?' for '+esc(projCodeOnly(x.projectId)||''):''}"> <small>${esc(l.unit)}</small>${cq!==num(x.qty)?`<small class="block ${cq?'rc-big':'muted'}">demanded ${fq(x.qty)}${cq?'':' · left out'}</small>`:''}</div>`}).join('')}${l.srcs.length>1?`<small class="block"><b>${fq(rcQty(d,l))}</b> ${esc(l.unit)} in all</small>`:''}</td>
       <td><small class="${b.src&&b.src.startsWith('Agreed')?'rc-agreed':''}">${bill&&!b.rate?'—':esc(b.src||'')}${b.rate?` · ₹${fq(b.rate)}`:''}</small></td>
       <td class="num">${bill?`<span class="chip amber">As per bill</span>${b.rate?`<small class="block muted">expected ~₹${fq(b.rate)}</small>`:''}`:`<input class="inp sm num" style="max-width:120px" inputmode="decimal" data-bind="modal.d.rates.${l.key}" data-rerender="1" value="${esc(d.rates[l.key]||'')}" aria-label="Rate of ${esc(l.desc)}">${df?`<small class="block ${Math.abs(df)>RC_TOL?'rc-big':'muted'}">${df>0?'+':''}${df}%</small>`:''}`}</td>
       <td class="num"><input class="inp sm num" style="max-width:70px" inputmode="decimal" data-bind="modal.d.gst.${l.key}" data-rerender="1" value="${esc(d.gst[l.key]||'')}" aria-label="GST of ${esc(l.desc)}"></td><td class="num mono">${bill?'<small class="muted">from bill</small>':amt?money(Math.round(amt*100)/100):'—'}</td></tr>`}).join('')}</tbody>
@@ -46,12 +49,15 @@ function mRcOrder(m,busy){const d=m.d;const v=vend(d.vendorId);const vals=S.vend
 A.rcSave=async()=>{const m=ui.modal,d=m.d;const v=vend(d.vendorId);if(!v) return toast('Choose the dealer.','err');
   const bill=d.rateMode==='bill';for(const l of d.lines){if(!bill&&!(num(d.rates[l.key])>0)) return toast('Enter the rate of '+l.desc+'.','err');const g=num(d.gst[l.key]);if(!(g>=0&&g<=100)) return toast('GST % of '+l.desc+' must be 0 to 100.','err')}
   if(d.lines.some(l=>Math.abs(rcDiff(d,l))>RC_TOL)&&!String(d.why||'').trim()) return toast(`Write why a rate was changed by more than ${RC_TOL}%.`,'err');
-  const rates={},gstRates={},award={},expRates={};for(const l of d.lines){rates[l.key]=bill?0:num(d.rates[l.key]);expRates[l.key]=num((d.base[l.key]||{}).rate);gstRates[l.key]=num(d.gst[l.key]);award[l.key]=v.id}
-  const from=d.lines.map(l=>`${l.desc}: ${(d.base[l.key]||{}).src||''}${rcDiff(d,l)?' ('+(rcDiff(d,l)>0?'+':'')+rcDiff(d,l)+'%)':''}`).join('; ');
+  const L2=[];for(const l of d.lines){const srcs=[];l.srcs.forEach((x,i)=>{const q=rcSq(d,l,i);if(q<0) return;if(q>0) srcs.push(Object.assign({},x,{qty:q},q!==num(x.qty)?{demQty:num(x.qty)}:{}))});
+    if(l.srcs.some((x,i)=>rcSq(d,l,i)<0)) return toast('Quantity of '+l.desc+' cannot be below 0.','err');if(srcs.length) L2.push(Object.assign({},l,{qty:Math.round(sum(srcs,x=>x.qty)*1000)/1000,srcs}))}
+  if(!L2.length) return toast('Enter the quantity of at least one item.','err');
+  const rates={},gstRates={},award={},expRates={};for(const l of L2){rates[l.key]=bill?0:num(d.rates[l.key]);expRates[l.key]=num((d.base[l.key]||{}).rate);gstRates[l.key]=num(d.gst[l.key]);award[l.key]=v.id}
+  const from=L2.map(l=>`${l.desc}: ${(d.base[l.key]||{}).src||''}${rcDiff(d,l)?' ('+(rcDiff(d,l)>0?'+':'')+rcDiff(d,l)+'%)':''}`).join('; ');
   const quote={rates,gstRates,gst:18,freight:0,charges:[],deliveryDays:d.deliveryDays?num(d.deliveryDays):'',payment:d.payment||v.payment||'',remarks:bill?'Direct order — rate as per bill':'Direct order at agreed / last rates'+(d.why?' — '+d.why:''),at:Date.now()};
-  let created=null;const ok=await run(async()=>{const r=await createRfq({lines:d.lines,vendorIds:[v.id],dueDate:today(),deliveryMode:d.deliveryMode,notes:'Direct order — '+from},
+  let created=null;const ok=await run(async()=>{const r=await createRfq({lines:L2,vendorIds:[v.id],dueDate:today(),deliveryMode:d.deliveryMode,notes:'Direct order — '+from},
       {direct:true,directNote:d.why||'',quotes:{[v.id]:quote},award,status:'approved',approvedAt:Date.now(),approvedBy:ui.uid||null,approvalNote:bill?'Direct order — rate as per bill at receipt':'Direct order at agreed / last rates'+(d.why?' — '+d.why:'')});
-    created=await generatePOs({id:r.id,no:r.no,companyId:d.companyId||'',lines:d.lines,quotes:{[v.id]:quote},award,deliveryMode:d.deliveryMode,...(bill?{rateOpen:true,expRates}:{})});return created},'Purchase order made');
+    created=await generatePOs({id:r.id,no:r.no,companyId:d.companyId||'',lines:L2,quotes:{[v.id]:quote},award,deliveryMode:d.deliveryMode,...(bill?{rateOpen:true,expRates}:{})});return created},'Purchase order made');
   if(ok){closeModal();ui.sel={};const po=created&&created[0];if(po){const p=S.pos.find(x=>x.no===po.no);toast(po.no+' to '+v.name+' made — send it to the dealer.');if(p) go('po',p.id);else render()}}};
 
 // vendor page: agreed rates
