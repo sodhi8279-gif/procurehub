@@ -167,6 +167,9 @@ func fleetHqCheck(u *User, op, col string, ex, merged map[string]any) error {
 			}
 		}
 	}
+	if op == "delete" && col == "assets" && str(ex, "kind") == "accom" && !isAdmin(u) { // 9.86.4
+		return errors.New("Only the administrator can delete premises.")
+	}
 	if op != "delete" {
 		if err := fleetValid(col, merged); err != nil {
 			return err
@@ -287,6 +290,9 @@ func fleetSiteCheck(u *User, op, col string, ex, patch, merged map[string]any) (
 	} else {
 		if (ex != nil && str(ex, "projectId") != u.ProjectID) || (merged != nil && str(merged, "projectId") != u.ProjectID) {
 			return nil, errors.New("You can only keep records of your own site.")
+		}
+		if op == "delete" && col == "assets" && str(ex, "kind") == "accom" {
+			return nil, errors.New("Only the administrator can delete premises.")
 		}
 		right := "pay"
 		switch col {
